@@ -1,1 +1,126 @@
 # SO-custom
+
+Un sistema operativo personalizado basado en **Kubuntu (Linux)**: aspecto inspirado en Mac, funciones prácticas de Windows y equipado para trabajar con **IA**, programación y automatizaciones.
+
+Está optimizado sobre todo para este PC:
+
+| Pieza | Modelo |
+|---|---|
+| Memoria RAM | 16 GB |
+| Tarjeta gráfica | NVIDIA RTX 4060 (8 GB de VRAM) |
+
+> **Estado actual (versión 0.1):** es un **script de instalación** que se ejecuta sobre un Kubuntu recién instalado y lo deja preparado. Más adelante se convertirá en una **ISO** (un instalador propio).
+> La **parte visual** (tema, dock, barra superior...) todavía **no está hecha**: primero se preparan maquetas para aprobarlas.
+
+---
+
+## ¿Qué instala?
+
+El script está dividido en **módulos** (partes independientes). Se ejecutan en este orden:
+
+| Módulo | Qué hace |
+|---|---|
+| `sistema` | Actualiza Kubuntu, activa los repositorios extra y el soporte de 32 bits, e instala utilidades básicas (`htop`, `nvtop` para ver la gráfica, etc.). |
+| `nvidia` | Instala el **driver propietario de NVIDIA** recomendado para tu RTX 4060. Ofrece también el **CUDA Toolkit** (opcional: PyTorch y Ollama ya traen su propio CUDA). En una máquina virtual se salta solo. |
+| `desarrollo` | **Git**, **Python 3** (con `venv` y `pipx`), **Node.js 24 LTS** y **Visual Studio Code**. |
+| `docker` | **Docker** y **Docker Compose** desde el repositorio oficial, y te permite usarlo sin `sudo`. |
+| `ia` | **Ollama** (modelos de IA tipo ChatGPT en tu PC) y **PyTorch con CUDA** en `~/ia/pytorch`. Pregunta si quieres descargar un modelo (por defecto `qwen3:8b`, ~5 GB, ideal para 8 GB de VRAM). |
+| `apps` | **Flatpak + Flathub** (integrado en Discover), **Firefox** (y Chrome opcional), **LibreOffice** en español, **VLC** y **Steam**. |
+| `windows` | **Wine** (abrir `.exe`), **Winetricks**, **Bottles** (gestor fácil de programas de Windows) y **ProtonUp-Qt** (versiones mejoradas de Proton para juegos). |
+| `vps` | **SSH**, `rsync`, `sshfs`, una **llave SSH** y, si quieres, el acceso directo `ssh vps` y un contexto de Docker para manejar tu VPS desde el PC. |
+| `interfaz` | **Reservado.** Aquí irá la parte visual cuando se aprueben las maquetas. Ahora mismo no cambia nada. |
+
+**n8n no se instala en el PC.** Irá en un VPS (un servidor en Internet) para que tus automatizaciones estén siempre encendidas. El módulo `vps` prepara tu PC para gestionarlo.
+
+---
+
+## Cómo usarlo
+
+> ⚠️ **La primera vez, pruébalo en una máquina virtual**, no en tu PC de verdad. Tienes la guía paso a paso en **[docs/PROBAR-EN-VM.md](docs/PROBAR-EN-VM.md)**.
+
+En un Kubuntu recién instalado, abre **Konsole** (la terminal) y escribe:
+
+```bash
+sudo apt install -y git
+git clone https://github.com/LightLeopard502/SO-custom.git
+cd SO-custom
+./instalar.sh --simular
+```
+
+`--simular` **no instala nada**: solo te enseña lo que haría. Si todo se ve bien:
+
+```bash
+./instalar.sh
+```
+
+El script te irá preguntando antes de cada cambio grande. Pulsar **Intro** elige la respuesta recomendada (la que está en mayúscula: `[S/n]` = sí, `[s/N]` = no).
+
+Al terminar, **reinicia** el PC y comprueba que todo funciona:
+
+```bash
+./comprobar.sh
+```
+
+### Todas las opciones
+
+| Comando | Para qué sirve |
+|---|---|
+| `./instalar.sh` | Instala todo, preguntando antes de lo importante. |
+| `./instalar.sh --simular` | Enseña qué haría, sin tocar nada. |
+| `./instalar.sh --lista` | Muestra los módulos disponibles. |
+| `./instalar.sh --solo docker` | Instala solo un módulo. Varios: `--solo ia,apps`. |
+| `./instalar.sh --si` | Responde "sí" a todo automáticamente (las descargas opcionales grandes siguen en "no"). |
+| `./comprobar.sh` | Revisa qué está instalado y funcionando. No cambia nada. |
+
+### ¿Y si lo ejecuto dos veces?
+
+No pasa nada. El script **comprueba antes de hacer** cada cosa: lo que ya está instalado se salta (verás `✔ ... ya estaba instalado`). Si algo falla a medias (por ejemplo, se corta Internet), simplemente vuelve a ejecutarlo.
+
+### ¿Dónde veo qué ha pasado?
+
+Cada ejecución guarda un registro completo en `~/.local/state/so-custom/`. Si algo falla, el propio script te dice qué archivo mirar. Puedes pasarle ese archivo a Claude para que te ayude.
+
+---
+
+## Después de instalar
+
+- **IA local:** escribe `ollama run qwen3:8b` para hablar con el modelo (si no lo descargaste, se descarga la primera vez).
+- **PyTorch:** `source ~/ia/pytorch/bin/activate` y luego `python`.
+- **Programas de Windows:** abre **Bottles** desde el menú, o haz doble clic en un `.exe` para abrirlo con Wine.
+- **Juegos de Windows en Steam:** Steam > Ajustes > Compatibilidad > activar *Steam Play*.
+- **Tu VPS:** cuando lo tengas, ejecuta `./instalar.sh --solo vps` y responde "sí" a configurar los datos. Después:
+  - `ssh-copy-id vps` (una vez, para entrar sin contraseña)
+  - `ssh vps` para entrar
+  - `docker --context vps ps` para ver los contenedores del VPS (por ejemplo, n8n)
+
+---
+
+## Estructura del proyecto
+
+```
+SO-custom/
+├── instalar.sh          ← el script principal (el que ejecutas)
+├── comprobar.sh         ← revisa que todo funciona
+├── lib/
+│   └── comun.sh         ← funciones de ayuda (mensajes, preguntas, instalar sin repetir...)
+├── modulos/             ← una parte del sistema por archivo, en orden
+│   ├── 00-sistema.sh
+│   ├── 10-nvidia.sh
+│   ├── 20-desarrollo.sh
+│   ├── 30-docker.sh
+│   ├── 40-ia.sh
+│   ├── 50-apps.sh
+│   ├── 60-windows.sh
+│   ├── 70-vps.sh
+│   └── 90-interfaz.sh   ← reservado para la parte visual
+└── docs/
+    └── PROBAR-EN-VM.md  ← cómo probarlo de forma segura
+```
+
+Para añadir algo nuevo en el futuro basta con crear otro archivo en `modulos/` (por ejemplo `80-loquesea.sh`) con una función `modulo_loquesea`.
+
+## Próximos pasos
+
+1. Aprobar las maquetas de la interfaz y rellenar el módulo `interfaz`.
+2. Probarlo en el PC real (RTX 4060).
+3. Convertirlo en una ISO instalable.

@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# =============================================================================
+#  comprobar.sh — Revisa que todo lo instalado funciona
+# =============================================================================
+#  No instala ni cambia nada: solo mira y te dice qué está bien y qué falta.
+#  Úsalo después de instalar y reiniciar:   ./comprobar.sh
+# =============================================================================
+
+RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/comun.sh
+source "$RAIZ/lib/comun.sh"
+
+FALLOS=0
+revisar() {
+    # Uso: revisar "Nombre" comando-de-comprobación...
+    local nombre="$1"; shift
+    if "$@" >/dev/null 2>&1; then ok "$nombre"; else error "$nombre"; FALLOS=$((FALLOS + 1)); fi
+}
+
+titulo "Gráfica"
+if hay_gpu_nvidia; then
+    revisar "Driver NVIDIA funcionando (nvidia-smi)" nvidia-smi
+else
+    saltado "No hay tarjeta NVIDIA (normal en máquina virtual)"
+fi
+
+titulo "Programación"
+revisar "Git"                existe_comando git
+revisar "Python 3"           existe_comando python3
+revisar "Node.js"            existe_comando node
+revisar "npm"                existe_comando npm
+revisar "Visual Studio Code" existe_comando code
+
+titulo "Docker"
+revisar "Docker instalado"            existe_comando docker
+revisar "Docker funciona sin sudo"    docker info
+
+titulo "IA local"
+revisar "Ollama instalado"            existe_comando ollama
+revisar "Servicio de Ollama activo"   systemctl is-active --quiet ollama
+revisar "PyTorch instalado"           "$HOME/ia/pytorch/bin/python" -c "import torch"
+if hay_gpu_nvidia; then
+    revisar "PyTorch ve la RTX (CUDA)" "$HOME/ia/pytorch/bin/python" -c "import torch,sys; sys.exit(0 if torch.cuda.is_available() else 1)"
+fi
+
+titulo "Windows y juegos"
+revisar "Wine"         existe_comando wine
+revisar "Bottles"      flatpak_instalado com.usebottles.bottles
+revisar "ProtonUp-Qt"  flatpak_instalado net.davidotek.pupgui2
+revisar "Steam"        existe_comando steam
+
+titulo "Apps"
+revisar "Flatpak + Flathub" sh -c "flatpak remotes --columns=name | grep -qx flathub"
+revisar "Firefox"           existe_comando firefox
+revisar "LibreOffice"       existe_comando libreoffice
+revisar "VLC"               existe_comando vlc
+
+titulo "VPS"
+revisar "Cliente SSH"  existe_comando ssh
+revisar "Llave SSH"    test -f "$HOME/.ssh/id_ed25519.pub"
+
+echo
+if (( FALLOS == 0 )); then
+    ok "Todo correcto."
+else
+    aviso "$FALLOS comprobaciones fallidas. Si te saltaste algo a propósito, es normal."
+    info  "Para reinstalar una parte:  ./instalar.sh --solo <módulo>   (ver ./instalar.sh --lista)"
+fi
