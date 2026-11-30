@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# =============================================================================
+#  aurora-exe — abrir programas de Windows (.exe / .msi) con doble clic
+# =============================================================================
+#  Lo llama el explorador de archivos al hacer doble clic en un .exe.
+#  Lo abre con Wine y, si falla al momento, explica qué hacer (probar con Bottles).
+# =============================================================================
+set -u
+f="${1:-}"
+[[ -z "$f" || ! -f "$f" ]] && { kdialog --error "No encuentro el archivo: $f"; exit 1; }
+nombre="$(basename "$f")"
+REG="${XDG_STATE_HOME:-$HOME/.local/state}/aurora"; mkdir -p "$REG"; REG="$REG/programas-windows.log"
+
+if ! command -v wine >/dev/null 2>&1; then
+    kdialog --title "Programa de Windows" --error "Para abrir <b>$nombre</b> hace falta la compatibilidad con Windows (Wine).<br><br>Instálala con:<br><tt>./instalar.sh --solo windows</tt>"
+    exit 1
+fi
+
+# (El explorador ya pregunta «¿Lanzar este archivo?» antes de llegar aquí, así que no preguntamos otra vez)
+notify-send -a "Aurora" -i wine "Abriendo $nombre" "Con la compatibilidad de Windows (Wine)." 2>/dev/null || true
+
+# La primera vez Wine prepara su «disco C:» y tarda un poco: avisamos
+if [[ ! -d "${WINEPREFIX:-$HOME/.wine}/drive_c" ]]; then
+    notify-send -a "Aurora" -i wine "Preparando Windows…" "Es la primera vez: tarda unos segundos. Luego será más rápido." 2>/dev/null || true
+fi
+
+dir="$(dirname "$f")"
+inicio=$(date +%s)
+cd "$dir" || exit 1
+case "${nombre,,}" in
+    *.msi) wine msiexec /i "$f" >>"$REG" 2>&1 ;;
+    *.lnk) wine start "$f" >>"$REG" 2>&1 ;;
+    *)     wine "$f" >>"$REG" 2>&1 ;;
+esac
+codigo=$?
+# Si se cierra al instante con error, explicamos qué hacer
+if (( codigo != 0 && $(date +%s) - inicio < 8 )); then
+    kdialog --title "Programa de Windows" --sorry "<b>$nombre</b> no ha podido abrirse con Wine (código $codigo).<br><br>Prueba a abrirlo con <b>Bottles</b> (menú de aplicaciones), que prepara entornos de Windows a medida.<br><br>Detalles técnicos en:<br><tt>$REG</tt>"
+fi
+exit 0

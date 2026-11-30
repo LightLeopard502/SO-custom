@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Aurora oscuro
+Comment=Ventanas estilo Mac para Aurora
+X-KDE-PluginInfo-Author=Aurora
+X-KDE-PluginInfo-Name=AuroraOscuro
+X-KDE-PluginInfo-Version=1.0
+X-KDE-PluginInfo-License=GPL
+X-KDE-PluginInfo-Category=
+X-Plasma-API=javascript
+X-Plasma-MainScript=decoration.svg

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Auraxia
+GenericName=Asistente de IA
+Comment=Pregunta lo que quieras a la IA (en tu PC o en la nube)
+Exec=auraxia
+Icon=aurora-auraxia
+Terminal=false
+Categories=Utility;
+Keywords=ia;ai;chat;asistente;ollama;claude;
+StartupWMClass=auraxia
+X-KDE-Shortcuts=Meta+Space

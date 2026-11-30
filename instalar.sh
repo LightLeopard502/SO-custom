@@ -16,8 +16,8 @@
 #
 #  Es seguro ejecutarlo varias veces: lo que ya está instalado se salta.
 #
-#  La parte visual (tema, dock, barra superior...) NO está aquí todavía:
-#  se añadirá en modulos/90-interfaz.sh cuando se aprueben las maquetas.
+#  La parte visual «Aurora» (dock, barra superior, Auraxia...) está en
+#  modulos/90-interfaz.sh y necesita Kubuntu 26.04 (KDE Plasma 6).
 # =============================================================================
 
 set -Eeuo pipefail

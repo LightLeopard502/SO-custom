@@ -1,0 +1,551 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Auraxia: el asistente de IA del sistema.
+
+- Modo LOCAL: usa Ollama en tu PC (gratis, privado, sin internet).
+- Modo NUBE: usa Claude a través de la API de Anthropic (necesita clave).
+
+Atajo: Super + Espacio. Esc la esconde. Solo hay una ventana a la vez.
+"""
+import json
+import os
+import sys
+import threading
+import urllib.request
+from pathlib import Path
+
+from PyQt6.QtCore import Qt, QObject, pyqtSignal, QPoint, QPropertyAnimation, QEasingCurve, QTimer
+from PyQt6.QtGui import QColor, QPainter, QPainterPath, QLinearGradient, QPixmap, QIcon, QGuiApplication, QPen, QBrush
+from PyQt6.QtNetwork import QLocalServer, QLocalSocket
+from PyQt6.QtWidgets import (
+    QApplication, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
+    QTextBrowser, QDialog, QFormLayout, QComboBox, QDialogButtonBox, QGraphicsOpacityEffect,
+)
+
+NOMBRE_SOCKET = "auraxia-" + str(os.getuid())
+DIR_APP = Path(__file__).resolve().parent
+DIR_CONF = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "auraxia"
+FICH_CONF = DIR_CONF / "config.json"
+FICH_CLAVE = DIR_CONF / "clave-anthropic"
+OLLAMA = os.environ.get("OLLAMA_HOST", "http://localhost:11434").rstrip("/")
+if not OLLAMA.startswith("http"):
+    OLLAMA = "http://" + OLLAMA
+
+CONF_DEFECTO = {
+    "modo": "local",
+    "modelo_local": "qwen3:8b",
+    "modelo_nube": "claude-opus-5-5",
+}
+
+SISTEMA = (
+    "Eres Auraxia, el asistente integrado en el sistema operativo del usuario. "
+    "Responde siempre en español de España, claro y breve, con pasos numerados cuando expliques algo. "
+    "El usuario está aprendiendo informática (SMR/ASIR) y monta automatizaciones con IA y webs para empresas. "
+    "Si das comandos de terminal, ponlos en bloques de código y explica qué hacen antes."
+)
+
+
+# ---------------------------------------------------------------- configuración
+def leer_conf():
+    c = dict(CONF_DEFECTO)
+    try:
+        c.update(json.loads(FICH_CONF.read_text()))
+    except Exception:
+        pass
+    return c
+
+
+def guardar_conf(c):
+    DIR_CONF.mkdir(parents=True, exist_ok=True)
+    FICH_CONF.write_text(json.dumps(c, indent=2, ensure_ascii=False))
+
+
+def leer_clave():
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        return os.environ["ANTHROPIC_API_KEY"]
+    try:
+        return FICH_CLAVE.read_text().strip()
+    except Exception:
+        return ""
+
+
+def guardar_clave(clave):
+    DIR_CONF.mkdir(parents=True, exist_ok=True)
+    FICH_CLAVE.write_text(clave.strip() + "\n")
+    os.chmod(FICH_CLAVE, 0o600)
+
+
+def tema_oscuro():
+    """Mira el esquema de color de KDE para saber si estamos en modo oscuro."""
+    try:
+        txt = (Path.home() / ".config/kdeglobals").read_text(errors="ignore")
+        for linea in txt.splitlines():
+            if linea.startswith("ColorScheme="):
+                return "oscuro" in linea.lower() or "dark" in linea.lower()
+    except Exception:
+        pass
+    return QGuiApplication.styleHints().colorScheme() == Qt.ColorScheme.Dark
+
+
+def modelos_ollama():
+    try:
+        with urllib.request.urlopen(OLLAMA + "/api/tags", timeout=2) as r:
+            return [m["name"] for m in json.load(r).get("models", [])]
+    except Exception:
+        return []
+
+
+# ---------------------------------------------------------------- motores de IA
+class Motor(QObject):
+    trozo = pyqtSignal(str)
+    fin = pyqtSignal()
+    fallo = pyqtSignal(str)
+
+    def __init__(self):
+        super().__init__()
+        self.cancelado = False
+
+    def preguntar(self, conf, historial):
+        self.cancelado = False
+        destino = self._nube if conf["modo"] == "nube" else self._local
+        threading.Thread(target=destino, args=(conf, historial), daemon=True).start()
+
+    def _local(self, conf, historial):
+        cuerpo = {
+            "model": conf["modelo_local"],
+            "messages": [{"role": "system", "content": SISTEMA}] + historial,
+            "stream": True,
+            "think": False,
+        }
+        req = urllib.request.Request(OLLAMA + "/api/chat", data=json.dumps(cuerpo).encode(),
+                                     headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=300) as r:
+                for linea in r:
+                    if self.cancelado:
+                        break
+                    if not linea.strip():
+                        continue
+                    d = json.loads(linea)
+                    if d.get("error"):
+                        raise RuntimeError(d["error"])
+                    t = d.get("message", {}).get("content", "")
+                    if t:
+                        self.trozo.emit(t)
+                    if d.get("done"):
+                        break
+            self.fin.emit()
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                self.fallo.emit(f"No tienes descargado el modelo **{conf['modelo_local']}**.\n\n"
+                                f"Abre una terminal y escribe:\n\n```\nollama pull {conf['modelo_local']}\n```")
+            else:
+                self.fallo.emit(f"Ollama ha respondido con un error ({e.code}).")
+        except (urllib.error.URLError, ConnectionError):
+            self.fallo.emit("No encuentro **Ollama** (la IA local). Ábrelo con:\n\n```\nsudo systemctl start ollama\n```\n\n"
+                            "O cambia a modo **Nube** arriba.")
+        except Exception as e:
+            self.fallo.emit(f"Algo ha fallado con la IA local: {e}")
+
+    def _nube(self, conf, historial):
+        clave = leer_clave()
+        if not clave:
+            self.fallo.emit("Para el modo **Nube** necesito tu clave de la API de Anthropic.\n\n"
+                            "Pulsa el botón **⚙** de arriba y pégala. Se guarda solo en tu PC.")
+            return
+        try:
+            import anthropic
+        except ImportError:
+            self.fallo.emit("Falta la librería de Claude. En una terminal:\n\n```\n"
+                            "sudo /usr/local/share/aurora/venv/bin/pip install anthropic\n```")
+            return
+        try:
+            cliente = anthropic.Anthropic(api_key=clave)
+            with cliente.beta.messages.stream(
+                model=conf["modelo_nube"],
+                max_tokens=16000,
+                system=SISTEMA,
+                messages=historial,
+                output_config={"effort": "low"},
+                betas=["server-side-fallback-2026-07-01"],
+                fallbacks="default",
+            ) as stream:
+                for t in stream.text_stream:
+                    if self.cancelado:
+                        break
+                    self.trozo.emit(t)
+                final = stream.get_final_message() if not self.cancelado else None
+            if final is not None and final.stop_reason == "refusal":
+                self.trozo.emit("\n\n_(Claude no ha podido responder a esto.)_")
+            self.fin.emit()
+        except anthropic.AuthenticationError:
+            self.fallo.emit("La clave de Anthropic no es válida. Cámbiala con el botón **⚙**.")
+        except anthropic.RateLimitError:
+            self.fallo.emit("Has llegado al límite de uso de la nube por ahora. Prueba en un rato o usa el modo **Local**.")
+        except anthropic.APIConnectionError:
+            self.fallo.emit("No hay conexión a internet. Usa el modo **Local**.")
+        except anthropic.APIStatusError as e:
+            self.fallo.emit(f"La nube ha devuelto un error ({e.status_code}).")
+        except Exception as e:
+            self.fallo.emit(f"Algo ha fallado con la nube: {e}")
+
+
+# ---------------------------------------------------------------- ventana de ajustes
+class Ajustes(QDialog):
+    def __init__(self, padre, conf):
+        super().__init__(padre)
+        self.setWindowTitle("Ajustes de Auraxia")
+        self.conf = conf
+        f = QFormLayout(self)
+        self.local = QComboBox()
+        self.local.setEditable(True)
+        modelos = modelos_ollama() or [conf["modelo_local"]]
+        self.local.addItems(modelos)
+        self.local.setCurrentText(conf["modelo_local"])
+        self.nube = QComboBox()
+        self.nube.setEditable(True)
+        self.nube.addItems(["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"])
+        self.nube.setCurrentText(conf["modelo_nube"])
+        self.clave = QLineEdit()
+        self.clave.setEchoMode(QLineEdit.EchoMode.Password)
+        self.clave.setPlaceholderText("sk-ant-... (se guarda solo en este PC)")
+        if leer_clave():
+            self.clave.setPlaceholderText("Ya hay una clave guardada. Escribe otra para cambiarla.")
+        f.addRow("Modelo local (Ollama):", self.local)
+        f.addRow("Modelo en la nube (Claude):", self.nube)
+        f.addRow("Clave de Anthropic:", self.clave)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+        bb.button(QDialogButtonBox.StandardButton.Save).setText("Guardar")
+        bb.button(QDialogButtonBox.StandardButton.Cancel).setText("Cancelar")
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        f.addRow(bb)
+
+    def aplicar(self):
+        self.conf["modelo_local"] = self.local.currentText().strip() or CONF_DEFECTO["modelo_local"]
+        self.conf["modelo_nube"] = self.nube.currentText().strip() or CONF_DEFECTO["modelo_nube"]
+        if self.clave.text().strip():
+            guardar_clave(self.clave.text())
+        guardar_conf(self.conf)
+
+
+# ---------------------------------------------------------------- ventana principal
+class Auraxia(QWidget):
+    ANCHO, ALTO = 760, 560
+
+    def __init__(self):
+        super().__init__()
+        self.conf = leer_conf()
+        self.historial = []
+        self.respuesta = ""
+        self.ocupado = False
+        self.oscuro = tema_oscuro()
+        self.motor = Motor()
+        self.motor.trozo.connect(self._trozo)
+        self.motor.fin.connect(self._fin)
+        self.motor.fallo.connect(self._fallo)
+        self._arrastre = None
+
+        self.setWindowTitle("Auraxia")
+        self.setWindowIcon(QIcon(str(DIR_APP / "mariposa.png")))
+        self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.resize(self.ANCHO, self.ALTO)
+        self._construir()
+        self._estilo()
+
+    # ----- interfaz
+    def _construir(self):
+        v = QVBoxLayout(self)
+        v.setContentsMargins(26, 22, 26, 22)
+        v.setSpacing(14)
+
+        cab = QHBoxLayout()
+        logo = QLabel()
+        logo.setPixmap(QPixmap(str(DIR_APP / "mariposa.png")).scaled(
+            34, 34, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+        titulo = QLabel("Auraxia")
+        titulo.setObjectName("titulo")
+        self.estado = QLabel("")
+        self.estado.setObjectName("estado")
+        cab.addWidget(logo)
+        cab.addSpacing(6)
+        cab.addWidget(titulo)
+        cab.addSpacing(10)
+        cab.addWidget(self.estado)
+        cab.addStretch(1)
+        self.b_local = QPushButton("Local")
+        self.b_nube = QPushButton("Nube")
+        for b, m in ((self.b_local, "local"), (self.b_nube, "nube")):
+            b.setCheckable(True)
+            b.setObjectName("pildora")
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.clicked.connect(lambda _=False, m=m: self._modo(m))
+            cab.addWidget(b)
+        cab.addSpacing(6)
+        for txt, fn, tip in (("⚙", self._ajustes, "Ajustes"), ("✕", self.esconder, "Cerrar (Esc)")):
+            b = QPushButton(txt)
+            b.setObjectName("icono")
+            b.setToolTip(tip)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.clicked.connect(fn)
+            cab.addWidget(b)
+        v.addLayout(cab)
+
+        self.chat = QTextBrowser()
+        self.chat.setOpenExternalLinks(True)
+        self.chat.setObjectName("chat")
+        v.addWidget(self.chat, 1)
+
+        sug = QHBoxLayout()
+        sug.setSpacing(8)
+        for txt, prompt in (
+            ("📋 Explicar lo copiado", "__PORTAPAPELES__"),
+            ("🐧 Comando de Linux", "Necesito un comando de Linux para: "),
+            ("✉️ Escribir un correo", "Escríbeme un correo profesional para: "),
+            ("🧩 Idea de automatización", "Dame una idea de automatización con n8n para: "),
+        ):
+            b = QPushButton(txt)
+            b.setObjectName("sugerencia")
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.clicked.connect(lambda _=False, p=prompt: self._sugerencia(p))
+            sug.addWidget(b)
+        sug.addStretch(1)
+        v.addLayout(sug)
+
+        fila = QHBoxLayout()
+        self.entrada = QLineEdit()
+        self.entrada.setObjectName("entrada")
+        self.entrada.setPlaceholderText("Pregúntale a Auraxia…")
+        self.entrada.returnPressed.connect(self.enviar)
+        self.b_enviar = QPushButton("➤")
+        self.b_enviar.setObjectName("enviar")
+        self.b_enviar.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.b_enviar.clicked.connect(self.enviar)
+        fila.addWidget(self.entrada, 1)
+        fila.addWidget(self.b_enviar)
+        v.addLayout(fila)
+
+        self._modo(self.conf["modo"], guardar=False)
+        self._bienvenida()
+
+    def _estilo(self):
+        o = self.oscuro
+        texto = "#efeffb" if o else "#16152b"
+        suave = "#9a9ac0" if o else "#5f5f7e"
+        caja = "rgba(255,255,255,0.06)" if o else "rgba(255,255,255,0.75)"
+        borde = "rgba(255,255,255,0.12)" if o else "rgba(40,20,120,0.12)"
+        acento = "#a58bff" if o else "#7b4dff"
+        self.setStyleSheet(f"""
+            QWidget {{ color:{texto}; font-family:'Inter','Noto Sans',sans-serif; font-size:14px; }}
+            QLabel#titulo {{ font-size:19px; font-weight:700; }}
+            QLabel#estado {{ color:{suave}; font-size:12px; }}
+            QTextBrowser#chat {{ background:transparent; border:none; font-size:14.5px; selection-background-color:{acento}; }}
+            QPushButton#pildora {{ background:{caja}; border:1px solid {borde}; border-radius:13px; padding:4px 14px; font-weight:600; }}
+            QPushButton#pildora:checked {{ background:{acento}; color:white; border-color:{acento}; }}
+            QPushButton#icono {{ background:transparent; border:none; font-size:16px; padding:4px 8px; color:{suave}; }}
+            QPushButton#icono:hover {{ color:{texto}; }}
+            QPushButton#sugerencia {{ background:{caja}; border:1px solid {borde}; border-radius:12px; padding:6px 12px; font-size:12.5px; }}
+            QPushButton#sugerencia:hover {{ border-color:{acento}; }}
+            QLineEdit#entrada {{ background:{caja}; border:1px solid {borde}; border-radius:16px; padding:12px 16px; font-size:15px; }}
+            QLineEdit#entrada:focus {{ border:1.5px solid {acento}; }}
+            QPushButton#enviar {{ background:{acento}; color:white; border:none; border-radius:16px; min-width:48px; min-height:44px; font-size:17px; }}
+            QPushButton#enviar:disabled {{ background:{borde}; }}
+        """)
+
+    def paintEvent(self, _):
+        """Fondo de cristal con borde de luz (cian → violeta → magenta)."""
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        r = self.rect().adjusted(1, 1, -1, -1)
+        camino = QPainterPath()
+        camino.addRoundedRect(r.x(), r.y(), r.width(), r.height(), 22, 22)
+        fondo = QColor(13, 13, 30, 250) if self.oscuro else QColor(250, 250, 255, 252)
+        p.fillPath(camino, QBrush(fondo))
+        brillo = QLinearGradient(0, 0, self.width(), self.height())
+        brillo.setColorAt(0, QColor(63, 224, 255, 26 if self.oscuro else 18))
+        brillo.setColorAt(1, QColor(224, 64, 251, 26 if self.oscuro else 18))
+        p.fillPath(camino, QBrush(brillo))
+        g = QLinearGradient(0, 0, self.width(), 0)
+        g.setColorAt(0, QColor("#3fe0ff"))
+        g.setColorAt(0.5, QColor("#8b5cff"))
+        g.setColorAt(1, QColor("#e040fb"))
+        p.setPen(QPen(QBrush(g), 1.6))
+        p.drawPath(camino)
+
+    # ----- lógica
+    def _bienvenida(self):
+        self.chat.setMarkdown(
+            "### Hola, soy Auraxia 🦋\n\n"
+            "Pregúntame lo que quieras: un comando de Linux, un error que no entiendes, "
+            "un correo para un cliente o una idea de automatización.\n\n"
+            "- **Local**: funciona en tu PC, gratis y sin internet (Ollama).\n"
+            "- **Nube**: más potente (Claude), necesita internet y tu clave.\n\n"
+            "**Consejo:** copia un texto o un error y pulsa «Explicar lo copiado»."
+        )
+
+    def _modo(self, m, guardar=True):
+        self.conf["modo"] = m
+        self.b_local.setChecked(m == "local")
+        self.b_nube.setChecked(m == "nube")
+        modelo = self.conf["modelo_local"] if m == "local" else self.conf["modelo_nube"]
+        self.estado.setText(("● En tu PC · " if m == "local" else "☁ Nube · ") + modelo)
+        if guardar:
+            guardar_conf(self.conf)
+
+    def _ajustes(self):
+        d = Ajustes(self, self.conf)
+        if d.exec():
+            d.aplicar()
+            self._modo(self.conf["modo"])
+
+    def _sugerencia(self, prompt):
+        if prompt == "__PORTAPAPELES__":
+            txt = QGuiApplication.clipboard().text().strip()
+            if not txt:
+                self._fallo("El portapapeles está vacío. Copia algo primero (Ctrl+C).")
+                return
+            self.entrada.setText("Explícame esto de forma sencilla:\n\n" + txt[:6000])
+            self.enviar()
+            return
+        self.entrada.setText(prompt)
+        self.entrada.setFocus()
+        self.entrada.end(False)
+
+    def enviar(self):
+        texto = self.entrada.text().strip()
+        if not texto or self.ocupado:
+            return
+        if not self.historial:
+            self.chat.clear()
+        self.entrada.clear()
+        self.historial.append({"role": "user", "content": texto})
+        self.respuesta = ""
+        self.ocupado = True
+        self.b_enviar.setEnabled(False)
+        self._pintar(pensando=True)
+        self.motor.preguntar(dict(self.conf), list(self.historial))
+
+    def _pintar(self, pensando=False):
+        acento = "#a58bff" if self.oscuro else "#7b4dff"
+        md = []
+        for m in self.historial:
+            if m["role"] == "user":
+                md.append(f"**Tú:** {m['content']}")
+            else:
+                md.append(m["content"])
+        if self.ocupado:
+            md.append(self.respuesta or "_Pensando…_")
+        self.chat.setMarkdown("\n\n---\n\n".join(md))
+        self.chat.verticalScrollBar().setValue(self.chat.verticalScrollBar().maximum())
+
+    def _trozo(self, t):
+        self.respuesta += t
+        self._pintar()
+
+    def _fin(self):
+        self.historial.append({"role": "assistant", "content": self.respuesta or "_(sin respuesta)_"})
+        self.ocupado = False
+        self.b_enviar.setEnabled(True)
+        self._pintar()
+        self.entrada.setFocus()
+
+    def _fallo(self, msg):
+        # La pregunta que falló se enseña, pero se quita del historial para poder repetirla
+        fallida = None
+        if self.ocupado and self.historial and self.historial[-1]["role"] == "user":
+            fallida = self.historial.pop()["content"]
+            self.entrada.setText(fallida)
+        self.ocupado = False
+        self.b_enviar.setEnabled(True)
+        partes = [f"**Tú:** {m['content']}" if m["role"] == "user" else m["content"] for m in self.historial]
+        if fallida:
+            partes.append(f"**Tú:** {fallida}")
+        partes.append("⚠️ " + msg)
+        self.chat.setMarkdown("\n\n---\n\n".join(partes))
+        self.chat.verticalScrollBar().setValue(self.chat.verticalScrollBar().maximum())
+
+    # ----- mostrar / esconder con animación suave
+    def mostrar(self):
+        pantalla = QGuiApplication.screenAt(QGuiApplication.primaryScreen().geometry().center()) or QGuiApplication.primaryScreen()
+        g = pantalla.availableGeometry()
+        self.move(g.x() + (g.width() - self.width()) // 2, g.y() + int(g.height() * 0.16))
+        self.setWindowOpacity(0.0)
+        self.show()
+        self.raise_()
+        self.activateWindow()
+        self.entrada.setFocus()
+        self._anim = QPropertyAnimation(self, b"windowOpacity")
+        self._anim.setDuration(160)
+        self._anim.setStartValue(0.0)
+        self._anim.setEndValue(1.0)
+        self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._anim.start()
+
+    def esconder(self):
+        self.motor.cancelado = True
+        self.hide()
+
+    def alternar(self):
+        if self.isVisible() and self.isActiveWindow():
+            self.esconder()
+        else:
+            self.mostrar()
+
+    def keyPressEvent(self, e):
+        if e.key() == Qt.Key.Key_Escape:
+            self.esconder()
+        else:
+            super().keyPressEvent(e)
+
+    # mover la ventana arrastrando desde cualquier zona vacía
+    def mousePressEvent(self, e):
+        if e.button() == Qt.MouseButton.LeftButton:
+            h = self.windowHandle()
+            if h is not None and h.startSystemMove():
+                return
+            self._arrastre = e.globalPosition().toPoint() - self.pos()
+
+    def mouseMoveEvent(self, e):
+        if self._arrastre is not None:
+            self.move(e.globalPosition().toPoint() - self._arrastre)
+
+    def mouseReleaseEvent(self, _):
+        self._arrastre = None
+
+
+def main():
+    # Si ya hay una Auraxia abierta, solo le decimos que se muestre/esconda.
+    s = QLocalSocket()
+    s.connectToServer(NOMBRE_SOCKET)
+    if s.waitForConnected(300):
+        s.write(b"alternar")
+        s.flush()
+        s.waitForBytesWritten(300)
+        return 0
+
+    app = QApplication(sys.argv)
+    app.setApplicationName("Auraxia")
+    app.setDesktopFileName("auraxia")
+    app.setQuitOnLastWindowClosed(False)
+    w = Auraxia()
+
+    QLocalServer.removeServer(NOMBRE_SOCKET)
+    servidor = QLocalServer()
+    servidor.listen(NOMBRE_SOCKET)
+
+    def nueva_conexion():
+        c = servidor.nextPendingConnection()
+        c.waitForReadyRead(300)
+        c.readAll()
+        w.alternar()
+        c.disconnectFromServer()
+
+    servidor.newConnection.connect(nueva_conexion)
+    w.mostrar()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,18 +1,323 @@
 #!/usr/bin/env bash
-# DESCRIPCIÓN: (Reservado) Aspecto visual: tema, dock, barra superior...
+# DESCRIPCIÓN: Aspecto Aurora: barra superior, dock, ventanas estilo Mac, modo claro/oscuro, Auraxia, widgets, atajos y .exe
 # =============================================================================
-#  Módulo 90 — Interfaz (RESERVADO, TODAVÍA SIN HACER)
+#  Módulo 90 — Interfaz «Aurora»
+# =============================================================================
+#  Lo que hace (todo se puede deshacer, se guarda copia de tu configuración):
+#   - Fondo aurora boreal (versión de día y de noche).
+#   - Colores Aurora claro/oscuro, que cambian solos según la hora.
+#   - Ventanas con los 3 botones de colores a la izquierda (como en Mac).
+#   - Barra superior estilo Mac (menú de la app activa, iconos, hora).
+#   - Dock flotante abajo con iconos propios.
+#   - Auraxia: la IA del sistema (Super + Espacio).
+#   - Widgets: IA local, Servidores (VPS), Proyectos (Git), notas y temporizador.
+#   - Atajos de Windows y Mac (Super+E, Super+V, Ctrl+Shift+Esc, Super+Shift+S...).
+#   - Abrir programas de Windows (.exe / .msi) con doble clic.
 #
-#  Aquí irá todo lo visual de SO-custom: tema claro/oscuro automático,
-#  dock, barra superior, iconos, fuentes, atajos de teclado estilo Windows,
-#  gestión de ventanas...
-#
-#  No se implementa todavía a propósito: primero se preparan maquetas
-#  (capturas de cómo quedará) y Jose Miguel las tiene que aprobar.
-#  Cuando estén aprobadas, se rellenará esta función.
+#  Necesita KDE Plasma 6 (Kubuntu 25.04 o posterior; recomendado 26.04 LTS).
+#  Para volver a como estaba: ~/.local/share/aurora/copias/<fecha>/restaurar.sh
 # =============================================================================
 
+AURORA_SRC="$RAIZ/interfaz"
+AURORA_DST="/usr/local/share/aurora"
+
+# --- Ayudantes del módulo --------------------------------------------------------
+# Copia una carpeta del proyecto a una ruta del sistema (reemplazando la versión anterior)
+_aurora_copiar_dir() {
+    local origen="$1" destino="$2"
+    ejecutar sudo rm -rf "$destino"
+    ejecutar sudo install -d -m 0755 "$(dirname "$destino")"
+    ejecutar sudo cp -r "$origen" "$destino"
+    ejecutar sudo chmod -R a+rX "$destino"
+}
+
+# kwriteconfig6 con el modo simulación respetado
+_kw() { ejecutar kwriteconfig6 "$@"; }
+
+# Busca el .desktop de una app entre varios nombres posibles. Escribe el nombre encontrado.
+_aurora_buscar_app() {
+    local nombre dir
+    local dirs=("$HOME/.local/share/applications" /usr/local/share/applications /usr/share/applications
+                /var/lib/snapd/desktop/applications /var/lib/flatpak/exports/share/applications)
+    for nombre in "$@"; do
+        for dir in "${dirs[@]}"; do
+            # admite comodines (por ejemplo *claude*)
+            local f
+            for f in "$dir"/$nombre; do
+                if [[ -f "$f" ]] && { [[ "$nombre" == aurora-* ]] || ! grep -q "^NoDisplay=true" "$f"; }; then
+                    basename "$f"
+                    return 0
+                fi
+            done
+        done
+    done
+    return 1
+}
+
+# Devuelve la ruta real (no la copia del usuario) de un .desktop
+_aurora_ruta_app() {
+    local dir
+    for dir in /usr/local/share/applications /usr/share/applications /var/lib/snapd/desktop/applications \
+               /var/lib/flatpak/exports/share/applications "$HOME/.local/share/applications"; do
+        [[ -f "$dir/$1" ]] && { echo "$dir/$1"; return 0; }
+    done
+    return 1
+}
+
+# Pone el icono de Aurora a una app (con una copia de su lanzador en tu carpeta personal)
+_aurora_icono_app() {
+    local desktop="$1" icono="$2" origen destino="$HOME/.local/share/applications/$1"
+    origen="$(_aurora_ruta_app "$desktop")" || return 0
+    [[ "$origen" == "$destino" ]] && grep -q "^Icon=$icono$" "$destino" && return 0
+    if [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
+        ejecutar "copiar $origen a $destino con Icon=$icono"
+        return 0
+    fi
+    mkdir -p "$HOME/.local/share/applications"
+    sed "s|^Icon=.*|Icon=$icono|" "$origen" >"$destino.tmp" && mv "$destino.tmp" "$destino"
+}
+
+# Copia de seguridad de la configuración del escritorio, con un script para restaurarla
+_aurora_copia_seguridad() {
+    local copia
+    copia="$HOME/.local/share/aurora/copias/$(date +%Y%m%d-%H%M%S)"
+    if [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
+        ejecutar "copia de tu configuración de Plasma en $copia"
+        return 0
+    fi
+    mkdir -p "$copia"
+    local f
+    for f in kdeglobals kwinrc plasma-org.kde.plasma.desktop-appletsrc plasmashellrc kglobalshortcutsrc \
+             mimeapps.list kscreenlockerrc dolphinrc klipperrc; do
+        [[ -f "$HOME/.config/$f" ]] && cp -a "$HOME/.config/$f" "$copia/"
+    done
+    cat >"$copia/restaurar.sh" <<'FIN'
+#!/usr/bin/env bash
+# Vuelve a dejar el escritorio como estaba antes de instalar Aurora.
+cd "$(dirname "$0")" || exit 1
+systemctl --user disable --now aurora-tema.timer 2>/dev/null
+for f in *; do [[ "$f" == restaurar.sh ]] || cp -a "$f" "$HOME/.config/$f"; done
+echo "Listo. Cierra sesión y vuelve a entrar para ver el escritorio anterior."
+FIN
+    chmod +x "$copia/restaurar.sh"
+    ok "Copia de tu configuración actual: $copia (para deshacer: ejecuta restaurar.sh)"
+}
+
+# --- Módulo -------------------------------------------------------------------------
 modulo_interfaz() {
-    titulo "Interfaz (pendiente)"
-    saltado "La parte visual se añadirá cuando se aprueben las maquetas. No se cambia nada del aspecto."
+    titulo "Interfaz Aurora"
+
+    # 0) ¿Plasma 6?
+    local version_plasma
+    # Versión del paquete (p. ej. «4:6.6.4-0ubuntu1» -> 6). No necesita pantalla, funciona también por SSH.
+    version_plasma="$(dpkg-query -W -f='${Version}' plasma-workspace 2>/dev/null | sed 's/^[0-9]*://' | cut -d. -f1 || true)"
+    if [[ -z "$version_plasma" ]]; then
+        if [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
+            aviso "No se encuentra KDE Plasma (en simulación se sigue igualmente)."
+        else
+            aviso "No se encuentra KDE Plasma. La interfaz Aurora necesita Kubuntu (KDE Plasma 6)."
+            saltado "Interfaz Aurora"
+            return 0
+        fi
+    elif (( version_plasma < 6 )); then
+        aviso "Tienes KDE Plasma $version_plasma. Aurora necesita Plasma 6 (Kubuntu 25.04 o posterior; recomendado 26.04 LTS)."
+        saltado "Interfaz Aurora"
+        return 0
+    fi
+
+    if ! preguntar "¿Aplicar el aspecto Aurora? (se guarda copia de tu escritorio actual para poder volver)" s; then
+        saltado "Interfaz Aurora"
+        return 0
+    fi
+
+    # 1) Paquetes necesarios
+    instalar_apt fonts-inter fonts-jetbrains-mono papirus-icon-theme kwin-style-aurorae \
+                 python3-pyqt6 python3-venv kdialog libnotify-bin xdg-utils git fonts-noto-color-emoji
+
+    # 2) Archivos de Aurora en el sistema (para todos los usuarios del PC)
+    info "Copiando temas, iconos, fondo, widgets y Auraxia..."
+    ejecutar sudo install -d -m 0755 "$AURORA_DST" /usr/local/bin /usr/local/share/applications \
+        /usr/local/share/color-schemes /usr/local/share/aurorae/themes /usr/local/share/icons \
+        /usr/local/share/wallpapers /usr/local/share/plasma/plasmoids
+    _aurora_copiar_dir "$AURORA_SRC/auraxia" "$AURORA_DST/auraxia"
+    _aurora_copiar_dir "$AURORA_SRC/iconos/Aurora" /usr/local/share/icons/Aurora
+    _aurora_copiar_dir "$AURORA_SRC/fondos/Aurora" /usr/local/share/wallpapers/Aurora
+    _aurora_copiar_dir "$AURORA_SRC/ventanas/AuroraClaro" /usr/local/share/aurorae/themes/AuroraClaro
+    _aurora_copiar_dir "$AURORA_SRC/ventanas/AuroraOscuro" /usr/local/share/aurorae/themes/AuroraOscuro
+    local w
+    for w in "$AURORA_SRC"/widgets/*/; do
+        _aurora_copiar_dir "${w%/}" "/usr/local/share/plasma/plasmoids/$(basename "$w")"
+    done
+    ejecutar sudo install -m 0644 "$AURORA_SRC"/colores/*.colors /usr/local/share/color-schemes/
+    ejecutar sudo install -m 0644 "$AURORA_SRC"/aplicaciones/*.desktop /usr/local/share/applications/
+    ejecutar sudo install -m 0755 "$AURORA_SRC"/bin/* /usr/local/bin/
+    ejecutar sudo gtk-update-icon-cache -f -q /usr/local/share/icons/Aurora || true
+
+    # 3) Librería de Claude para el modo «Nube» de Auraxia (entorno aparte, no toca el Python del sistema)
+    if [[ -x "$AURORA_DST/venv/bin/python3" ]] && "$AURORA_DST/venv/bin/python3" -c "import anthropic" 2>/dev/null; then
+        ok "Auraxia: modo nube listo"
+    else
+        info "Preparando el modo nube de Auraxia (librería oficial de Claude)..."
+        ejecutar sudo python3 -m venv --system-site-packages "$AURORA_DST/venv" \
+            && ejecutar sudo "$AURORA_DST/venv/bin/pip" install --quiet --upgrade anthropic \
+            || aviso "No se pudo instalar la librería de Claude. Auraxia funcionará en modo local."
+    fi
+
+    # 4) Copia de seguridad de tu escritorio actual
+    _aurora_copia_seguridad
+
+    # 5) Fuentes, iconos, animaciones
+    info "Fuentes (Inter y JetBrains Mono), iconos y animaciones..."
+    _kw --file kdeglobals --group General --key font "Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+    _kw --file kdeglobals --group General --key menuFont "Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+    _kw --file kdeglobals --group General --key toolBarFont "Inter,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+    _kw --file kdeglobals --group General --key smallestReadableFont "Inter,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+    _kw --file kdeglobals --group General --key fixed "JetBrains Mono,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+    _kw --file kdeglobals --group WM --key activeFont "Inter,10,-1,5,600,0,0,0,0,0,0,0,0,0,0,1"
+    _kw --file kdeglobals --group Icons --key Theme "Aurora"
+    local cambiar_iconos
+    for cambiar_iconos in /usr/lib/*/libexec/plasma-changeicons /usr/libexec/plasma-changeicons; do
+        [[ -x "$cambiar_iconos" ]] && { ejecutar "$cambiar_iconos" Aurora >/dev/null 2>&1 || true; break; }
+    done
+    _kw --file kdeglobals --group KDE --key AnimationDurationFactor 0.7
+    _kw --file kdeglobals --group KDE --key SingleClick false
+
+    # 6) Ventanas: botones de colores a la izquierda, desenfoque, animación de minimizar tipo Mac
+    info "Ventanas estilo Mac..."
+    # «aurorae.v2» es la versión nueva y más rápida del motor de bordes (Plasma 6.4+)
+    local motor_bordes="org.kde.kwin.aurorae"
+    compgen -G "/usr/lib/*/qt6/plugins/org.kde.kdecoration3/org.kde.kwin.aurorae.v2.so" >/dev/null && motor_bordes="org.kde.kwin.aurorae.v2"
+    _kw --file kwinrc --group org.kde.kdecoration2 --key library "$motor_bordes"
+    _kw --file kwinrc --group org.kde.kdecoration2 --key theme "__aurorae__svg__AuroraClaro"
+    _kw --file kwinrc --group org.kde.kdecoration2 --key ButtonsOnLeft "XIA"
+    _kw --file kwinrc --group org.kde.kdecoration2 --key ButtonsOnRight ""
+    _kw --file kwinrc --group org.kde.kdecoration2 --key BorderSize "Normal"
+    _kw --file kwinrc --group Plugins --key blurEnabled true
+    _kw --file kwinrc --group Plugins --key magiclampEnabled true
+    _kw --file kwinrc --group Plugins --key squashEnabled false
+    # Alt+Tab como en Windows (cuadrícula con miniaturas)
+    _kw --file kwinrc --group TabBox --key LayoutName "thumbnail_grid"
+    # Arrastrar una ventana al borde la coloca en media pantalla / maximiza (como Windows)
+    _kw --file kwinrc --group Windows --key ElectricBorderMaximize true
+    _kw --file kwinrc --group Windows --key ElectricBorderTiling true
+
+    # 7) Atajos de teclado (lo mejor de Windows y de Mac)
+    info "Atajos de teclado..."
+    _kw --file kglobalshortcutsrc --group services --group auraxia.desktop --key _launch "Meta+Space"
+    _kw --file kglobalshortcutsrc --group services --group org.kde.dolphin.desktop --key _launch "Meta+E"
+    _kw --file kglobalshortcutsrc --group services --group org.kde.plasma-systemmonitor.desktop --key _launch "Ctrl+Shift+Esc"
+    _kw --file kglobalshortcutsrc --group services --group org.kde.spectacle.desktop --key RectangularRegionScreenShot $'Meta+Shift+S\tMeta+Shift+Print'
+    _kw --file kglobalshortcutsrc --group services --group org.kde.krunner.desktop --key _launch $'Alt+Space\tAlt+F2\tSearch'
+    # Portapapeles con historial (Super+V, como en Windows)
+    _kw --file kglobalshortcutsrc --group plasmashell --key "show-on-mouse-pos" "Meta+V,Meta+V,Mostrar elementos del portapapeles en la posición del ratón"
+    _kw --file klipperrc --group General --key MaxClipItems 50
+
+    # 8) Programas de Windows (.exe / .msi) con doble clic
+    info "Programas de Windows con doble clic..."
+    ejecutar xdg-mime default aurora-exe.desktop application/x-ms-dos-executable application/x-msdownload \
+        application/x-msi application/vnd.microsoft.portable-executable application/x-msdos-program \
+        application/x-ms-shortcut application/x-ms-installer || true
+    existe_comando wine || aviso "Wine aún no está instalado: los .exe pedirán instalarlo (módulo «windows»)."
+
+    # 9) Modo claro / oscuro automático (claro de 8:00 a 20:00)
+    info "Modo claro/oscuro automático..."
+    ejecutar install -d "$HOME/.config/systemd/user"
+    ejecutar install -m 0644 "$AURORA_SRC"/systemd/aurora-tema.{service,timer} "$HOME/.config/systemd/user/"
+    if systemctl --user show-environment >/dev/null 2>&1; then
+        ejecutar systemctl --user daemon-reload
+        ejecutar systemctl --user enable --now aurora-tema.timer || aviso "No se pudo activar el cambio automático (se puede hacer a mano con: aurora-tema auto)."
+    else
+        aviso "No se pudo activar el temporizador ahora; se activará al reiniciar la sesión."
+        ejecutar install -d "$HOME/.config/systemd/user/timers.target.wants"
+        ejecutar ln -sf "$HOME/.config/systemd/user/aurora-tema.timer" "$HOME/.config/systemd/user/timers.target.wants/aurora-tema.timer"
+    fi
+
+    # 10) Iconos de Aurora en las apps del dock y lista del dock
+    info "Dock con tus apps..."
+    local lanzadores=() par clave candidatos app
+    local -a dock=(
+        "files|org.kde.dolphin.desktop"
+        "auraxia|auraxia.desktop"
+        "claude|claude-desktop.desktop claude.desktop *claude*.desktop *Claude*.desktop"
+        "web|firefox_firefox.desktop firefox.desktop org.mozilla.firefox.desktop google-chrome.desktop"
+        "term|org.kde.konsole.desktop"
+        "code|code.desktop code_code.desktop com.visualstudio.code.desktop"
+        "office|libreoffice-startcenter.desktop"
+        "music|vlc.desktop org.kde.elisa.desktop"
+        "game|steam.desktop"
+        "settings|systemsettings.desktop"
+        "down|aurora-descargas.desktop"
+        "trash|aurora-papelera.desktop"
+    )
+    for par in "${dock[@]}"; do
+        clave="${par%%|*}"; candidatos="${par#*|}"
+        # shellcheck disable=SC2086
+        if app="$(_aurora_buscar_app $candidatos)"; then
+            [[ "$app" == aurora-* || "$app" == auraxia.desktop ]] || _aurora_icono_app "$app" "aurora-$clave"
+            lanzadores+=("applications:$app")
+        elif [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
+            lanzadores+=("applications:${candidatos%% *}")
+        else
+            saltado "Dock: no está instalada la app de «$clave»"
+        fi
+    done
+    local lista_js
+    lista_js="$(IFS=,; echo "${lanzadores[*]}")"; lista_js="\"$lista_js\""
+
+    # 11) Barra superior, dock, fondo y widgets (se aplica dentro de Plasma)
+    local js="$HOME/.local/share/aurora/disposicion.js"
+    if [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
+        ejecutar "crear $js con el dock: ${lanzadores[*]}"
+    else
+        mkdir -p "$(dirname "$js")"
+        sed -e "s|__LANZADORES__|$lista_js|" \
+            -e "s|__FONDO__|file:///usr/local/share/wallpapers/Aurora|" \
+            -e "s|__WIDGETS__|true|" \
+            "$AURORA_SRC/plasma/disposicion.js" >"$js"
+    fi
+    # Fondo también en la pantalla de bloqueo
+    _kw --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key Image "file:///usr/local/share/wallpapers/Aurora"
+
+    ejecutar kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
+
+    if [[ "${MODO_SIMULAR:-0}" == "0" ]] && qdbus6 org.kde.plasmashell /PlasmaShell >/dev/null 2>&1; then
+        info "Colocando la barra superior, el dock y los widgets..."
+        if qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$(cat "$js")" >/dev/null; then
+            ok "Escritorio Aurora colocado"
+        else
+            aviso "Plasma no aceptó la disposición. Se intentará al volver a entrar en la sesión."
+            _aurora_disposicion_al_entrar "$js"
+        fi
+    else
+        info "No estás dentro de Plasma ahora mismo: el escritorio se colocará al entrar en la sesión."
+        _aurora_disposicion_al_entrar "$js"
+    fi
+
+    # 12) Colores según la hora + recargar ventanas
+    ejecutar /usr/local/bin/aurora-tema forzar || true
+    ejecutar qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
+
+    ok "Interfaz Aurora instalada"
+    aviso "Cierra sesión y vuelve a entrar para que los atajos y las fuentes queden perfectos."
+    info "Atajos: Super+Espacio Auraxia · Alt+Espacio buscar · Super+E archivos · Super+V portapapeles"
+    info "        Super+flechas colocar ventanas · Ctrl+Shift+Esc tareas · Super+Shift+S captura"
+    info "Modo claro/oscuro: automático (8:00-20:00). Para cambiarlo: aurora-tema claro | oscuro | auto"
+}
+
+# Deja preparado que la disposición se aplique sola la próxima vez que entres
+_aurora_disposicion_al_entrar() {
+    local js="$1" auto="$HOME/.config/autostart/aurora-disposicion.desktop"
+    if [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
+        ejecutar "crear $auto (aplica el escritorio al entrar y se borra solo)"
+        return 0
+    fi
+    mkdir -p "$(dirname "$auto")"
+    cat >"$auto" <<FIN
+[Desktop Entry]
+Type=Application
+Name=Aurora: primera configuración
+Exec=sh -c 'for i in \$(seq 30); do qdbus6 org.kde.plasmashell /PlasmaShell >/dev/null 2>&1 && break; sleep 1; done; qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "\$(cat "$js")" && rm -f "$auto"; aurora-tema forzar'
+X-KDE-autostart-phase=2
+NoDisplay=true
+FIN
 }

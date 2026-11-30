@@ -1,0 +1,22 @@
+[Desktop Entry]
+Type=Application
+Name=Cambiar modo claro/oscuro
+Comment=Cambia entre el modo claro y el oscuro (el automático se desactiva hasta que lo vuelvas a activar)
+Exec=aurora-tema alternar
+Icon=preferences-desktop-theme
+Terminal=false
+Categories=Settings;
+Keywords=tema;oscuro;claro;noche;día;
+Actions=auto;claro;oscuro;
+
+[Desktop Action auto]
+Name=Automático (claro de día, oscuro de noche)
+Exec=aurora-tema auto
+
+[Desktop Action claro]
+Name=Siempre claro
+Exec=aurora-tema claro
+
+[Desktop Action oscuro]
+Name=Siempre oscuro
+Exec=aurora-tema oscuro

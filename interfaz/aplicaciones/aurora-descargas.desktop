@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Descargas
+Comment=Abre tu carpeta de descargas
+Exec=sh -c 'xdg-open "$(xdg-user-dir DOWNLOAD)"'
+Icon=aurora-down
+Terminal=false
+NoDisplay=true

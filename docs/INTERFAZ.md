@@ -1,0 +1,84 @@
+# Interfaz «Aurora»
+
+La cara visual de SO-custom: lo mejor de Mac (barra superior, dock, ventanas limpias) y lo mejor de Windows (atajos, colocar ventanas, abrir `.exe`), con la IA **Auraxia** integrada.
+
+Se instala con el módulo `interfaz` (forma parte de `./instalar.sh`, o solo ella con `./instalar.sh --solo interfaz`). Necesita **Kubuntu 26.04 LTS** (KDE Plasma 6).
+
+![Escritorio en modo oscuro, con Auraxia](capturas/1-escritorio-oscuro.png)
+
+![Escritorio en modo claro](capturas/2-escritorio-claro.png)
+
+> Capturas reales de Kubuntu 26.04 en un entorno de pruebas (en inglés porque ese entorno no tenía el idioma español; en tu PC saldrá en español). Algunas apps del dock eran de prueba.
+
+---
+
+## Qué trae
+
+| Parte | Qué es |
+|---|---|
+| **Fondo aurora** | Aurora boreal sobre montañas. Tiene versión de día (clara) y de noche (oscura) y cambia sola con el tema. |
+| **Modo claro / oscuro automático** | Claro de 8:00 a 20:00 y oscuro el resto. Cambia colores, ventanas y fondo a la vez. |
+| **Ventanas estilo Mac** | Botones rojo/amarillo/verde a la izquierda (al pasar el ratón se ve ✕ − +), esquinas redondeadas y sombra suave. |
+| **Barra superior** | Logo (abre el menú de apps), **menú de la app activa** (Archivo, Editar…), Auraxia, iconos del sistema y la fecha y hora. |
+| **Dock** | Flotante, centrado y solo con iconos (propios, diseñados para Aurora). Archivos, Auraxia, Claude, navegador, terminal, VS Code, LibreOffice, VLC, Steam, Ajustes, Descargas y Papelera. Solo aparecen las apps que tengas instaladas. |
+| **Auraxia** | La IA del sistema. Modo **Local** (Ollama, gratis y privado) o **Nube** (Claude, más potente, necesita tu clave de la API). Botones rápidos: explicar lo copiado, comando de Linux, escribir un correo, idea de automatización. |
+| **Widgets** | **IA local** (si Ollama está activo, modelo cargado y memoria de la gráfica), **Servidores** (tus VPS: encendido, ping y si responde la web de n8n), **Proyectos recientes** (tus carpetas con Git: rama, cambios y abrir en VS Code con un clic) y **notas**. |
+| **Programas de Windows** | Doble clic en un `.exe` o `.msi` y se abre con Wine. Si falla, te explica que pruebes con Bottles. |
+| **Fuentes** | Inter para todo el sistema y JetBrains Mono para código y terminal. |
+
+## Atajos de teclado
+
+`Super` es la tecla de Windows.
+
+| Atajo | Qué hace | Viene de |
+|---|---|---|
+| `Super + Espacio` | Abre / esconde **Auraxia** | Mac (Spotlight) |
+| `Alt + Espacio` | Buscador (apps, archivos, cálculos…) | Mac |
+| `Super + E` | Explorador de archivos | Windows |
+| `Super + V` | Historial del portapapeles | Windows |
+| `Super + ← / →` | Ventana a media pantalla | Windows |
+| `Super + ↑ / ↓` | Maximizar / restaurar | Windows |
+| Arrastrar ventana al borde | Media pantalla o maximizar | Windows |
+| `Alt + Tab` | Cambiar de ventana (con miniaturas) | Windows y Mac |
+| `Super + W` | Ver todas las ventanas | Mac (Mission Control) |
+| `Ctrl + Shift + Esc` | Monitor del sistema (administrador de tareas) | Windows |
+| `Super + Shift + S` | Captura de una zona de la pantalla | Windows |
+| `Super + L` | Bloquear | Windows |
+| `Ctrl + T` (en Archivos) | Nueva pestaña | Windows y Mac |
+
+## Cambiar cosas
+
+| Quiero… | Cómo |
+|---|---|
+| Tema claro u oscuro fijo | `aurora-tema claro` o `aurora-tema oscuro`. Volver al automático: `aurora-tema auto`. También está en el menú: **"Cambiar modo claro/oscuro"** (clic derecho para más opciones). |
+| Cambiar las horas del modo automático | Edita `~/.config/aurora/tema.conf` (`CLARO_DESDE=8`, `OSCURO_DESDE=20`). |
+| Añadir mi VPS al widget | Botón **Añadir mi VPS** del widget, o edita `~/.config/aurora/servidores.conf`. Una línea por servidor: `nombre  ip  https://web-a-comprobar`. |
+| Que mis proyectos salgan en el widget | Guárdalos en la carpeta `~/Proyectos` (con Git). |
+| Usar Auraxia en modo Nube | En Auraxia, botón ⚙ → pega tu clave de la API de Anthropic. Se guarda solo en tu PC. |
+| Cambiar el modelo local de Auraxia | Auraxia → ⚙ → "Modelo local". Antes descárgalo: `ollama pull <modelo>`. |
+| Quitar o añadir apps del dock | Clic derecho en un icono → "Desanclar", o arrastra una app del menú al dock. |
+| Volver al escritorio de antes | `~/.local/share/aurora/copias/<fecha>/restaurar.sh` y cierra sesión. |
+
+## Limitaciones conocidas (versión 1)
+
+- **El dock no tiene efecto lupa** (los iconos no crecen al pasar el ratón). Plasma 6 no lo permite todavía sin programas externos que lo hacen ir menos fluido; se priorizó la fluidez.
+- **El menú de la barra superior no funciona con todas las apps.** Va con las apps de KDE y LibreOffice; Firefox, VS Code, Claude y otras apps "web" siguen mostrando su menú dentro de la ventana.
+- **Vista previa con la barra espaciadora** (Quick Look de Mac): todavía no. En Archivos, `F11` abre el panel de información con vista previa.
+- **En una máquina virtual va más lento** porque no tiene la gráfica. En el PC real con la RTX 4060 va fluido.
+- **No todos los `.exe` funcionan**: Wine abre la mayoría de programas e instaladores, pero no los que tienen antitrampas o dependen de partes muy concretas de Windows.
+
+## Dónde está cada cosa (para tocar el código)
+
+```
+interfaz/
+├── auraxia/        ← la app de Auraxia (Python + Qt) y el logo de la mariposa
+├── bin/            ← comandos: auraxia, aurora-tema, aurora-exe, aurora-estado (datos de los widgets)
+├── colores/        ← esquemas de color AuroraClaro y AuroraOscuro
+├── ventanas/       ← bordes de ventana estilo Mac (generados con herramientas/generar-ventanas.py)
+├── iconos/Aurora/  ← iconos propios del dock (el resto viene de Papirus)
+├── fondos/Aurora/  ← el fondo en versión día y noche
+├── widgets/        ← widgets de escritorio (Servidores, Proyectos, IA local)
+├── plasma/         ← disposición: barra superior, dock y widgets
+├── aplicaciones/   ← lanzadores (.desktop)
+└── systemd/        ← temporizador del modo claro/oscuro automático
+```

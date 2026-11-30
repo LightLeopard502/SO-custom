@@ -59,6 +59,13 @@ revisar "Firefox"           existe_comando firefox
 revisar "LibreOffice"       existe_comando libreoffice
 revisar "VLC"               existe_comando vlc
 
+titulo "Interfaz Aurora"
+revisar "Auraxia instalada"             test -f /usr/local/share/aurora/auraxia/auraxia.py
+revisar "Iconos Aurora activos"         sh -c "grep -q '^Theme=Aurora' ~/.config/kdeglobals"
+revisar "Ventanas estilo Mac"           sh -c "grep -q 'AuroraClaro\|AuroraOscuro' ~/.config/kwinrc"
+revisar "Modo claro/oscuro automático"  systemctl --user is-enabled --quiet aurora-tema.timer
+revisar "Abrir .exe con doble clic"     sh -c "xdg-mime query default application/x-ms-dos-executable | grep -q aurora-exe"
+
 titulo "VPS"
 revisar "Cliente SSH"  existe_comando ssh
 revisar "Llave SSH"    test -f "$HOME/.ssh/id_ed25519.pub"
