@@ -26,6 +26,7 @@ El script está dividido en **módulos** (partes independientes). Se ejecutan en
 | `docker` | **Docker** y **Docker Compose** desde el repositorio oficial, y te permite usarlo sin `sudo`. |
 | `ia` | **Ollama** (modelos de IA tipo ChatGPT en tu PC) y **PyTorch con CUDA** en `~/ia/pytorch`. Pregunta si quieres descargar un modelo (por defecto `qwen3:8b`, ~5 GB, ideal para 8 GB de VRAM). |
 | `apps` | **Flatpak + Flathub** (integrado en Discover), **Firefox** (y Chrome opcional), **LibreOffice** en español, **VLC** y **Steam**. |
+| `claude` | **Claude Desktop** (app oficial, en **beta** para Linux: chat, Claude Code y Cowork) y **Claude Code** (Claude en la terminal). Ambos desde el repositorio oficial de Anthropic. |
 | `windows` | **Wine** (abrir `.exe`), **Winetricks**, **Bottles** (gestor fácil de programas de Windows) y **ProtonUp-Qt** (versiones mejoradas de Proton para juegos). |
 | `vps` | **SSH**, `rsync`, `sshfs`, una **llave SSH** y, si quieres, el acceso directo `ssh vps` y un contexto de Docker para manejar tu VPS desde el PC. |
 | `interfaz` | **Reservado.** Aquí irá la parte visual cuando se aprueben las maquetas. Ahora mismo no cambia nada. |
@@ -84,6 +85,7 @@ Cada ejecución guarda un registro completo en `~/.local/state/so-custom/`. Si a
 
 ## Después de instalar
 
+- **Claude:** ábrelo desde el menú (Claude Desktop) o escribe `claude` en una terminal (Claude Code). La versión de Linux es beta: aún no tiene "uso del ordenador" ni dictado por voz.
 - **IA local:** escribe `ollama run qwen3:8b` para hablar con el modelo (si no lo descargaste, se descarga la primera vez).
 - **PyTorch:** `source ~/ia/pytorch/bin/activate` y luego `python`.
 - **Programas de Windows:** abre **Bottles** desde el menú, o haz doble clic en un `.exe` para abrirlo con Wine.
@@ -110,6 +112,7 @@ SO-custom/
 │   ├── 30-docker.sh
 │   ├── 40-ia.sh
 │   ├── 50-apps.sh
+│   ├── 55-claude.sh
 │   ├── 60-windows.sh
 │   ├── 70-vps.sh
 │   └── 90-interfaz.sh   ← reservado para la parte visual

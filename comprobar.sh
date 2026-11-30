@@ -43,6 +43,10 @@ if hay_gpu_nvidia; then
     revisar "PyTorch ve la RTX (CUDA)" "$HOME/ia/pytorch/bin/python" -c "import torch,sys; sys.exit(0 if torch.cuda.is_available() else 1)"
 fi
 
+titulo "Claude"
+revisar "Claude Desktop"  paquete_instalado claude-desktop
+revisar "Claude Code"     existe_comando claude
+
 titulo "Windows y juegos"
 revisar "Wine"         existe_comando wine
 revisar "Bottles"      flatpak_instalado com.usebottles.bottles
