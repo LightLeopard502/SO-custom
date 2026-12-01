@@ -196,6 +196,7 @@ cd "$(dirname "$0")" || exit 1
 systemctl --user disable --now aurora-tema.timer 2>/dev/null
 rm -f "$HOME/.config/autostart/aurora-isla.desktop"; aurora-isla salir 2>/dev/null
 rm -f "$HOME/.config/autostart/aurora-apps-inicio.desktop"; aurora-apps salir 2>/dev/null
+rm -f "$HOME/.config/fontconfig/conf.d/90-aurora-nitido.conf"
 [[ -f plasmaparc ]] || rm -f "$HOME/.config/plasmaparc"
 [[ -f ksplashrc ]] || rm -f "$HOME/.config/ksplashrc"
 # arranque e inicio de sesión de antes (pide tu contraseña)
@@ -286,6 +287,27 @@ modulo_interfaz() {
     _kw --file kdeglobals --group General --key fixed "JetBrains Mono,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
     _kw --file kdeglobals --group WM --key activeFont "Inter,10,-1,5,600,0,0,0,0,0,0,0,0,0,0,1"
     _kw --file kdeglobals --group Icons --key Theme "Aurora"
+    # Letras nítidas (pensado para monitores 2K/4K): suavizado, «hinting» ligero y subpíxel
+    _kw --file kdeglobals --group General --key XftAntialias true
+    _kw --file kdeglobals --group General --key XftHintStyle hintslight
+    _kw --file kdeglobals --group General --key XftSubPixel rgb
+    if [[ "${MODO_SIMULAR:-0}" == "0" ]]; then
+        mkdir -p "$HOME/.config/fontconfig/conf.d"
+        cat >"$HOME/.config/fontconfig/conf.d/90-aurora-nitido.conf" <<'FIN'
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+<!-- Aurora: letras nítidas en cualquier monitor (también 2K y 4K) -->
+<fontconfig>
+  <match target="font">
+    <edit name="antialias" mode="assign"><bool>true</bool></edit>
+    <edit name="hinting" mode="assign"><bool>true</bool></edit>
+    <edit name="hintstyle" mode="assign"><const>hintslight</const></edit>
+    <edit name="rgba" mode="assign"><const>rgb</const></edit>
+    <edit name="lcdfilter" mode="assign"><const>lcddefault</const></edit>
+  </match>
+</fontconfig>
+FIN
+    fi
     local cambiar_iconos
     for cambiar_iconos in /usr/lib/*/libexec/plasma-changeicons /usr/libexec/plasma-changeicons; do
         [[ -x "$cambiar_iconos" ]] && { ejecutar "$cambiar_iconos" Aurora >/dev/null 2>&1 || true; break; }

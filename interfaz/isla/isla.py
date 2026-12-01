@@ -29,7 +29,7 @@ TEMPORALES = (".crdownload", ".part", ".download", ".partial", ".opdownload")
 
 # ----------------------------------------------------------------- utilidades
 def leer_conf():
-    conf = {"MOSTRAR_EN_REPOSO": "1", "MUSICA": "1", "VOLUMEN": "1", "DESCARGAS": "1",
+    conf = {"REPOSO_VISIBLE": "0", "MUSICA": "1", "VOLUMEN": "1", "DESCARGAS": "1",
             "SERVIDORES": "1", "IA": "1"}
     try:
         for linea in CONF.read_text().splitlines():
@@ -145,7 +145,7 @@ def main_isla():
 
         @pyqtProperty(bool, constant=True)
         def mostrarEnReposo(self):
-            return activo("MOSTRAR_EN_REPOSO")
+            return activo("REPOSO_VISIBLE")
 
         # --- decidir qué se ve
         def temporal_(self, estado, seg):
@@ -353,8 +353,9 @@ def main_isla():
             if pantalla is None:
                 return
             g = pantalla.geometry()
+            libre = pantalla.availableGeometry()      # sin la barra de arriba: la isla flota justo debajo
             if g.width() > 0:
-                ventana.setPosition(g.x() + (g.width() - ventana.width()) // 2, g.y())
+                ventana.setPosition(g.x() + (g.width() - ventana.width()) // 2, max(g.y(), libre.y()))
         centrar()
         for ms in (500, 2000, 6000):
             QTimer.singleShot(ms, centrar)

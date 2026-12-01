@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
+import QtQuick.Effects
 
 // La isla: una pastilla negra que cambia de tamaño con rebote según lo que pasa.
 Item {
@@ -21,18 +22,20 @@ Item {
     Timer { id: cierre; interval: 450; onTriggered: raiz.abierta = false }
 
     readonly property var tam: ({
-        "reposo":        [128, 26, 13],
-        "musica":        [290, 26, 13],
+        "reposo":        [144, 32, 16],
+        "musica":        [306, 32, 16],
         "musicaGrande":  [470, 152, 34],
         "aviso":         [440, 76, 30],
-        "volumen":       [300, 26, 13],
-        "descarga":      [330, 26, 13],
-        "descargaLista": [270, 26, 13],
-        "ia":            [300, 26, 13],
-        "iaLista":       [420, 76, 30]
+        "volumen":       [316, 32, 16],
+        "descarga":      [346, 32, 16],
+        "descargaLista": [286, 32, 16],
+        "ia":            [316, 32, 16],
+        "iaLista":       [420, 76, 30],
+        "oculta":        [56, 14, 7]
     })
-    readonly property var t: tam[vista] || tam["reposo"]
+    // sin nada que enseñar, la isla se encoge y desaparece (y nace de ese punto al volver)
     readonly property bool oculta: vista === "reposo" && !isla.mostrarEnReposo
+    readonly property var t: oculta ? tam["oculta"] : (tam[vista] || tam["reposo"])
 
     // muelle con un pequeño rebote, como en el iPhone
     component Muelle: NumberAnimation { duration: 560; easing.type: Easing.OutBack; easing.overshoot: 1.25 }
@@ -43,26 +46,41 @@ Item {
             NumberAnimation { to: 1; duration: 900; easing.type: Easing.InOutSine }
             NumberAnimation { to: 0; duration: 900; easing.type: Easing.InOutSine } } }
 
+    // sombra suave debajo de la cápsula (flota sobre el escritorio)
+    RectangularShadow {
+        anchors.fill: pastilla
+        radius: pastilla.radius
+        offset.y: 4
+        blur: 18
+        spread: 0
+        color: Qt.rgba(0, 0, 0, 0.32)
+        opacity: pastilla.opacity
+        scale: pastilla.scale
+    }
+
     Rectangle {
         id: pastilla
-        y: 2
+        y: 8
         x: (parent.width - width) / 2
         width: raiz.t[0]; height: raiz.t[1]; radius: raiz.t[2]
         color: "#000000"
         border.width: vista === "ia" ? 1.5 : 1
-        border.color: vista === "ia" ? Qt.rgba(0.66, 0.55, 1, 0.45 + 0.5 * brillo.v) : Qt.rgba(1, 1, 1, 0.09)
+        border.color: vista === "ia" ? Qt.rgba(0.66, 0.55, 1, 0.45 + 0.5 * brillo.v) : Qt.rgba(1, 1, 1, 0.14)
         clip: true
         opacity: raiz.oculta ? 0 : 1
         scale: zonaRaton.hovered && vista !== "musicaGrande" ? 1.04 : 1
         Behavior on width { Muelle {} }
         Behavior on height { Muelle {} }
         Behavior on radius { NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
-        Behavior on opacity { NumberAnimation { duration: 250 } }
+        Behavior on opacity { NumberAnimation { duration: raiz.oculta ? 380 : 160; easing.type: Easing.OutCubic } }
         Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
 
         // Zona que recibe el ratón: al cambiar, se agranda al momento a lo que va a ocupar
         // y se ajusta al tamaño final cuando acaba la animación.
-        function ponerZona(w, h) { isla.zona((raiz.width - w) / 2 - 5, 0, w + 10, h + 8) }
+        function ponerZona(w, h) {
+            if (raiz.oculta) { isla.zona(0, 0, 1, 1); return }      // escondida: no estorba al ratón
+            isla.zona((raiz.width - w) / 2 - 5, 0, w + 10, h + pastilla.y + 8)
+        }
         Connections {
             target: raiz
             function onVistaChanged() {
