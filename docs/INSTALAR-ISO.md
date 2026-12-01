@@ -97,6 +97,24 @@ Todo tiene que salir en verde ✔. En tu PC también debe salir «Driver NVIDIA 
 
 ---
 
+## Tener Windows y Aurora en el mismo PC (cada uno en su disco)
+
+Es la forma más segura de tener los dos: **Windows se queda en su disco y Aurora va en otro** (por ejemplo, el SSD de 512 GB). Ninguno toca al otro.
+
+**Al instalar:**
+- Lo más seguro: **desconecta el disco de Windows** (cable SATA o quitar el M.2) mientras instalas Aurora, y vuélvelo a conectar después. Así es imposible borrarlo por error.
+- Si no quieres abrir el PC: en el paso de **Particiones** elige **solo el disco de Aurora** (por el tamaño) y **«Borrar disco»**. Nunca elijas «Instalar junto a» ni «Reemplazar una partición» en el disco de Windows, y no toques su partición «EFI» ni ninguna otra suya.
+- El instalador crea su propia partición de arranque en el disco de Aurora: **no usa ni cambia la de Windows**.
+
+**Elegir con qué sistema arrancar:**
+- **Siempre funciona:** al encender, pulsa la tecla del menú de arranque (paso 3) y elige **«ubuntu»** (Aurora) o **«Windows Boot Manager»**.
+- **Para no tener que pulsar nada:** en la BIOS, pon primero el que más uses (*Boot → Boot Option #1*).
+- Si arrancas Aurora y quieres que su menú también ofrezca Windows, abre la terminal y escribe `sudo update-grub` (con el disco de Windows conectado). A partir de ahí, al encender verás un menú con los dos.
+
+**Secure Boot y BitLocker:** puedes dejar Secure Boot activado: Aurora arranca con él y su driver de NVIDIA está firmado. Si Windows usa BitLocker y algún día te pide la clave al cambiar el orden de arranque, ponla una vez (está en tu cuenta de Microsoft) y no vuelve a pedirla.
+
+---
+
 ## Si algo va mal
 
 | Problema | Qué hacer |
