@@ -1,0 +1,12 @@
+[Unit]
+Description=Aurora: instalar las apps de Flathub que quedaron pendientes (necesita Internet)
+After=network.target
+ConditionPathExists=/var/lib/aurora-flatpak-pendientes
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/aurora-primer-arranque flatpaks
+TimeoutStartSec=30min
+
+[Install]
+WantedBy=multi-user.target

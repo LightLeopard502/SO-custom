@@ -58,7 +58,7 @@ mkdir -p "$TRABAJO" "$SALIDA"
 # --- Desmontar todo pase lo que pase -------------------------------------------
 desmontar() {
     local m
-    for m in run/aurora-construccion dev/pts dev proc sys run tmp; do
+    for m in run/aurora-construccion dev/shm dev/pts dev proc sys run tmp; do
         mountpoint -q "$CHROOT/$m" 2>/dev/null && umount -lf "$CHROOT/$m" || true
     done
 }
@@ -98,8 +98,9 @@ fi
 
 # --- 3) Preparar la «jaula» (chroot) para instalar cosas dentro -------------------
 paso "3/6 Preparando el sistema para instalar dentro"
-mount --bind /dev "$CHROOT/dev"
+mount --bind /dev "$CHROOT/dev"; mount --make-rslave "$CHROOT/dev"
 mount --bind /dev/pts "$CHROOT/dev/pts"
+mkdir -p "$CHROOT/dev/shm"; mount -t tmpfs -o mode=1777 shm "$CHROOT/dev/shm"   # Flatpak lo necesita
 mount -t proc proc "$CHROOT/proc"
 mount -t sysfs sysfs "$CHROOT/sys"
 mount -t tmpfs tmpfs "$CHROOT/run"

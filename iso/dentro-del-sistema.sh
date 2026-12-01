@@ -131,7 +131,8 @@ rm -f /etc/sudoers.d/90-aurora-construye
 paso "Servicios de primer arranque y bienvenida"
 install -m 0755 "$DESTINO/iso/sistema/aurora-primer-arranque" /usr/local/sbin/aurora-primer-arranque
 install -m 0644 "$DESTINO/iso/sistema/aurora-primer-arranque.service" /etc/systemd/system/
-systemctl enable aurora-primer-arranque.service
+install -m 0644 "$DESTINO/iso/sistema/aurora-flatpak-pendientes.service" /etc/systemd/system/
+systemctl enable aurora-primer-arranque.service aurora-flatpak-pendientes.service
 install -m 0755 "$DESTINO/iso/sistema/aurora-bienvenida" /usr/local/bin/aurora-bienvenida
 install -m 0644 "$DESTINO/iso/sistema/aurora-bienvenida.desktop" /usr/local/share/applications/
 install -d /etc/skel/.config/autostart

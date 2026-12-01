@@ -127,7 +127,18 @@ instalar_flatpak() {
     fi
     asegurar_flathub
     info "Instalando $nombre desde Flathub..."
-    ejecutar sudo flatpak install -y --noninteractive flathub "$id"
+    if ejecutar sudo flatpak install -y --noninteractive flathub "$id"; then
+        return 0
+    fi
+    # Al construir la ISO, algunas apps (las que descargan parte de su contenido al
+    # instalarse, como Spotify) pueden no instalarse dentro de la «jaula»: se dejan
+    # apuntadas y el sistema las instala solo en el primer arranque con Internet.
+    if [[ "${SO_CUSTOM_ISO:-0}" == "1" ]]; then
+        aviso "$nombre se instalará en el primer arranque con Internet"
+        echo "$id" | sudo tee -a /var/lib/aurora-flatpak-pendientes >/dev/null
+        return 0
+    fi
+    return 1
 }
 
 # Instala Flatpak y añade la tienda Flathub si todavía no están.

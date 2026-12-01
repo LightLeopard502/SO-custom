@@ -6,6 +6,9 @@
 #       - mete a cada usuario en los grupos docker (Docker sin sudo), kvm (Cowork
 #         de Claude) y render (gráfica), si aún no está;
 #       - pone su nombre en la pantalla de carga («Hola, Jose»).
+#   aurora-primer-arranque flatpaks   (en segundo plano, solo si queda alguna pendiente)
+#       - instala las apps de Flathub que no se pudieron meter dentro de la ISO;
+#         se reintenta en cada arranque hasta tener Internet.
 # =============================================================================
 set -u
 en_live() { grep -qw 'boot=casper' /proc/cmdline; }
@@ -31,7 +34,24 @@ usuarios() {
     done </etc/passwd
 }
 
+flatpaks() {
+    local lista=/var/lib/aurora-flatpak-pendientes id quedan=()
+    [[ -s "$lista" ]] || exit 0
+    en_live && exit 0
+    for _ in $(seq 60); do
+        curl -fsS --max-time 5 -o /dev/null https://dl.flathub.org 2>/dev/null && break
+        sleep 10
+    done
+    while read -r id; do
+        [[ -n "$id" ]] || continue
+        flatpak info "$id" >/dev/null 2>&1 && continue
+        flatpak install -y --noninteractive flathub "$id" || quedan+=("$id")
+    done <"$lista"
+    if (( ${#quedan[@]} )); then printf '%s\n' "${quedan[@]}" >"$lista"; else rm -f "$lista"; fi
+}
+
 case "${1:-}" in
     usuarios) usuarios ;;
-    *) sed -n '3,9p' "$0" | sed 's/^#  \{0,1\}//'; exit 1 ;;
+    flatpaks) flatpaks ;;
+    *) sed -n '3,12p' "$0" | sed 's/^#  \{0,1\}//'; exit 1 ;;
 esac
