@@ -178,6 +178,12 @@ def principal(oculto):
                 self.alternar()
 
         @pyqtSlot(str)
+        def ejecutar(self, orden):
+            partes = shlex.split(orden)
+            if partes:
+                QProcess.startDetached(partes[0], partes[1:])
+
+        @pyqtSlot(str)
         def lanzar(self, archivo):
             # kioclient (KDE) abre la app como si la pulsaras en el menú; si no, gio o el Exec tal cual
             if QProcess.startDetached("kioclient", ["exec", archivo])[0]:

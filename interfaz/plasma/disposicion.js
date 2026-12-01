@@ -21,10 +21,9 @@ barra.hiding = "none";
 try { barra.opacity = "translucent"; } catch (e) {}
 try { barra.lengthMode = "fill"; } catch (e) {}
 
-// Logo de Aurora: abre el lanzador de aplicaciones a pantalla completa (como la tecla Super)
-var logo = barra.addWidget("org.kde.plasma.icon");
-logo.currentConfigGroup = ["General"];
-logo.writeConfig("url", "file:///usr/local/share/applications/aurora-logo.desktop");
+// Logo de Aurora: menú como el del Mac (acerca de, preferencias, suspender, reiniciar, apagar...)
+// Las aplicaciones se abren con la tecla Super o con el icono de cuadritos del dock.
+barra.addWidget("org.aurora.menu");
 
 barra.addWidget("org.kde.plasma.appmenu");
 barra.addWidget("org.kde.plasma.panelspacer");

@@ -246,6 +246,56 @@ Item {
             font.family: "Inter"; font.pixelSize: 16
         }
 
+        // Botones de apagar, reiniciar, suspender, bloquear y cerrar sesión (abajo a la derecha)
+        Row {
+            id: energia
+            anchors.right: parent.right; anchors.rightMargin: Math.round(raiz.width * 0.03)
+            anchors.bottom: parent.bottom; anchors.bottomMargin: Math.round(raiz.height * 0.045)
+            spacing: 12
+            Repeater {
+                model: [["Bloquear", "system-lock-screen", "loginctl lock-session"],
+                        ["Cerrar sesión", "system-log-out", "qdbus6 org.kde.LogoutPrompt /LogoutPrompt promptLogout"],
+                        ["Suspender", "system-suspend", "systemctl suspend"],
+                        ["Reiniciar", "system-reboot", "qdbus6 org.kde.LogoutPrompt /LogoutPrompt promptReboot"],
+                        ["Apagar", "system-shutdown", "qdbus6 org.kde.LogoutPrompt /LogoutPrompt promptShutDown"]]
+                delegate: Item {
+                    id: bot
+                    required property var modelData
+                    width: 64; height: 66
+                    Rectangle {
+                        id: circulo
+                        width: 44; height: 44; radius: 22
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        color: Qt.rgba(1, 1, 1, zonaE.containsMouse ? 0.26 : 0.13)
+                        border.color: Qt.rgba(1, 1, 1, 0.22)
+                        scale: zonaE.pressed ? 0.9 : 1
+                        Behavior on color { ColorAnimation { duration: 120 } }
+                        Behavior on scale { NumberAnimation { duration: 100 } }
+                        Image {
+                            anchors.centerIn: parent
+                            width: 22; height: 22
+                            source: "image://icono/" + encodeURIComponent(bot.modelData[1])
+                            sourceSize.width: 44; sourceSize.height: 44
+                        }
+                    }
+                    Text {
+                        anchors.top: circulo.bottom; anchors.topMargin: 5
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: bot.modelData[0]
+                        color: "white"; opacity: zonaE.containsMouse ? 1 : 0.75
+                        font.family: "Inter"; font.pixelSize: 11
+                    }
+                    MouseArea {
+                        id: zonaE
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: { lanzador.ejecutar(bot.modelData[2]); raiz.cerrar() }
+                    }
+                }
+            }
+        }
+
         // Puntitos de página
         Row {
             id: puntos

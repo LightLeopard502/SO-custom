@@ -100,7 +100,8 @@ interfaz/
 
 ## Novedades (1-dic): más cerca de la maqueta v5
 
-- **Lanzador de aplicaciones** a pantalla completa (estilo Launchpad): tecla `Super`, el logo de arriba a la izquierda o el icono de cuadritos del dock. Escribe para buscar y pulsa Enter. Comando: `aurora-apps`.
+- **Lanzador de aplicaciones** a pantalla completa (estilo Launchpad): tecla `Super` o el icono de cuadritos del dock. Abajo a la derecha tiene Bloquear, Cerrar sesión, Suspender, Reiniciar y Apagar.
+- **Menú del logo** (arriba a la izquierda, como el menú del Mac): Acerca de este equipo, Preferencias, Aplicaciones, Suspender, Reiniciar, Apagar, Bloquear y Cerrar sesión. Escribe para buscar y pulsa Enter. Comando: `aurora-apps`.
 - **Iconos propios en todo el sistema**: las apps principales usan los iconos de Aurora; el resto (y los de Preferencias) van sobre una placa redondeada para que todo se vea igual.
 - **Preferencias del sistema > Ajustes rápidos**: los temas se llaman «Aurora claro», «Aurora oscuro» y «Automático».
 - **Tarjetas de cristal**: ventanas emergentes de la barra, bocadillos y widgets con esquinas redondeadas y fondo translúcido. Los menús de clic derecho también son translúcidos.

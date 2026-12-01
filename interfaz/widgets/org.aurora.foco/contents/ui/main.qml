@@ -43,31 +43,38 @@ PlasmoidItem {
             spacing: Kirigami.Units.smallSpacing
             PC3.Label { text: "FOCO"; opacity: 0.6; font.weight: Font.DemiBold; font.letterSpacing: 1; font.pointSize: Kirigami.Theme.smallFont.pointSize }
             Item {
+                id: zonaAro
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                readonly property real lado: Math.min(width, height)
+                Layout.minimumHeight: 0
+                implicitHeight: 0
+                clip: true
+                // el aro siempre cabe dentro de la tarjeta, sea del tamaño que sea
+                readonly property real lado: Math.max(0, Math.min(width, height) - 2)
+                readonly property real radio: Math.max(1, lado / 2 - 4)
+                readonly property real progreso: 1 - root.quedan / (root.minutos * 60)
                 Shape {
+                    id: aro
                     anchors.centerIn: parent
-                    width: parent.lado; height: width
+                    width: zonaAro.lado; height: zonaAro.lado
                     preferredRendererType: Shape.CurveRenderer
-                    readonly property real progreso: 1 - root.quedan / (root.minutos * 60)
                     ShapePath {
                         strokeColor: Qt.alpha(Kirigami.Theme.textColor, 0.12); strokeWidth: 5; fillColor: "transparent"
-                        PathAngleArc { centerX: parent.width / 2; centerY: parent.height / 2; radiusX: parent.width / 2 - 4; radiusY: radiusX; startAngle: 0; sweepAngle: 360 }
+                        PathAngleArc { centerX: aro.width / 2; centerY: aro.height / 2; radiusX: zonaAro.radio; radiusY: zonaAro.radio; startAngle: 0; sweepAngle: 360 }
                     }
                     ShapePath {
                         strokeWidth: 5; fillColor: "transparent"; capStyle: ShapePath.RoundCap
                         strokeColor: "#8B5CFF"
                         PathAngleArc {
-                            centerX: parent.width / 2; centerY: parent.height / 2; radiusX: parent.width / 2 - 4; radiusY: radiusX
-                            startAngle: -90; sweepAngle: Math.max(0.5, 360 * parent.parent.progreso)
+                            centerX: aro.width / 2; centerY: aro.height / 2; radiusX: zonaAro.radio; radiusY: zonaAro.radio
+                            startAngle: -90; sweepAngle: Math.max(0.5, 360 * zonaAro.progreso)
                         }
                     }
                 }
                 ColumnLayout {
                     anchors.centerIn: parent
                     spacing: 0
-                    PC3.Label { Layout.alignment: Qt.AlignHCenter; text: root.texto(root.quedan); font.weight: Font.DemiBold; font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.6; font.features: { "tnum": 1 } }
+                    PC3.Label { Layout.alignment: Qt.AlignHCenter; text: root.texto(root.quedan); font.weight: Font.DemiBold; font.pointSize: Math.max(9, Math.min(Kirigami.Theme.defaultFont.pointSize * 1.6, zonaAro.lado / 7)); font.features: { "tnum": 1 } }
                     PC3.Label {
                         Layout.alignment: Qt.AlignHCenter; opacity: 0.6; font.pointSize: Kirigami.Theme.smallFont.pointSize
                         text: root.enMarcha ? "de " + root.minutos + " min" : (root.quedan < root.minutos * 60 ? "en pausa" : "clic para empezar")
