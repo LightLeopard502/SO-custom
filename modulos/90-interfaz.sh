@@ -77,6 +77,45 @@ _aurora_icono_app() {
     sed "s|^Icon=.*|Icon=$icono|" "$origen" >"$destino.tmp" && mv "$destino.tmp" "$destino"
 }
 
+# Esquinas redondeadas para todas las ventanas (efecto de KWin «Rounded Corners»)
+_aurora_esquinas_redondas() {
+    local ppa="ppa:matinlotfali/kde-rounded-corners" paquetes=(kwin-effect-roundcorners)
+    # Si el PC usa la sesión X11 (no la normal de Kubuntu 26.04), también la versión X11
+    paquete_instalado kwin-x11 && paquetes+=(kwin-effect-roundcorners-x11)
+    if paquete_instalado kwin-effect-roundcorners; then
+        ok "Esquinas redondeadas ya instaladas"
+    else
+        info "Esquinas redondeadas en todas las ventanas (efecto Rounded Corners)..."
+        if [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
+            ejecutar sudo add-apt-repository -y "$ppa"
+            ejecutar sudo apt-get install -y "${paquetes[@]}"
+        elif ! existe_comando add-apt-repository && ! instalar_apt software-properties-common; then
+            aviso "No se pudieron poner las esquinas redondeadas (falta add-apt-repository)."
+            return 0
+        elif sudo add-apt-repository -y "$ppa" >/dev/null 2>&1 \
+             && sudo apt-get update -qq >/dev/null 2>&1 \
+             && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${paquetes[@]}" >/dev/null 2>&1; then
+            ok "Esquinas redondeadas instaladas"
+        else
+            aviso "Las esquinas redondeadas no están disponibles todavía para tu versión de Kubuntu."
+            aviso "Las ventanas de KDE seguirán con la parte de arriba redondeada."
+            sudo add-apt-repository -y --remove "$ppa" >/dev/null 2>&1 || true
+            return 0
+        fi
+    fi
+    # Radio tipo Mac (forma «squircle», como Apple), borde muy suave
+    _kw --file kwinrc --group Plugins --key kwin4_effect_shapecornersEnabled true
+    _kw --file kwinrc --group Round-Corners --key Size 12
+    _kw --file kwinrc --group Round-Corners --key InactiveCornerRadius 12
+    _kw --file kwinrc --group Round-Corners --key UseSquircleShape true
+    _kw --file kwinrc --group Round-Corners --key DisableRoundMaximize true
+    _kw --file kwinrc --group Round-Corners --key DisableRoundFullScreen true
+    _kw --file kwinrc --group Round-Corners --key ActiveOutlineAlpha 40
+    _kw --file kwinrc --group Round-Corners --key InactiveOutlineAlpha 25
+    _kw --file kwinrc --group Round-Corners --key SecondOutlineThickness 0
+    _kw --file kwinrc --group Round-Corners --key InactiveSecondOutlineThickness 0
+}
+
 # Copia de seguridad de la configuración del escritorio, con un script para restaurarla
 _aurora_copia_seguridad() {
     local copia
@@ -88,7 +127,7 @@ _aurora_copia_seguridad() {
     mkdir -p "$copia"
     local f
     for f in kdeglobals kwinrc plasma-org.kde.plasma.desktop-appletsrc plasmashellrc kglobalshortcutsrc \
-             mimeapps.list kscreenlockerrc dolphinrc klipperrc; do
+             mimeapps.list kscreenlockerrc dolphinrc klipperrc plasmarc; do
         [[ -f "$HOME/.config/$f" ]] && cp -a "$HOME/.config/$f" "$copia/"
     done
     cat >"$copia/restaurar.sh" <<'FIN'
@@ -138,12 +177,13 @@ modulo_interfaz() {
     info "Copiando temas, iconos, fondo, widgets y Auraxia..."
     ejecutar sudo install -d -m 0755 "$AURORA_DST" /usr/local/bin /usr/local/share/applications \
         /usr/local/share/color-schemes /usr/local/share/aurorae/themes /usr/local/share/icons \
-        /usr/local/share/wallpapers /usr/local/share/plasma/plasmoids
+        /usr/local/share/wallpapers /usr/local/share/plasma/plasmoids /usr/local/share/plasma/desktoptheme
     _aurora_copiar_dir "$AURORA_SRC/auraxia" "$AURORA_DST/auraxia"
     _aurora_copiar_dir "$AURORA_SRC/iconos/Aurora" /usr/local/share/icons/Aurora
     _aurora_copiar_dir "$AURORA_SRC/fondos/Aurora" /usr/local/share/wallpapers/Aurora
     _aurora_copiar_dir "$AURORA_SRC/ventanas/AuroraClaro" /usr/local/share/aurorae/themes/AuroraClaro
     _aurora_copiar_dir "$AURORA_SRC/ventanas/AuroraOscuro" /usr/local/share/aurorae/themes/AuroraOscuro
+    _aurora_copiar_dir "$AURORA_SRC/plasma-tema/Aurora" /usr/local/share/plasma/desktoptheme/Aurora
     local w
     for w in "$AURORA_SRC"/widgets/*/; do
         _aurora_copiar_dir "${w%/}" "/usr/local/share/plasma/plasmoids/$(basename "$w")"
@@ -201,6 +241,17 @@ modulo_interfaz() {
     _kw --file kwinrc --group Windows --key ElectricBorderMaximize true
     _kw --file kwinrc --group Windows --key ElectricBorderTiling true
 
+    # 6b) Esquinas redondeadas en TODAS las ventanas (también Chrome, VS Code, Claude...)
+    #     Efecto «Rounded Corners» de KWin, del repositorio de su autor (se actualiza con Kubuntu)
+    _aurora_esquinas_redondas
+
+    # 6c) Dock estilo Mac: sin recuadros, con un puntito bajo las apps abiertas
+    if existe_comando plasma-apply-desktoptheme && qdbus6 org.kde.plasmashell /PlasmaShell >/dev/null 2>&1; then
+        ejecutar plasma-apply-desktoptheme Aurora >/dev/null 2>&1 || _kw --file plasmarc --group Theme --key name "Aurora"
+    else
+        _kw --file plasmarc --group Theme --key name "Aurora"
+    fi
+
     # 7) Atajos de teclado (lo mejor de Windows y de Mac)
     info "Atajos de teclado..."
     _kw --file kglobalshortcutsrc --group services --group auraxia.desktop --key _launch "Meta+Space"
@@ -239,7 +290,7 @@ modulo_interfaz() {
         "files|org.kde.dolphin.desktop"
         "auraxia|auraxia.desktop"
         "claude|claude-desktop.desktop claude.desktop *claude*.desktop *Claude*.desktop"
-        "web|firefox_firefox.desktop firefox.desktop org.mozilla.firefox.desktop google-chrome.desktop"
+        "web|google-chrome.desktop firefox_firefox.desktop firefox.desktop org.mozilla.firefox.desktop"
         "term|org.kde.konsole.desktop"
         "code|code.desktop code_code.desktop com.visualstudio.code.desktop"
         "office|libreoffice-startcenter.desktop"

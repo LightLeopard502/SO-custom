@@ -18,12 +18,13 @@ Se instala con el módulo `interfaz` (forma parte de `./instalar.sh`, o solo ell
 |---|---|
 | **Fondo aurora** | Aurora boreal sobre montañas. Tiene versión de día (clara) y de noche (oscura) y cambia sola con el tema. |
 | **Modo claro / oscuro automático** | Claro de 8:00 a 20:00 y oscuro el resto. Cambia colores, ventanas y fondo a la vez. |
-| **Ventanas estilo Mac** | Botones rojo/amarillo/verde a la izquierda (al pasar el ratón se ve ✕ − +), esquinas redondeadas y sombra suave. |
+| **Ventanas estilo Mac** | Botones rojo/amarillo/verde a la izquierda (al pasar el ratón se ve ✕ − +), sombra suave y **las 4 esquinas redondeadas en todas las ventanas** (también Chrome, VS Code o Claude), con la forma suave de Apple. |
 | **Barra superior** | Logo (abre el menú de apps), **menú de la app activa** (Archivo, Editar…), Auraxia, iconos del sistema y la fecha y hora. |
-| **Dock** | Flotante, centrado y solo con iconos (propios, diseñados para Aurora). Archivos, Auraxia, Claude, navegador, terminal, VS Code, LibreOffice, VLC, Steam, Ajustes, Descargas y Papelera. Solo aparecen las apps que tengas instaladas. |
+| **Dock** | Flotante, centrado, iconos grandes (propios, diseñados para Aurora) y **sin recuadros**: como en Mac, las apps abiertas solo llevan un puntito debajo (más marcado en la que estás usando). Archivos, Auraxia, Claude, Google Chrome, terminal, VS Code, LibreOffice, VLC, Steam, Ajustes, Descargas y Papelera. Solo aparecen las apps que tengas instaladas. |
 | **Auraxia** | La IA del sistema. Modo **Local** (Ollama, gratis y privado) o **Nube** (Claude, más potente, necesita tu clave de la API). Botones rápidos: explicar lo copiado, comando de Linux, escribir un correo, idea de automatización. |
 | **Widgets** | **IA local** (si Ollama está activo, modelo cargado y memoria de la gráfica), **Servidores** (tus VPS: encendido, ping y si responde la web de n8n), **Proyectos recientes** (tus carpetas con Git: rama, cambios y abrir en VS Code con un clic) y **notas**. |
 | **Programas de Windows** | Doble clic en un `.exe` o `.msi` y se abre con Wine. Si falla, te explica que pruebes con Bottles. |
+| **Google Chrome** | Instalado de serie y como navegador predeterminado (Firefox se queda como alternativa). |
 | **Fuentes** | Inter para todo el sistema y JetBrains Mono para código y terminal. |
 
 ## Atajos de teclado
@@ -62,6 +63,7 @@ Se instala con el módulo `interfaz` (forma parte de `./instalar.sh`, o solo ell
 ## Limitaciones conocidas (versión 1)
 
 - **El dock no tiene efecto lupa** (los iconos no crecen al pasar el ratón). Plasma 6 no lo permite todavía sin programas externos que lo hacen ir menos fluido; se priorizó la fluidez.
+- **Esquinas redondeadas**: usan el efecto «Rounded Corners» de KWin, que se instala desde el repositorio de su autor. Si algún día no está disponible para tu versión de Kubuntu, el instalador lo avisa y las ventanas de KDE quedan con solo la parte de arriba redondeada.
 - **El menú de la barra superior no funciona con todas las apps.** Va con las apps de KDE y LibreOffice; Firefox, VS Code, Claude y otras apps "web" siguen mostrando su menú dentro de la ventana.
 - **Vista previa con la barra espaciadora** (Quick Look de Mac): todavía no. En Archivos, `F11` abre el panel de información con vista previa.
 - **En una máquina virtual va más lento** porque no tiene la gráfica. En el PC real con la RTX 4060 va fluido.
@@ -79,6 +81,7 @@ interfaz/
 ├── fondos/Aurora/  ← el fondo en versión día y noche
 ├── widgets/        ← widgets de escritorio (Servidores, Proyectos, IA local)
 ├── plasma/         ← disposición: barra superior, dock y widgets
+├── plasma-tema/    ← tema «Aurora» del dock (generado con herramientas/generar-dock.py)
 ├── aplicaciones/   ← lanzadores (.desktop)
 └── systemd/        ← temporizador del modo claro/oscuro automático
 ```

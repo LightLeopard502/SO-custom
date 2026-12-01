@@ -4,7 +4,8 @@
 #  Módulo 50 — Aplicaciones de serie
 #  - Flatpak + Flathub: la "tienda" de apps más grande de Linux. Se integra
 #    con Discover (la tienda de KDE).
-#  - Navegador: Firefox (ya viene en Kubuntu) + Google Chrome opcional.
+#  - Navegador: Google Chrome (de serie, el navegador principal y del dock)
+#    + Firefox (ya viene en Kubuntu, se queda como alternativa).
 #  - Ofimática: LibreOffice en español (Word/Excel/PowerPoint compatibles).
 #  - Reproductor: VLC (reproduce prácticamente cualquier vídeo o audio).
 #  - Steam: juegos (incluye Proton para juegos de Windows).
@@ -24,13 +25,22 @@ modulo_apps() {
     fi
     if existe_comando google-chrome-stable || existe_comando google-chrome; then
         ok "Google Chrome ya instalado"
-    elif preguntar "¿Instalar también Google Chrome? (repositorio oficial de Google)" n; then
+    else
+        info "Instalando Google Chrome (repositorio oficial de Google, se actualiza solo)"
         anadir_repo_apt google-chrome \
             "https://dl.google.com/linux/linux_signing_key.pub" \
             "https://dl.google.com/linux/chrome/deb/ stable main"
         instalar_apt google-chrome-stable
-    else
-        saltado "Google Chrome"
+    fi
+    # Chrome como navegador predeterminado (los enlaces se abren en Chrome)
+    if [[ "$MODO_SIMULAR" == "1" ]]; then
+        info "[simulación] Chrome quedaría como navegador predeterminado"
+    elif existe_comando xdg-settings && [[ -f /usr/share/applications/google-chrome.desktop ]]; then
+        if xdg-settings set default-web-browser google-chrome.desktop 2>/dev/null; then
+            ok "Google Chrome es el navegador predeterminado"
+        else
+            aviso "No se pudo poner Chrome como predeterminado (hazlo en Ajustes → Aplicaciones predeterminadas)"
+        fi
     fi
 
     # --- Ofimática y reproductor ---

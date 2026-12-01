@@ -47,7 +47,7 @@ reloj.writeConfig("use24hFormat", 2);
 // 3) Dock
 var dock = new Panel;
 dock.location = "bottom";
-dock.height = 2 * Math.ceil(gridUnit * 3.4 / 2);
+dock.height = 2 * Math.ceil(gridUnit * 4.2 / 2);   // iconos de 48 px, como en Mac
 dock.floating = true;
 dock.hiding = "none";
 dock.alignment = "center";
