@@ -47,6 +47,8 @@ aplicar() {
     else esquema=AuroraClaro; deco=__aurorae__svg__AuroraClaro; fi
     [[ "$(actual)" == "$m" && "${FORZAR:-0}" == "0" ]] && return 0
 
+    # Que Preferencias del sistema marque el tema correcto (Aurora claro / Aurora oscuro)
+    kwriteconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage "org.aurora.$m"
     plasma-apply-colorscheme "$esquema" >/dev/null 2>&1 || kwriteconfig6 --file kdeglobals --group General --key ColorScheme "$esquema"
     # Bordes de ventana (si el tema estilo Mac está disponible)
     if [[ "$(kreadconfig6 --file kwinrc --group org.kde.kdecoration2 --key library)" == org.kde.kwin.aurorae* ]]; then
@@ -56,11 +58,13 @@ aplicar() {
 }
 
 case "${1:-estado}" in
-    auto)     guardar_modo auto;   aplicar "$(toca_ahora)"; echo "Modo automático: claro desde las $CLARO_DESDE h, oscuro desde las $OSCURO_DESDE h." ;;
-    claro)    guardar_modo claro;  aplicar claro;  echo "Modo claro fijo. Vuelve al automático con: aurora-tema auto" ;;
-    oscuro)   guardar_modo oscuro; aplicar oscuro; echo "Modo oscuro fijo. Vuelve al automático con: aurora-tema auto" ;;
+    auto)     kwriteconfig6 --file kdeglobals --group KDE --key AutomaticLookAndFeel true; guardar_modo auto;   aplicar "$(toca_ahora)"; echo "Modo automático: claro desde las $CLARO_DESDE h, oscuro desde las $OSCURO_DESDE h." ;;
+    claro)    kwriteconfig6 --file kdeglobals --group KDE --key AutomaticLookAndFeel false; guardar_modo claro;  aplicar claro;  echo "Modo claro fijo. Vuelve al automático con: aurora-tema auto" ;;
+    oscuro)   kwriteconfig6 --file kdeglobals --group KDE --key AutomaticLookAndFeel false; guardar_modo oscuro; aplicar oscuro; echo "Modo oscuro fijo. Vuelve al automático con: aurora-tema auto" ;;
     alternar) if [[ "$(actual)" == "oscuro" ]]; then guardar_modo claro; aplicar claro; else guardar_modo oscuro; aplicar oscuro; fi ;;
-    revisar)  [[ "$MODO" == "auto" ]] && aplicar "$(toca_ahora)" ;;
+    revisar)  # Si en Preferencias del sistema se eligió un tema fijo (no «Automático»), no se toca
+              [[ "$(kreadconfig6 --file kdeglobals --group KDE --key AutomaticLookAndFeel)" == "false" ]] && exit 0
+              [[ "$MODO" == "auto" ]] && aplicar "$(toca_ahora)" ;;
     forzar)   FORZAR=1; if [[ "$MODO" == "auto" ]]; then aplicar "$(toca_ahora)"; else aplicar "$MODO"; fi ;;
     estado)   echo "Ahora: $(actual) · modo: $MODO (claro desde las $CLARO_DESDE h, oscuro desde las $OSCURO_DESDE h)" ;;
     *)        sed -n '4,12p' "$0" | sed 's/^#  \{0,1\}//'; exit 1 ;;

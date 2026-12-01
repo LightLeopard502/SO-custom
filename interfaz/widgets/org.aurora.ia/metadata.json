@@ -2,15 +2,11 @@
     "KPackageStructure": "Plasma/Applet",
     "KPlugin": {
         "Id": "org.aurora.ia",
-        "Name": "IA local",
-        "Description": "Estado de la IA local (Ollama) y de la gráfica",
+        "Name": "Auraxia",
+        "Description": "Tu asistente: sugerencias rápidas y estado de la IA local",
         "Icon": "aurora-auraxia",
         "Category": "System Information",
-        "Authors": [
-            {
-                "Name": "Aurora"
-            }
-        ],
+        "Authors": [{ "Name": "Aurora" }],
         "License": "GPL-2.0-or-later",
         "Version": "1.0",
         "Website": ""

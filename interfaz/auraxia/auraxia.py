@@ -540,10 +540,18 @@ class Auraxia(QWidget):
 
 def main():
     # Si ya hay una Auraxia abierta, solo le decimos que se muestre/esconda.
+    # «auraxia --escribir "texto"»: abre Auraxia con esa pregunta ya escrita (lo usan los widgets)
+    texto = ""
+    if "--escribir" in sys.argv:
+        i = sys.argv.index("--escribir")
+        texto = sys.argv[i + 1] if i + 1 < len(sys.argv) else ""
     s = QLocalSocket()
     s.connectToServer(NOMBRE_SOCKET)
     if s.waitForConnected(300):
-        s.write(b"mostrar" if "--mostrar" in sys.argv else b"alternar")
+        if texto:
+            s.write(b"escribir:" + texto.encode())
+        else:
+            s.write(b"mostrar" if "--mostrar" in sys.argv else b"alternar")
         s.flush()
         s.waitForBytesWritten(300)
         return 0
@@ -562,7 +570,11 @@ def main():
         c = servidor.nextPendingConnection()
         c.waitForReadyRead(300)
         orden = bytes(c.readAll())
-        if orden == b"mostrar":
+        if orden.startswith(b"escribir:"):
+            w.mostrar()
+            w.entrada.setText(orden[9:].decode(errors="ignore"))
+            w.entrada.setFocus()
+        elif orden == b"mostrar":
             w.mostrar()
         else:
             w.alternar()
@@ -570,6 +582,9 @@ def main():
 
     servidor.newConnection.connect(nueva_conexion)
     w.mostrar()
+    if texto:
+        w.entrada.setText(texto)
+        w.entrada.setFocus()
     return app.exec()
 
 

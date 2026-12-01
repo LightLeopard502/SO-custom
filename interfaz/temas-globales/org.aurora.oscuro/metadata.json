@@ -1,0 +1,12 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [{ "Name": "SO-custom" }],
+        "Description": "Aspecto completo de Aurora en modo oscuro",
+        "Id": "org.aurora.oscuro",
+        "License": "GPL-3.0-or-later",
+        "Name": "Aurora oscuro",
+        "Version": "1.0"
+    },
+    "X-Plasma-APIVersion": "2"
+}

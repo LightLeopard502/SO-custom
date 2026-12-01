@@ -1,0 +1,13 @@
+files org.kde.dolphin system-file-manager dolphin
+claude claude-desktop claude com.anthropic.claude
+web google-chrome google-chrome-stable chrome
+term org.kde.konsole utilities-terminal konsole
+code code vscode visual-studio-code com.visualstudio.code
+office libreoffice-startcenter libreoffice-main libreoffice
+music vlc org.kde.elisa elisa multimedia-player
+game steam com.valvesoftware.Steam
+settings systemsettings preferences-system org.kde.systemsettings
+mail thunderbird org.mozilla.Thunderbird internet-mail org.kde.kmail2 kmail
+cal office-calendar korganizer org.kde.korganizer org.kde.merkuro.calendar
+docker docker-desktop docker
+trash user-trash user-trash-full

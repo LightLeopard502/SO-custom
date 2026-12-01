@@ -5,9 +5,7 @@ import QtQuick.Window
 // para poder ponerse encima de la barra. Kubuntu 26.04 usa Wayland (IslaWayland.qml).
 Window {
     width: 560; height: 200
-    // centrada arriba en la pantalla principal (se recoloca si cambia la resolución)
-    x: Screen.virtualX + (Screen.width - width) / 2
-    y: Screen.virtualY
+    // isla.py la centra arriba en la pantalla principal (y la recoloca si cambia la resolución)
     color: "transparent"
     flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.X11BypassWindowManagerHint | Qt.WindowDoesNotAcceptFocus
     title: "Isla de Aurora"

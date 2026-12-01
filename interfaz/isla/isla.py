@@ -345,6 +345,23 @@ def main_isla():
     isla.ventana = ventana
     ventana.show()
 
+    if not wayland:
+        # En X11 la ventana va fuera del gestor de ventanas: se centra a mano arriba de la
+        # pantalla principal, también si la pantalla aún no estaba lista o cambia de tamaño.
+        def centrar(*_):
+            pantalla = app.primaryScreen()
+            if pantalla is None:
+                return
+            g = pantalla.geometry()
+            if g.width() > 0:
+                ventana.setPosition(g.x() + (g.width() - ventana.width()) // 2, g.y())
+        centrar()
+        for ms in (500, 2000, 6000):
+            QTimer.singleShot(ms, centrar)
+        app.primaryScreenChanged.connect(lambda *_: (centrar(), app.primaryScreen().geometryChanged.connect(centrar)))
+        if app.primaryScreen() is not None:
+            app.primaryScreen().geometryChanged.connect(centrar)
+
     # mensajes de otros programas
     QLocalServer.removeServer(NOMBRE_SOCKET)
     servidor = QLocalServer()

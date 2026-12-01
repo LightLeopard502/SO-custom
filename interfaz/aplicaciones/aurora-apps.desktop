@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Aplicaciones
+Comment=Todas tus aplicaciones a pantalla completa
+Exec=aurora-apps
+Icon=aurora-apps
+NoDisplay=true
+StartupNotify=false
+X-KDE-StartupNotify=false

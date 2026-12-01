@@ -33,9 +33,9 @@ PlasmoidItem {
 
     fullRepresentation: Item {
         Layout.minimumWidth: Kirigami.Units.gridUnit * 14
-        Layout.minimumHeight: Kirigami.Units.gridUnit * 8
-        Layout.preferredWidth: Kirigami.Units.gridUnit * 17
-        Layout.preferredHeight: Kirigami.Units.gridUnit * 12
+        Layout.minimumHeight: Kirigami.Units.gridUnit * 6
+        Layout.preferredWidth: Kirigami.Units.gridUnit * 18
+        Layout.preferredHeight: Kirigami.Units.gridUnit * 9.5
         ColumnLayout {
             anchors.fill: parent
             anchors.margins: Kirigami.Units.smallSpacing
@@ -44,8 +44,7 @@ PlasmoidItem {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Kirigami.Units.smallSpacing
-                Kirigami.Icon { source: "vcs-branch"; Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium; Layout.preferredHeight: width }
-                PC3.Label { text: "Proyectos recientes"; font.bold: true; font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.1; Layout.fillWidth: true }
+                PC3.Label { text: "PROYECTOS RECIENTES"; opacity: 0.6; font.weight: Font.DemiBold; font.letterSpacing: 1; font.pointSize: Kirigami.Theme.smallFont.pointSize; Layout.fillWidth: true }
                 PC3.ToolButton { icon.name: "folder-open"; onClicked: exe.lanzar("bash -c 'mkdir -p \"" + (root.datos.carpeta || "$HOME/Proyectos") + "\" && xdg-open \"" + (root.datos.carpeta || "$HOME/Proyectos") + "\"'"); PC3.ToolTip.text: "Abrir la carpeta Proyectos"; PC3.ToolTip.visible: hovered }
             }
 

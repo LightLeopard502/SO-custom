@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Aplicaciones de Aurora (preparar)
+Exec=aurora-apps --fondo
+Icon=aurora-apps
+NoDisplay=true
+X-KDE-autostart-phase=2

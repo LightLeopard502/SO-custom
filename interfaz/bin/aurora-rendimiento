@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# =============================================================================
+#  aurora-rendimiento — ajustes para que Aurora vaya lo más fluida posible
+# =============================================================================
+#   aurora-rendimiento aplicar   -> pone los ajustes (pide tu contraseña)
+#   aurora-rendimiento quitar    -> los deja todos como venían en Kubuntu
+#   aurora-rendimiento estado    -> dice cuáles están puestos
+#
+#  Qué hace (todo se puede deshacer con «quitar»):
+#   1. Memoria comprimida (zram): más RAM útil sin tocar el disco
+#   2. Arranque más rápido: no espera a la red ni busca módems
+#   3. Sin el informe de errores de Ubuntu (apport) en segundo plano
+#   4. El buscador de archivos solo indexa nombres, no el contenido (menos CPU y disco)
+#   5. Modo «Rendimiento» del procesador
+#   6. Juegos a pantalla completa con la menor latencia posible
+# =============================================================================
+set -u
+ZRAM=/etc/systemd/zram-generator.conf
+SYSCTL=/etc/sysctl.d/90-aurora-rendimiento.conf
+MARCA=/etc/aurora-rendimiento
+
+kw() { kwriteconfig6 "$@" 2>/dev/null || true; }
+
+aplicar() {
+    sudo -v || exit 1
+    echo "1/6 Memoria comprimida (zram)..."
+    if ! dpkg -s systemd-zram-generator >/dev/null 2>&1; then
+        sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q systemd-zram-generator >/dev/null 2>&1 \
+            || echo "    (no se pudo instalar; se sigue con lo demás)"
+    fi
+    printf '[zram0]\nzram-size = min(ram / 2, 8192)\ncompression-algorithm = zstd\nswap-priority = 100\n' | sudo tee "$ZRAM" >/dev/null
+    # Valores recomendados para zram (los usan Fedora y Pop!_OS)
+    printf 'vm.swappiness = 180\nvm.watermark_boost_factor = 0\nvm.watermark_scale_factor = 125\nvm.page-cluster = 0\n' | sudo tee "$SYSCTL" >/dev/null
+    sudo sysctl -q --system >/dev/null 2>&1 || true
+    sudo systemctl daemon-reload
+    sudo systemctl start systemd-zram-setup@zram0.service 2>/dev/null || true
+
+    echo "2/6 Arranque más rápido..."
+    sudo systemctl disable --now NetworkManager-wait-online.service >/dev/null 2>&1 || true
+    sudo systemctl disable --now ModemManager.service >/dev/null 2>&1 || true
+
+    echo "3/6 Sin informes de errores en segundo plano..."
+    sudo systemctl disable --now apport.service >/dev/null 2>&1 || true
+    [[ -f /etc/default/apport ]] && sudo sed -i 's/^enabled=1/enabled=0/' /etc/default/apport
+
+    echo "4/6 Buscador de archivos ligero..."
+    kw --file baloofilerc --group General --key "only basic indexing" true
+
+    echo "5/6 Procesador en modo rendimiento..."
+    command -v powerprofilesctl >/dev/null && powerprofilesctl set performance 2>/dev/null || true
+
+    echo "6/6 Juegos con la menor latencia..."
+    kw --file kwinrc --group Compositing --key AllowTearing true
+    command -v qdbus6 >/dev/null && qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
+
+    sudo touch "$MARCA"
+    echo "Listo. Algunos cambios (zram, arranque) se notan del todo tras reiniciar."
+}
+
+quitar() {
+    sudo -v || exit 1
+    sudo rm -f "$ZRAM" "$SYSCTL" "$MARCA"
+    sudo systemctl daemon-reload
+    sudo systemctl stop systemd-zram-setup@zram0.service 2>/dev/null || true
+    sudo sysctl -q --system >/dev/null 2>&1 || true
+    sudo systemctl enable NetworkManager-wait-online.service >/dev/null 2>&1 || true
+    sudo systemctl enable --now ModemManager.service >/dev/null 2>&1 || true
+    [[ -f /etc/default/apport ]] && sudo sed -i 's/^enabled=0/enabled=1/' /etc/default/apport
+    sudo systemctl enable --now apport.service >/dev/null 2>&1 || true
+    kw --file baloofilerc --group General --key "only basic indexing" false
+    command -v powerprofilesctl >/dev/null && powerprofilesctl set balanced 2>/dev/null || true
+    kw --file kwinrc --group Compositing --key AllowTearing false
+    echo "Ajustes de rendimiento quitados. Reinicia para que todo vuelva a como venía."
+}
+
+estado() {
+    if [[ -f "$MARCA" ]]; then echo "Ajustes de rendimiento: PUESTOS"; else echo "Ajustes de rendimiento: no puestos"; fi
+    swapon --show=NAME,SIZE,PRIO 2>/dev/null | grep -q zram && echo " · zram activo" || echo " · zram no activo"
+    command -v powerprofilesctl >/dev/null && echo " · procesador: $(powerprofilesctl get 2>/dev/null)"
+}
+
+case "${1:-estado}" in
+    aplicar) aplicar ;;
+    quitar)  quitar ;;
+    estado)  estado ;;
+    *)       sed -n '4,16p' "$0" | sed 's/^#  \{0,1\}//'; exit 1 ;;
+esac

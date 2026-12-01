@@ -5,6 +5,9 @@ Da datos en JSON a los widgets del escritorio de Aurora.
   aurora-estado servidores   -> tus VPS (configurados en ~/.config/aurora/servidores.conf)
   aurora-estado proyectos    -> tus carpetas con Git (en ~/Proyectos y similares)
   aurora-estado ia           -> estado de la IA local (Ollama) y de la gráfica
+  aurora-estado equipo       -> uso de CPU, RAM y gráfica
+  aurora-estado red          -> bytes recibidos/enviados (el widget calcula la velocidad)
+  aurora-estado portapapeles -> lo último que has copiado
 """
 import json, os, socket, subprocess, sys, time, urllib.request
 from pathlib import Path
@@ -110,7 +113,68 @@ def ia():
     return res
 
 
+def _cpu():
+    with open("/proc/stat") as f:
+        v = [int(x) for x in f.readline().split()[1:]]
+    return sum(v), v[3] + (v[4] if len(v) > 4 else 0)
+
+
+def equipo():
+    t1, i1 = _cpu()
+    time.sleep(0.25)
+    t2, i2 = _cpu()
+    cpu = round(100 * (1 - (i2 - i1) / max(1, t2 - t1)))
+    mem = {}
+    with open("/proc/meminfo") as f:
+        for linea in f:
+            k, v = linea.split(":", 1)
+            mem[k] = int(v.split()[0])
+    total = mem.get("MemTotal", 1)
+    usada = total - mem.get("MemAvailable", total)
+    res = {"cpu": cpu, "ram_usada": usada / 1048576, "ram_total": total / 1048576,
+           "gpu": "", "gpu_uso": 0, "vram_usada": 0, "vram_total": 0, "temp": None}
+    try:
+        out = subprocess.run(["nvidia-smi", "--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu",
+                              "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=2).stdout
+        if out.strip():
+            n, g, u, t, c = [x.strip() for x in out.splitlines()[0].split(",")]
+            res.update(gpu=n.replace("NVIDIA GeForce ", ""), gpu_uso=int(g), vram_usada=int(u) / 1024,
+                       vram_total=int(t) / 1024, temp=int(c))
+    except Exception:
+        pass
+    return res
+
+
+def red():
+    rx = tx = 0
+    with open("/proc/net/dev") as f:
+        for linea in f.readlines()[2:]:
+            nombre, datos = linea.split(":", 1)
+            nombre = nombre.strip()
+            if nombre == "lo" or nombre.startswith(("docker", "veth", "br-", "virbr")):
+                continue
+            d = datos.split()
+            rx += int(d[0]); tx += int(d[8])
+    return {"rx": rx, "tx": tx, "t": time.time()}
+
+
+def portapapeles():
+    """Últimas 3 cosas copiadas (del portapapeles de Plasma, Klipper)."""
+    items = []
+    qdbus = "qdbus6" if subprocess.run(["which", "qdbus6"], capture_output=True).returncode == 0 else "qdbus"
+    for i in range(3):
+        try:
+            t = subprocess.run([qdbus, "org.kde.klipper", "/klipper", "org.kde.klipper.klipper.getClipboardHistoryItem",
+                                str(i)], capture_output=True, text=True, timeout=1).stdout.strip()
+        except Exception:
+            t = ""
+        if t:
+            items.append(t[:200])
+    return {"items": items}
+
+
 if __name__ == "__main__":
     que = sys.argv[1] if len(sys.argv) > 1 else "ia"
-    f = {"servidores": servidores, "proyectos": proyectos, "ia": ia}.get(que, ia)
+    f = {"servidores": servidores, "proyectos": proyectos, "ia": ia,
+         "equipo": equipo, "red": red, "portapapeles": portapapeles}.get(que, ia)
     print(json.dumps(f(), ensure_ascii=False))

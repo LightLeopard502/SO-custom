@@ -21,11 +21,10 @@ barra.hiding = "none";
 try { barra.opacity = "translucent"; } catch (e) {}
 try { barra.lengthMode = "fill"; } catch (e) {}
 
-var menu = barra.addWidget("org.kde.plasma.kickoff");
-menu.currentConfigGroup = ["General"];
-menu.writeConfig("icon", "aurora-logo");
-menu.writeConfig("favoritesDisplay", 0);
-menu.writeConfig("applicationsDisplay", 0);
+// Logo de Aurora: abre el lanzador de aplicaciones a pantalla completa (como la tecla Super)
+var logo = barra.addWidget("org.kde.plasma.icon");
+logo.currentConfigGroup = ["General"];
+logo.writeConfig("url", "file:///usr/local/share/applications/aurora-logo.desktop");
 
 barra.addWidget("org.kde.plasma.appmenu");
 barra.addWidget("org.kde.plasma.panelspacer");
@@ -76,34 +75,17 @@ for (var j = 0; j < escritorios.length; j++) {
     d.writeConfig("FillMode", 2);
 }
 
-var pantalla = screenGeometry(0);
 var principal = desktopForScreen(0) || escritorios[0];
 if (principal && __WIDGETS__) {
     // Quitar los widgets de Aurora que ya hubiera (para no duplicarlos al reinstalar)
     // (las notas no se tocan, para no perder lo que hayas escrito)
-    var nuestros = ["org.aurora.ia", "org.aurora.servidores", "org.aurora.proyectos", "org.kde.plasma.timer"];
+    var nuestros = ["org.aurora.ia", "org.aurora.servidores", "org.aurora.proyectos", "org.aurora.calendario",
+                    "org.aurora.equipo", "org.aurora.foco", "org.aurora.red", "org.aurora.portapapeles",
+                    "org.kde.plasma.timer"];
     var hayNotas = false;
     var previos = principal.widgets();
     for (var p = 0; p < previos.length; p++) {
         if (nuestros.indexOf(previos[p].type) >= 0) previos[p].remove();
         else if (previos[p].type == "org.kde.plasma.notes") hayNotas = true;
-    }
-    var ancho = Math.round(gridUnit * 18);
-    var x = pantalla.width - ancho - Math.round(gridUnit * 2.5);
-    var y = Math.round(gridUnit * 3);
-    var lista = [
-        ["org.aurora.ia", 10],
-        ["org.aurora.servidores", 10],
-        ["org.aurora.proyectos", 12],
-        ["org.kde.plasma.notes", 9]
-    ];
-    for (var k = 0; k < lista.length; k++) {
-        var alto = Math.round(gridUnit * lista[k][1]);
-        if (y + alto > pantalla.height - gridUnit * 5) break;
-        if (lista[k][0] == "org.kde.plasma.notes" && hayNotas) break;
-        try {
-            principal.addWidget(lista[k][0], x, y, ancho, alto);
-        } catch (e) {}
-        y += alto + Math.round(gridUnit * 0.8);
     }
 }

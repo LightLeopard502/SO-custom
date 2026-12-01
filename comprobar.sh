@@ -67,6 +67,9 @@ revisar "Ventanas estilo Mac"           sh -c "grep -q 'AuroraClaro\|AuroraOscur
 revisar "Esquinas redondeadas"          paquete_instalado kwin-effect-roundcorners
 revisar "Dock estilo Mac"               sh -c "grep -q '^name=Aurora' ~/.config/plasmarc"
 revisar "Isla dinámica en marcha"        pgrep -f aurora/isla/isla.py
+revisar "Lanzador de apps (tecla Super)"    pgrep -f aurora/apps/apps.py
+revisar "Temas Aurora en Preferencias"     test -d /usr/local/share/plasma/look-and-feel/org.aurora.claro
+revisar "Iconos de Aurora en todo el sistema" test -e /usr/local/share/icons/Aurora/48x48/apps/org.kde.dolphin.png
 revisar "Encendido Aurora"              sh -c "readlink -f /usr/share/plymouth/themes/default.plymouth | grep -q aurora"
 revisar "Inicio de sesión Aurora"       test -f /etc/sddm.conf.d/zz-aurora.conf
 revisar "Pantalla de carga Aurora"      sh -c "grep -q org.aurora.desktop ~/.config/ksplashrc"

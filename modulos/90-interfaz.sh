@@ -195,6 +195,7 @@ _aurora_copia_seguridad() {
 cd "$(dirname "$0")" || exit 1
 systemctl --user disable --now aurora-tema.timer 2>/dev/null
 rm -f "$HOME/.config/autostart/aurora-isla.desktop"; aurora-isla salir 2>/dev/null
+rm -f "$HOME/.config/autostart/aurora-apps-inicio.desktop"; aurora-apps salir 2>/dev/null
 [[ -f plasmaparc ]] || rm -f "$HOME/.config/plasmaparc"
 [[ -f ksplashrc ]] || rm -f "$HOME/.config/ksplashrc"
 # arranque e inicio de sesión de antes (pide tu contraseña)
@@ -248,6 +249,7 @@ modulo_interfaz() {
         /usr/local/share/wallpapers /usr/local/share/plasma/plasmoids /usr/local/share/plasma/desktoptheme
     _aurora_copiar_dir "$AURORA_SRC/auraxia" "$AURORA_DST/auraxia"
     _aurora_copiar_dir "$AURORA_SRC/isla" "$AURORA_DST/isla"
+    _aurora_copiar_dir "$AURORA_SRC/apps" "$AURORA_DST/apps"
     _aurora_copiar_dir "$AURORA_SRC/iconos/Aurora" /usr/local/share/icons/Aurora
     _aurora_copiar_dir "$AURORA_SRC/fondos/Aurora" /usr/local/share/wallpapers/Aurora
     _aurora_copiar_dir "$AURORA_SRC/ventanas/AuroraClaro" /usr/local/share/aurorae/themes/AuroraClaro
@@ -321,10 +323,39 @@ modulo_interfaz() {
         _kw --file plasmarc --group Theme --key name "Aurora"
     fi
 
+    # 6d) Temas globales «Aurora claro» y «Aurora oscuro»: son los que salen en
+    #     Preferencias del sistema > Ajustes rápidos (claro / oscuro / automático)
+    local tg
+    ejecutar sudo install -d -m 0755 /usr/local/share/plasma/look-and-feel
+    for tg in claro oscuro; do
+        _aurora_copiar_dir "$AURORA_SRC/temas-globales/org.aurora.$tg" "/usr/local/share/plasma/look-and-feel/org.aurora.$tg"
+        ejecutar sudo sed -i "s/^library=.*/library=$motor_bordes/" "/usr/local/share/plasma/look-and-feel/org.aurora.$tg/contents/defaults"
+    done
+    _kw --file kdeglobals --group KDE --key LookAndFeelPackage "org.aurora.claro"
+    _kw --file kdeglobals --group KDE --key DefaultLightLookAndFeel "org.aurora.claro"
+    _kw --file kdeglobals --group KDE --key DefaultDarkLookAndFeel "org.aurora.oscuro"
+    _kw --file kdeglobals --group KDE --key AutomaticLookAndFeel true
+
+    # 6e) Menús de clic derecho y desplegables translúcidos (con desenfoque detrás, como en Mac)
+    _kw --file breezerc --group Style --key MenuOpacity 82
+    # Menú del clic derecho en el escritorio más simple (como en Mac): se quitan las opciones técnicas.
+    # Se deja «Entrar en el modo de edición»: desde ahí se mueven, añaden y quitan los widgets.
+    local opcion
+    _kw --file plasma-org.kde.plasma.desktop-appletsrc --group ActionPlugins --group 0 \
+        --group "RightButton;NoModifier" --key "edit mode" true
+    for opcion in "_display_settings" "_open_terminal" "_run_command" "_lock_screen" \
+                  "_logout" "_add panel" "manage activities" "remove"; do
+        _kw --file plasma-org.kde.plasma.desktop-appletsrc --group ActionPlugins --group 0 \
+            --group "RightButton;NoModifier" --key "$opcion" false
+    done
+
     # 7) Atajos de teclado (lo mejor de Windows y de Mac)
     info "Atajos de teclado..."
     _kw --file kglobalshortcutsrc --group services --group auraxia.desktop --key _launch "Meta+Space"
     _kw --file kglobalshortcutsrc --group services --group org.kde.dolphin.desktop --key _launch "Meta+E"
+    # Pulsar solo la tecla Super (Windows) abre el lanzador de aplicaciones de Aurora
+    _kw --file kwinrc --group ModifierOnlyShortcuts --key Meta "org.aurora.Apps,/Apps,org.aurora.Apps,alternar"
+    _kw --file kglobalshortcutsrc --group services --group aurora-apps.desktop --key _launch "Meta+A"
     _kw --file kglobalshortcutsrc --group services --group org.kde.plasma-systemmonitor.desktop --key _launch "Ctrl+Shift+Esc"
     _kw --file kglobalshortcutsrc --group services --group org.kde.spectacle.desktop --key RectangularRegionScreenShot $'Meta+Shift+S\tMeta+Shift+Print'
     _kw --file kglobalshortcutsrc --group services --group org.kde.krunner.desktop --key _launch $'Alt+Space\tAlt+F2\tSearch'
@@ -357,6 +388,7 @@ modulo_interfaz() {
     local lanzadores=() par clave candidatos app
     local -a dock=(
         "files|org.kde.dolphin.desktop"
+        "apps|aurora-apps.desktop"
         "auraxia|auraxia.desktop"
         "claude|claude-desktop.desktop claude.desktop *claude*.desktop *Claude*.desktop"
         "web|google-chrome.desktop firefox_firefox.desktop firefox.desktop org.mozilla.firefox.desktop"
@@ -394,6 +426,7 @@ modulo_interfaz() {
             -e "s|__FONDO__|file:///usr/local/share/wallpapers/Aurora|" \
             -e "s|__WIDGETS__|true|" \
             "$AURORA_SRC/plasma/disposicion.js" >"$js"
+        cp "$AURORA_SRC/plasma/widgets.js" "$(dirname "$js")/widgets.js"
     fi
     # Fondo también en la pantalla de bloqueo
     _kw --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key Image "file:///usr/local/share/wallpapers/Aurora"
@@ -403,6 +436,11 @@ modulo_interfaz() {
     if [[ "${MODO_SIMULAR:-0}" == "0" ]] && qdbus6 org.kde.plasmashell /PlasmaShell >/dev/null 2>&1; then
         info "Colocando la barra superior, el dock y los widgets..."
         if qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$(cat "$js")" >/dev/null; then
+            # Se reinicia el escritorio para que cargue los widgets nuevos (tarda unos segundos)
+            # y después se colocan los widgets, ya con el escritorio limpio.
+            _aurora_reiniciar_escritorio
+            qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
+                "$(cat "$(dirname "$js")/widgets.js")" >/dev/null || aviso "No se pudieron colocar los widgets."
             ok "Escritorio Aurora colocado"
         else
             aviso "Plasma no aceptó la disposición. Se intentará al volver a entrar en la sesión."
@@ -420,6 +458,7 @@ modulo_interfaz() {
     else
         mkdir -p "$HOME/.config/autostart"
         cp "$AURORA_SRC/aplicaciones/aurora-isla.desktop" "$HOME/.config/autostart/aurora-isla.desktop"
+        cp "$AURORA_SRC/aplicaciones/aurora-apps-inicio.desktop" "$HOME/.config/autostart/aurora-apps-inicio.desktop"
     fi
     # El volumen ya lo enseña la isla: se quita el aviso de volumen de Plasma para que no salga doble
     _kw --file plasmaparc --group General --key VolumeOsd false
@@ -437,17 +476,35 @@ modulo_interfaz() {
         /usr/local/bin/aurora-isla salir >/dev/null 2>&1 || true
         setsid sh -c 'sleep 3; exec /usr/local/bin/aurora-isla' >/dev/null 2>&1 < /dev/null &
         ok "Isla dinámica en marcha"
+        /usr/local/bin/aurora-apps salir >/dev/null 2>&1 || true
+        setsid sh -c 'sleep 2; exec /usr/local/bin/aurora-apps --fondo' >/dev/null 2>&1 < /dev/null &
+        ok "Lanzador de aplicaciones listo (tecla Super)"
     fi
 
     ok "Interfaz Aurora instalada"
     aviso "Cierra sesión y vuelve a entrar para que los atajos y las fuentes queden perfectos."
     info "Isla dinámica: música, volumen, descargas y Auraxia. Prueba: aurora-isla aviso \"Hola\" \"Soy la isla\""
-    info "Atajos: Super+Espacio Auraxia · Alt+Espacio buscar · Super+E archivos · Super+V portapapeles"
+    info "Atajos: Super aplicaciones · Super+Espacio Auraxia · Alt+Espacio buscar · Super+E archivos · Super+V portapapeles"
     info "        Super+flechas colocar ventanas · Ctrl+Shift+Esc tareas · Super+Shift+S captura"
     info "Modo claro/oscuro: automático (8:00-20:00). Para cambiarlo: aurora-tema claro | oscuro | auto"
 }
 
 # Deja preparado que la disposición se aplique sola la próxima vez que entres
+# Reinicia plasmashell (barra, dock y escritorio) y espera a que vuelva
+_aurora_reiniciar_escritorio() {
+    if systemctl --user is-active --quiet plasma-plasmashell.service 2>/dev/null; then
+        systemctl --user restart plasma-plasmashell.service
+    else
+        setsid plasmashell --replace >/dev/null 2>&1 < /dev/null &
+    fi
+    local i
+    for i in $(seq 30); do
+        sleep 1
+        qdbus6 org.kde.plasmashell /PlasmaShell >/dev/null 2>&1 && break
+    done
+    sleep 3
+}
+
 _aurora_disposicion_al_entrar() {
     local js="$1" auto="$HOME/.config/autostart/aurora-disposicion.desktop"
     if [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
@@ -459,7 +516,7 @@ _aurora_disposicion_al_entrar() {
 [Desktop Entry]
 Type=Application
 Name=Aurora: primera configuración
-Exec=sh -c 'for i in \$(seq 30); do qdbus6 org.kde.plasmashell /PlasmaShell >/dev/null 2>&1 && break; sleep 1; done; qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "\$(cat "$js")" && rm -f "$auto"; aurora-tema forzar'
+Exec=sh -c 'for i in \$(seq 30); do qdbus6 org.kde.plasmashell /PlasmaShell >/dev/null 2>&1 && break; sleep 1; done; qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "\$(cat "$js")" && sleep 3 && qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "\$(cat "$(dirname "$js")/widgets.js")"; rm -f "$auto"; aurora-tema forzar'
 X-KDE-autostart-phase=2
 NoDisplay=true
 FIN

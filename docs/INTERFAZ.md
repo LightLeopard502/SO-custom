@@ -97,3 +97,16 @@ interfaz/
 ├── aplicaciones/   ← lanzadores (.desktop)
 └── systemd/        ← temporizador del modo claro/oscuro automático
 ```
+
+## Novedades (1-dic): más cerca de la maqueta v5
+
+- **Lanzador de aplicaciones** a pantalla completa (estilo Launchpad): tecla `Super`, el logo de arriba a la izquierda o el icono de cuadritos del dock. Escribe para buscar y pulsa Enter. Comando: `aurora-apps`.
+- **Iconos propios en todo el sistema**: las apps principales usan los iconos de Aurora; el resto (y los de Preferencias) van sobre una placa redondeada para que todo se vea igual.
+- **Preferencias del sistema > Ajustes rápidos**: los temas se llaman «Aurora claro», «Aurora oscuro» y «Automático».
+- **Tarjetas de cristal**: ventanas emergentes de la barra, bocadillos y widgets con esquinas redondeadas y fondo translúcido. Los menús de clic derecho también son translúcidos.
+- **Menú del escritorio más simple**: sin opciones técnicas (se deja «Entrar en el modo de edición»).
+- **Widgets nuevos**: Auraxia (con sugerencias de un clic), Calendario, Tu equipo (CPU, RAM y gráfica), Red, Portapapeles (con Resumir/Traducir/Explicar), Foco (temporizador de 25 min), Servidores y Proyectos.
+  - **Quitar un widget**: clic derecho encima > «Quitar».
+  - **Moverlo o cambiar su tamaño**: clic derecho en el escritorio > «Entrar en el modo de edición», arrastra y pulsa «Hecho».
+  - **Añadir widgets**: en el modo de edición, «Añadir widgets».
+- **Rendimiento** (módulo `rendimiento`): memoria comprimida (zram), arranque más rápido, menos procesos y juegos con menos latencia. Se quita con `aurora-rendimiento quitar`.
