@@ -72,6 +72,9 @@ revisar "Temas Aurora en Preferencias"     test -d /usr/local/share/plasma/look-
 revisar "Iconos de Aurora en todo el sistema" test -e /usr/local/share/icons/Aurora/48x48/apps/org.kde.dolphin.png
 revisar "Cursor del ratón de Aurora" test -e /usr/share/icons/AuroraCursor/cursors/left_ptr
 revisar "WhatsApp (app de Aurora)" test -x /usr/local/bin/aurora-whatsapp
+revisar "Mi móvil (scrcpy)" sh -c "command -v scrcpy && command -v adb && test -x /usr/local/bin/aurora-movil"
+revisar "KDE Connect" sh -c "command -v kdeconnect-cli"
+revisar "Dropbox (app oficial)" sh -c "test -x \"\$HOME/.dropbox-dist/dropboxd\" || test -x /usr/local/bin/aurora-dropbox"
 revisar "Encendido Aurora"              sh -c "readlink -f /usr/share/plymouth/themes/default.plymouth | grep -q aurora"
 revisar "Inicio de sesión Aurora"       test -f /etc/sddm.conf.d/zz-aurora.conf
 revisar "Pantalla de carga Aurora"      sh -c "grep -q org.aurora.desktop ~/.config/ksplashrc"

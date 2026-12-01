@@ -287,6 +287,7 @@ modulo_interfaz() {
         /usr/local/share/wallpapers /usr/local/share/plasma/plasmoids /usr/local/share/plasma/desktoptheme
     _aurora_copiar_dir "$AURORA_SRC/auraxia" "$AURORA_DST/auraxia"
     _aurora_copiar_dir "$AURORA_SRC/isla" "$AURORA_DST/isla"
+    _aurora_copiar_dir "$AURORA_SRC/movil" "$AURORA_DST/movil"
     _aurora_copiar_dir "$AURORA_SRC/apps" "$AURORA_DST/apps"
     _aurora_copiar_dir "$AURORA_SRC/iconos/Aurora" /usr/local/share/icons/Aurora
     # Cursor del ratón de Aurora (estilo Mac, nítido en 2K/4K). Va en /usr/share/icons porque es
@@ -460,6 +461,7 @@ FIN
         "claude|claude-desktop.desktop claude.desktop *claude*.desktop *Claude*.desktop"
         "web|google-chrome.desktop firefox_firefox.desktop firefox.desktop org.mozilla.firefox.desktop"
         "whatsapp|aurora-whatsapp.desktop"
+        "movil|aurora-movil.desktop"
         "term|org.kde.konsole.desktop"
         "code|code.desktop code_code.desktop com.visualstudio.code.desktop"
         "office|libreoffice-startcenter.desktop"

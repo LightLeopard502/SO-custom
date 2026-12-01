@@ -143,6 +143,7 @@ def arrancar(app, isla, conf, activo):
     # ---------------------------------------------------------- notificaciones (WhatsApp)
     if activo("WHATSAPP") and shutil.which("busctl"):
         pn = QProcess(app)
+        ultimo_whatsapp = {}
         pn.setProcessChannelMode(QProcess.ProcessChannelMode.SeparateChannels)
 
         def leer_notificaciones():
@@ -159,16 +160,34 @@ def arrancar(app, isla, conf, activo):
                     continue
                 app_nombre, _, _, titulo, cuerpo = datos[:5]
                 pid = _pid_de(m.get("sender", ""))
+                cuerpo = re.sub(r"<[^>]+>", "", str(cuerpo))
+                titulo = str(titulo).strip()
+                # WhatsApp del MÓVIL, que llega por KDE Connect (título «WhatsApp», texto «Nombre: mensaje»).
+                # Así llegan los mensajes aunque la app de WhatsApp del PC esté cerrada.
+                if "connect" in str(app_nombre).lower() and "whatsapp" in titulo.lower():
+                    quien, _, texto = cuerpo.partition(": ")
+                    if not texto:
+                        quien, texto = "WhatsApp", cuerpo
+                    clave = (quien.strip(), " ".join(texto.split())[:80])
+                    if clave == ultimo_whatsapp.get("clave") and time.time() - ultimo_whatsapp.get("t", 0) < 20:
+                        continue      # el mismo mensaje ya llegó por la app del PC
+                    ultimo_whatsapp.update(clave=clave, t=time.time())
+                    isla.avisar(quien.strip() or "WhatsApp", " ".join(texto.split()) or "Mensaje nuevo", "whatsapp",
+                                "#25d366", 6, [("Ver en el móvil", lambda: _sin_salida(["aurora-movil"]))])
+                    continue
                 # la app de WhatsApp de Aurora, o WhatsApp Web abierto en una pestaña de Chrome
-                if not ("whatsapp" in str(app_nombre).lower() or "web.whatsapp.com" in str(cuerpo).lower()
+                if not ("whatsapp" in str(app_nombre).lower() or "web.whatsapp.com" in cuerpo.lower()
                         or (pid and es_whatsapp(pid))):
                     continue
-                cuerpo = re.sub(r"<[^>]+>", "", str(cuerpo))
                 lineas = [l for l in cuerpo.splitlines() if l.strip() and "whatsapp.com" not in l.lower()]
                 texto = " ".join(" ".join(lineas).split())
-                titulo = str(titulo).strip() or "WhatsApp"
+                titulo = titulo or "WhatsApp"
                 if titulo.lower() == "whatsapp" and not texto:
                     continue
+                clave = (titulo, texto[:80])
+                if clave == ultimo_whatsapp.get("clave") and time.time() - ultimo_whatsapp.get("t", 0) < 20:
+                    continue
+                ultimo_whatsapp.update(clave=clave, t=time.time())
                 isla.avisar(titulo, texto or "Mensaje nuevo", "whatsapp", "#25d366", 6,
                             [("Abrir", lambda: _sin_salida(ABRIR_WHATSAPP))])
 

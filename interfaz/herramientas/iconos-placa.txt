@@ -209,3 +209,4 @@ input-keyboard-virtual
 firefox
 org.mozilla.firefox
 aurora-whatsapp=whatsapp
+aurora-dropbox=dropbox

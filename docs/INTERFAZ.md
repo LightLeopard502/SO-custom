@@ -87,7 +87,8 @@ Se instala con el módulo `interfaz` (forma parte de `./instalar.sh`, o solo ell
 ```
 interfaz/
 ├── auraxia/        ← la app de Auraxia (Python + Qt) y el logo de la mariposa
-├── bin/            ← comandos: auraxia, aurora-tema, aurora-exe, aurora-estado, aurora-isla, aurora-whatsapp
+├── bin/            ← comandos: auraxia, aurora-tema, aurora-exe, aurora-estado, aurora-isla, aurora-whatsapp, aurora-movil, aurora-dropbox
+├── movil/          ← «Mi móvil»: asistente y apertura de la pantalla del móvil (Python + QML, usa scrcpy)
 ├── isla/           ← la isla dinámica (Python + QML): isla.py, vigilantes.py (qué vigila), ajustes.py
 ├── arranque/       ← encendido (Plymouth), inicio de sesión (SDDM) y pantalla de carga
 ├── colores/        ← esquemas de color AuroraClaro y AuroraOscuro
@@ -100,6 +101,16 @@ interfaz/
 ├── aplicaciones/   ← lanzadores (.desktop)
 └── systemd/        ← temporizador del modo claro/oscuro automático
 ```
+
+## Novedades (1-dic, noche 2): Mi móvil y Dropbox
+
+- **Mi móvil** (en el dock, después de WhatsApp): la pantalla de tu móvil Android en una ventana, con sus apps, manejándolo con el ratón (clic = tocar, rueda = deslizar, clic derecho = atrás) y el teclado, y con el sonido del móvil por el PC. Usa **scrcpy** con H.265 a 60 imágenes por segundo.
+  - **Sin cable** (recomendado): la primera vez, un asistente te guía para activar la «Depuración inalámbrica» y emparejar escaneando un código QR. Después, al pulsar «Mi móvil» el PC encuentra el móvil solo en tu red. El PC puede ir por cable al router; el móvil, por el Wi-Fi de ese router.
+  - **Con cable USB**: la máxima calidad y respuesta, y carga el móvil. Clic derecho en el icono → «Conectar con cable USB».
+  - Ajustes en `~/.config/aurora/movil.conf`: `CALIDAD=alta|normal`, `SONIDO=1|0`, `APAGAR_PANTALLA=1` (la pantalla del móvil se apaga mientras lo ves en el PC).
+  - Límites: Android apaga la depuración inalámbrica al reiniciar el móvil o cambiar de Wi-Fi (se enciende con un toque si añades su botón al panel rápido; no hace falta volver a emparejar). Por Wi-Fi hay algo de retraso (más o menos una décima de segundo en 5 GHz): perfecto para apps, no para juegos rápidos. No funciona si el móvil está en la red de invitados o el router aísla a los clientes.
+- **KDE Connect** (icono del móvil arriba a la derecha): avisos del móvil, enviar archivos y portapapeles compartido. En el móvil instala la app «KDE Connect». Los **WhatsApp del móvil** llegan a la isla aunque la app de WhatsApp del PC esté cerrada, con un botón «Ver en el móvil».
+- **Dropbox** (app oficial, en Aplicaciones): la primera vez se descarga de dropbox.com y te pide entrar en tu cuenta; después se abre solo al encender, con su icono en la barra. Tu carpeta queda en `~/Dropbox`.
 
 ## Novedades (1-dic, noche): apagado, ratón, WhatsApp e isla con 10 funciones nuevas
 
