@@ -68,9 +68,12 @@ DIR_REGISTRO="${XDG_STATE_HOME:-$HOME/.local/state}/so-custom"
 mkdir -p "$DIR_REGISTRO"
 REGISTRO="$DIR_REGISTRO/instalacion-$(date +%Y%m%d-%H%M%S).log"
 export REGISTRO
+REINICIO_ARCHIVO="$REGISTRO.reinicio"
+export REINICIO_ARCHIVO
 
 # Si algo falla, explicamos dónde mirar en vez de dejar un error críptico
-trap 'error "Algo ha fallado en la línea $LINENO. Revisa el registro: $REGISTRO"' ERR
+AVISO_FALLO='error "Algo ha fallado en la línea $LINENO. Revisa el registro: $REGISTRO"'
+trap "$AVISO_FALLO" ERR
 
 # --- Comprobaciones de seguridad antes de empezar --------------------------------
 comprobaciones_iniciales() {
@@ -133,6 +136,7 @@ comprobaciones_iniciales() {
 }
 
 # --- Ejecutar los módulos ----------------------------------------------------------
+MODULOS_FALLIDOS=()
 ejecutar_modulos() {
     local m nombre ejecutados=0
     for m in "$RAIZ"/modulos/[0-9][0-9]-*.sh; do
@@ -143,10 +147,25 @@ ejecutar_modulos() {
             continue
         fi
 
-        # Cada módulo define una función "modulo_<nombre>" que hace el trabajo
-        # shellcheck source=/dev/null
-        source "$m"
-        "modulo_${nombre}"
+        # Cada módulo define una función "modulo_<nombre>" que hace el trabajo.
+        # Se ejecuta aparte: si uno falla (p. ej. el de NVIDIA en una máquina virtual),
+        # se avisa y se sigue con los demás en vez de pararlo todo.
+        set +e
+        trap - ERR
+        (
+            set -e
+            trap "$AVISO_FALLO" ERR
+            # shellcheck source=/dev/null
+            source "$m"
+            "modulo_${nombre}"
+        )
+        local rc=$?
+        set -e
+        trap "$AVISO_FALLO" ERR
+        if (( rc != 0 )); then
+            MODULOS_FALLIDOS+=("$nombre")
+            error "El módulo «$nombre» no ha terminado bien. Sigo con los demás."
+        fi
         ejecutados=$((ejecutados + 1))
     done
 
@@ -159,6 +178,11 @@ ejecutar_modulos() {
 resumen_final() {
     titulo "¡Terminado!"
     ok "Registro completo guardado en: $REGISTRO"
+    if (( ${#MODULOS_FALLIDOS[@]} > 0 )); then
+        error "Módulos con fallos: ${MODULOS_FALLIDOS[*]}. Para repetir solo esos: ./instalar.sh --solo $(IFS=,; echo "${MODULOS_FALLIDOS[*]}")"
+        info "El motivo está en el registro: $REGISTRO"
+    fi
+    if [[ -f "$REINICIO_ARCHIVO" ]]; then REINICIO_NECESARIO=1; rm -f "$REINICIO_ARCHIVO"; fi
     if [[ "$REINICIO_NECESARIO" == "1" ]]; then
         aviso "Reinicia el PC para que todos los cambios se apliquen (driver de NVIDIA, grupo docker...)."
         if [[ "$MODO_SIMULAR" == "0" ]] && preguntar "¿Reiniciar ahora?" n; then

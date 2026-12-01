@@ -89,7 +89,21 @@ instalar_apt() {
 
     info "Instalando: ${faltan[*]}"
     _apt_actualizar_si_hace_falta
-    ejecutar sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "${faltan[@]}"
+    if ejecutar sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "${faltan[@]}"; then
+        return 0
+    fi
+
+    # Si un solo paquete no existe en esta versión de Kubuntu, apt no instala ninguno.
+    # Probamos uno a uno para que lo demás sí se instale, y avisamos de lo que falte.
+    aviso "No se pudieron instalar todos juntos. Probando uno a uno..."
+    local fallan=()
+    for p in "${faltan[@]}"; do
+        ejecutar sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "$p" >/dev/null 2>&1 || fallan+=("$p")
+    done
+    if (( ${#fallan[@]} > 0 )); then
+        aviso "No se han podido instalar: ${fallan[*]} (se sigue con lo demás)"
+    fi
+    return 0
 }
 
 # Hace "apt-get update" como mucho una vez por ejecución
@@ -165,4 +179,8 @@ anadir_repo_apt() {
 
 # --- Avisar de que hará falta reiniciar al final --------------------------------
 REINICIO_NECESARIO=0
-pedir_reinicio() { REINICIO_NECESARIO=1; aviso "Este cambio necesita reiniciar el PC (te lo recordaré al final)."; }
+pedir_reinicio() {
+    REINICIO_NECESARIO=1
+    # Los módulos se ejecutan aparte: dejamos una marca en un archivo para el resumen final
+    if [[ -n "${REINICIO_ARCHIVO:-}" ]]; then : > "$REINICIO_ARCHIVO"; fi
+    aviso "Este cambio necesita reiniciar el PC (te lo recordaré al final)."; }
