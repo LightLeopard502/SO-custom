@@ -116,6 +116,65 @@ _aurora_esquinas_redondas() {
     _kw --file kwinrc --group Round-Corners --key InactiveSecondOutlineThickness 0
 }
 
+# Encendido (Plymouth), inicio de sesión (SDDM) y pantalla de carga de Plasma con el estilo Aurora
+_aurora_arranque() {
+    local src="$AURORA_SRC/arranque" claro=8 oscuro=20 nombre
+    if [[ -f "$HOME/.config/aurora/tema.conf" ]]; then
+        claro="$(sed -n 's/^CLARO_DESDE=\([0-9]*\).*/\1/p' "$HOME/.config/aurora/tema.conf")"; claro="${claro:-8}"
+        oscuro="$(sed -n 's/^OSCURO_DESDE=\([0-9]*\).*/\1/p' "$HOME/.config/aurora/tema.conf")"; oscuro="${oscuro:-20}"
+    fi
+
+    # --- Encendido (Plymouth)
+    info "Pantalla de encendido de Aurora..."
+    instalar_apt plymouth plymouth-label
+    _aurora_copiar_dir "$src/plymouth/aurora" /usr/share/plymouth/themes/aurora
+    _aurora_copiar_dir "$src/plymouth/aurora-texto" /usr/share/plymouth/themes/aurora-texto
+    ejecutar sudo update-alternatives --quiet --install /usr/share/plymouth/themes/default.plymouth default.plymouth \
+        /usr/share/plymouth/themes/aurora/aurora.plymouth 200
+    ejecutar sudo update-alternatives --quiet --set default.plymouth /usr/share/plymouth/themes/aurora/aurora.plymouth
+    # Versión en modo texto (cuando la pantalla aún no tiene modo gráfico, p. ej. en algunas VM)
+    ejecutar sudo update-alternatives --quiet --install /usr/share/plymouth/themes/text.plymouth text.plymouth \
+        /usr/share/plymouth/themes/aurora-texto/aurora-texto.plymouth 200
+    ejecutar sudo update-alternatives --quiet --set text.plymouth /usr/share/plymouth/themes/aurora-texto/aurora-texto.plymouth
+    if existe_comando update-initramfs; then
+        info "Preparando el arranque (tarda alrededor de un minuto)..."
+        ejecutar sudo update-initramfs -u >/dev/null 2>&1 || aviso "No se pudo actualizar el arranque; se verá el de antes hasta la próxima actualización."
+    fi
+
+    # --- Inicio de sesión (SDDM)
+    if [[ -d /usr/share/sddm ]] || paquete_instalado sddm; then
+        info "Pantalla de inicio de sesión de Aurora..."
+        _aurora_copiar_dir "$src/sddm/aurora" /usr/share/sddm/themes/aurora
+        ejecutar sudo sed -i -e "s/^claroDesde=.*/claroDesde=$claro/" -e "s/^oscuroDesde=.*/oscuroDesde=$oscuro/" \
+            /usr/share/sddm/themes/aurora/theme.conf
+        ejecutar sudo install -d -m 0755 /etc/sddm.conf.d
+        if [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
+            ejecutar "escribir /etc/sddm.conf.d/zz-aurora.conf con [Theme] Current=aurora"
+        else
+            printf '[Theme]\nCurrent=aurora\nCursorTheme=breeze_cursors\n' | sudo tee /etc/sddm.conf.d/zz-aurora.conf >/dev/null
+        fi
+        # tu foto (si pones una en Ajustes → Usuarios) sale en el círculo; si no, tu inicial
+    else
+        saltado "Inicio de sesión: este sistema no usa SDDM"
+    fi
+
+    # --- Pantalla de carga al entrar (KSplash), con tu nombre
+    local usuario="${USER:-$(id -un)}"
+    nombre="$(getent passwd "$usuario" | cut -d: -f5 | cut -d, -f1 | awk '{print $1, $2}' | sed 's/ *$//')"
+    [[ -n "$nombre" ]] || nombre="${usuario^}"
+    local destino="$HOME/.local/share/plasma/look-and-feel/org.aurora.desktop"
+    if [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
+        ejecutar "copiar la pantalla de carga a $destino (saludo: Hola, $nombre)"
+    else
+        rm -rf "$destino"; mkdir -p "$(dirname "$destino")"
+        cp -r "$src/pantalla-carga/org.aurora.desktop" "$destino"
+        sed -i -e "s/__NOMBRE__/${nombre//\//}/" -e "s/__CLARO__/$claro/" -e "s/__OSCURO__/$oscuro/" \
+            "$destino/contents/splash/Splash.qml"
+    fi
+    _kw --file ksplashrc --group KSplash --key Engine "KSplashQML"
+    _kw --file ksplashrc --group KSplash --key Theme "org.aurora.desktop"
+}
+
 # Copia de seguridad de la configuración del escritorio, con un script para restaurarla
 _aurora_copia_seguridad() {
     local copia
@@ -127,7 +186,7 @@ _aurora_copia_seguridad() {
     mkdir -p "$copia"
     local f
     for f in kdeglobals kwinrc plasma-org.kde.plasma.desktop-appletsrc plasmashellrc kglobalshortcutsrc \
-             mimeapps.list kscreenlockerrc dolphinrc klipperrc plasmarc plasmaparc; do
+             mimeapps.list kscreenlockerrc dolphinrc klipperrc plasmarc plasmaparc ksplashrc; do
         [[ -f "$HOME/.config/$f" ]] && cp -a "$HOME/.config/$f" "$copia/"
     done
     cat >"$copia/restaurar.sh" <<'FIN'
@@ -137,6 +196,11 @@ cd "$(dirname "$0")" || exit 1
 systemctl --user disable --now aurora-tema.timer 2>/dev/null
 rm -f "$HOME/.config/autostart/aurora-isla.desktop"; aurora-isla salir 2>/dev/null
 [[ -f plasmaparc ]] || rm -f "$HOME/.config/plasmaparc"
+[[ -f ksplashrc ]] || rm -f "$HOME/.config/ksplashrc"
+# arranque e inicio de sesión de antes (pide tu contraseña)
+sudo rm -f /etc/sddm.conf.d/zz-aurora.conf
+sudo update-alternatives --auto default.plymouth 2>/dev/null; sudo update-alternatives --auto text.plymouth 2>/dev/null
+sudo update-initramfs -u >/dev/null 2>&1
 for f in *; do [[ "$f" == restaurar.sh ]] || cp -a "$f" "$HOME/.config/$f"; done
 echo "Listo. Cierra sesión y vuelve a entrar para ver el escritorio anterior."
 FIN
@@ -361,7 +425,10 @@ modulo_interfaz() {
     _kw --file plasmaparc --group General --key VolumeOsd false
     _kw --file plasmaparc --group General --key MuteOsd false
 
-    # 13) Colores según la hora + recargar ventanas
+    # 13) Encendido, inicio de sesión y pantalla de carga
+    _aurora_arranque
+
+    # 14) Colores según la hora + recargar ventanas
     ejecutar /usr/local/bin/aurora-tema forzar || true
     ejecutar qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
 

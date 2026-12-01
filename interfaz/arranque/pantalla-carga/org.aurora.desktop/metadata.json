@@ -1,0 +1,12 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [{ "Name": "SO-custom" }],
+        "Description": "Pantalla de carga de Aurora (solo la pantalla de carga; el resto viene de Brisa)",
+        "Id": "org.aurora.desktop",
+        "License": "GPL-3.0-or-later",
+        "Name": "Aurora (pantalla de carga)",
+        "Version": "1.0"
+    },
+    "X-Plasma-APIVersion": "2"
+}

@@ -67,6 +67,9 @@ revisar "Ventanas estilo Mac"           sh -c "grep -q 'AuroraClaro\|AuroraOscur
 revisar "Esquinas redondeadas"          paquete_instalado kwin-effect-roundcorners
 revisar "Dock estilo Mac"               sh -c "grep -q '^name=Aurora' ~/.config/plasmarc"
 revisar "Isla dinámica en marcha"        pgrep -f aurora/isla/isla.py
+revisar "Encendido Aurora"              sh -c "readlink -f /usr/share/plymouth/themes/default.plymouth | grep -q aurora"
+revisar "Inicio de sesión Aurora"       test -f /etc/sddm.conf.d/zz-aurora.conf
+revisar "Pantalla de carga Aurora"      sh -c "grep -q org.aurora.desktop ~/.config/ksplashrc"
 revisar "Modo claro/oscuro automático"  systemctl --user is-enabled --quiet aurora-tema.timer
 revisar "Abrir .exe con doble clic"     sh -c "xdg-mime query default application/x-ms-dos-executable | grep -q aurora-exe"
 

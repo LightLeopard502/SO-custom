@@ -10,6 +10,8 @@ Se instala con el módulo `interfaz` (forma parte de `./instalar.sh`, o solo ell
 
 ![Isla dinámica con la música abierta](capturas/4-isla-dinamica.png)
 
+![Inicio de sesión](capturas/5-inicio-sesion.png)
+
 > Capturas reales de Kubuntu 26.04 en un entorno de pruebas (en inglés porque ese entorno no tenía el idioma español; en tu PC saldrá en español). Algunas apps del dock eran de prueba.
 
 ---
@@ -18,6 +20,7 @@ Se instala con el módulo `interfaz` (forma parte de `./instalar.sh`, o solo ell
 
 | Parte | Qué es |
 |---|---|
+| **Encendido, inicio de sesión y carga** | Nada de Kubuntu: al encender, el logo de Aurora con una barra de colores; al iniciar sesión, reloj grande, tu inicial (o tu foto) y la contraseña en una pastilla de cristal, en claro u oscuro según la hora; al entrar, «Hola, (tu nombre)» con una barra. La pantalla de bloqueo usa el fondo de Aurora con el reloj de Plasma. |
 | **Fondo aurora** | Aurora boreal sobre montañas. Tiene versión de día (clara) y de noche (oscura) y cambia sola con el tema. |
 | **Modo claro / oscuro automático** | Claro de 8:00 a 20:00 y oscuro el resto. Cambia colores, ventanas y fondo a la vez. |
 | **Ventanas estilo Mac** | Botones rojo/amarillo/verde a la izquierda (al pasar el ratón se ve ✕ − +), sombra suave y **las 4 esquinas redondeadas en todas las ventanas** (también Chrome, VS Code o Claude), con la forma suave de Apple. |
@@ -70,6 +73,7 @@ Se instala con el módulo `interfaz` (forma parte de `./instalar.sh`, o solo ell
 
 - **El dock no tiene efecto lupa** (los iconos no crecen al pasar el ratón). Plasma 6 no lo permite todavía sin programas externos que lo hacen ir menos fluido; se priorizó la fluidez.
 - **Esquinas redondeadas**: usan el efecto «Rounded Corners» de KWin, que se instala desde el repositorio de su autor. Si algún día no está disponible para tu versión de Kubuntu, el instalador lo avisa y las ventanas de KDE quedan con solo la parte de arriba redondeada.
+- **Pantalla de encendido en máquinas virtuales**: VirtualBox a veces no tiene modo gráfico tan pronto y enseña la versión de texto («Aurora» con puntos de colores). En el PC real sale la gráfica.
 - **El menú de la barra superior no funciona con todas las apps.** Va con las apps de KDE y LibreOffice; Firefox, VS Code, Claude y otras apps "web" siguen mostrando su menú dentro de la ventana.
 - **Vista previa con la barra espaciadora** (Quick Look de Mac): todavía no. En Archivos, `F11` abre el panel de información con vista previa.
 - **En una máquina virtual va más lento** porque no tiene la gráfica. En el PC real con la RTX 4060 va fluido.
@@ -82,6 +86,7 @@ interfaz/
 ├── auraxia/        ← la app de Auraxia (Python + Qt) y el logo de la mariposa
 ├── bin/            ← comandos: auraxia, aurora-tema, aurora-exe, aurora-estado, aurora-isla
 ├── isla/           ← la isla dinámica (Python + QML)
+├── arranque/       ← encendido (Plymouth), inicio de sesión (SDDM) y pantalla de carga
 ├── colores/        ← esquemas de color AuroraClaro y AuroraOscuro
 ├── ventanas/       ← bordes de ventana estilo Mac (generados con herramientas/generar-ventanas.py)
 ├── iconos/Aurora/  ← iconos propios del dock (el resto viene de Papirus)
