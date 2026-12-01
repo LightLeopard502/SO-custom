@@ -25,8 +25,9 @@ El script está dividido en **módulos** (partes independientes). Se ejecutan en
 | `desarrollo` | **Git**, **Python 3** (con `venv` y `pipx`), **Node.js 24 LTS** y **Visual Studio Code**. |
 | `docker` | **Docker** y **Docker Compose** desde el repositorio oficial, y te permite usarlo sin `sudo`. |
 | `ia` | **Ollama** (modelos de IA tipo ChatGPT en tu PC) y **PyTorch con CUDA** en `~/ia/pytorch`. Pregunta si quieres descargar un modelo (por defecto `qwen3:8b`, ~5 GB, ideal para 8 GB de VRAM). |
-| `apps` | **Flatpak + Flathub** (integrado en Discover), **Google Chrome** (predeterminado) y **Firefox**, **LibreOffice** en español, **VLC**, **Spotify** (en el dock) y **Steam**. **WhatsApp** va con la interfaz (como app de WhatsApp Web, en el dock). |
+| `apps` | **Flatpak + Flathub** (integrado en Discover), **Google Chrome** (predeterminado) y **Firefox**, **LibreOffice** en español, **VLC**, **Spotify** (en el dock), **Dropbox** (app oficial) y **Steam**. **WhatsApp** va con la interfaz (como app de WhatsApp Web, en el dock). |
 | `claude` | **Claude Desktop** (app oficial, en **beta** para Linux: chat, Claude Code y Cowork) y **Claude Code** (Claude en la terminal). Ambos desde el repositorio oficial de Anthropic. |
+| `movil` | **Mi móvil**: la pantalla de tu móvil Android en una ventana del PC, con sus apps, manejándolo con el ratón y el teclado y con su sonido (scrcpy). **Sin cable** por tu red (emparejas una vez con un código QR) o **con cable USB**. Y **KDE Connect**: avisos del móvil, archivos y portapapeles. |
 | `windows` | **Wine** (abrir `.exe`), **Winetricks**, **Bottles** (gestor fácil de programas de Windows) y **ProtonUp-Qt** (versiones mejoradas de Proton para juegos). |
 | `vps` | **SSH**, `rsync`, `sshfs`, una **llave SSH** y, si quieres, el acceso directo `ssh vps` y un contexto de Docker para manejar tu VPS desde el PC. |
 | `rendimiento` | **Fluidez**: memoria comprimida (zram), arranque más rápido, menos procesos en segundo plano, procesador en modo rendimiento y juegos con menos latencia. Se quita con `aurora-rendimiento quitar`. |

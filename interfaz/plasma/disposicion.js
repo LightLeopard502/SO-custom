@@ -34,12 +34,13 @@ barra.addWidget("org.kde.plasma.panelspacer");
 var bandeja = barra.addWidget("org.kde.plasma.systemtray");
 bandeja.currentConfigGroup = ["General"];
 var utiles = ["org.kde.plasma.clipboard", "org.kde.plasma.notifications", "org.kde.plasma.bluetooth",
-              "org.kde.plasma.networkmanagement", "org.kde.plasma.volume", "org.kde.plasma.battery"];
+              "org.kde.plasma.networkmanagement", "org.kde.plasma.volume", "org.kde.plasma.battery",
+              "org.kde.kdeconnect"];
 // «conocidos»: así Plasma no vuelve a añadir los que hemos quitado (tiempo, teclado, cámara...)
 var conocidos = utiles.concat(["org.kde.plasma.keyboardlayout", "org.kde.plasma.manage-inputmethod",
     "org.kde.plasma.weather", "org.kde.plasma.devicenotifier", "org.kde.plasma.keyboardindicator",
     "org.kde.plasma.cameraindicator", "org.kde.plasma.mediacontroller", "org.kde.kscreen",
-    "org.kde.plasma.printmanager", "org.kde.plasma.vault", "org.kde.kdeconnect", "org.kde.plasma.brightness",
+    "org.kde.plasma.printmanager", "org.kde.plasma.vault", "org.kde.plasma.brightness",
     "org.kde.plasma.nightcolorcontrol", "org.kde.plasma.nightlight", "org.kde.plasma.diskquota"]);
 bandeja.writeConfig("extraItems", utiles);
 bandeja.writeConfig("knownItems", conocidos);

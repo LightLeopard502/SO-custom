@@ -50,6 +50,29 @@ modulo_apps() {
     # --- Spotify (versión oficial de Flathub: se actualiza sola) ---
     instalar_flatpak com.spotify.Client "Spotify"
 
+    # --- Dropbox (app oficial de dropbox.com; Maestral, la alternativa libre, se abandonó en 2026) ---
+    # El acceso «Dropbox» y su arranque los pone la interfaz (aurora-dropbox): la primera vez que
+    # lo abres descarga la app oficial y te pide entrar en tu cuenta. Aquí se deja descargada ya.
+    if [[ -x "$HOME/.dropbox-dist/dropboxd" ]]; then
+        ok "Dropbox ya instalado"
+    elif preguntar "¿Instalar Dropbox (app oficial)?" s; then
+        if [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
+            ejecutar "descargar https://www.dropbox.com/download?plat=lnx.x86_64 en ~/.dropbox-dist"
+        else
+            local tmp; tmp="$(mktemp -d)"
+            if curl -fsSL "https://www.dropbox.com/download?plat=lnx.x86_64" | tar xz -C "$tmp" \
+               && [[ -x "$tmp/.dropbox-dist/dropboxd" ]]; then
+                rm -rf "$HOME/.dropbox-dist"; mv "$tmp/.dropbox-dist" "$HOME/.dropbox-dist"
+                ok "Dropbox descargado. Ábrelo desde Aplicaciones → Dropbox para entrar en tu cuenta."
+            else
+                aviso "No se pudo descargar Dropbox ahora; se descargará la primera vez que lo abras."
+            fi
+            rm -rf "$tmp"
+        fi
+    else
+        saltado "Dropbox"
+    fi
+
     # --- Steam ---
     if paquete_instalado steam-installer || paquete_instalado steam-launcher || existe_comando steam; then
         ok "Steam ya instalado"

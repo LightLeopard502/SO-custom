@@ -1,0 +1,21 @@
+[Desktop Entry]
+Type=Application
+Name=Mi móvil
+GenericName=Ver y manejar el móvil
+Comment=Ve la pantalla de tu móvil Android en el PC y úsalo con el ratón y el teclado
+Exec=aurora-movil
+Icon=aurora-movil
+Terminal=false
+Categories=Utility;
+Keywords=movil;móvil;android;samsung;galaxy;pantalla;scrcpy;espejo;remoto;
+StartupNotify=true
+StartupWMClass=aurora-movil
+Actions=cable;emparejar;
+
+[Desktop Action cable]
+Name=Conectar con cable USB
+Exec=aurora-movil cable
+
+[Desktop Action emparejar]
+Name=Emparejar otro móvil
+Exec=aurora-movil emparejar

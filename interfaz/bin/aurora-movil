@@ -1,0 +1,3 @@
+#!/bin/sh
+# Mi móvil: ve y maneja tu móvil Android en el PC (ver: aurora-movil ayuda)
+exec /usr/bin/python3 /usr/local/share/aurora/movil/movil.py "$@"
