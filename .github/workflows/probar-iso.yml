@@ -7,7 +7,7 @@ name: Probar ISO de Aurora
 on:
   push:
     branches: [claude/project-thread-8eqmow]
-    paths: ["iso/pruebas/etiqueta"]
+    paths: ["iso/pruebas/**", ".github/workflows/probar-iso.yml"]
   workflow_dispatch:
 
 permissions:
@@ -50,7 +50,17 @@ jobs:
           sha256sum -c aurora-26.04-amd64.iso.sha256
 
       - name: Probar
+        timeout-minutes: 75
         run: sudo ./iso/pruebas/probar-iso.sh /mnt/p/aurora-26.04-amd64.iso /mnt/p/resultados
+
+      - name: Capturas en el registro (en pequeño)
+        if: always()
+        run: |
+          cd /mnt/p/resultados 2>/dev/null || exit 0
+          for f in *.png; do
+            python3 -c "import sys;from PIL import Image;i=Image.open(sys.argv[1]).convert('RGB');i.thumbnail((800,800));i.save('/tmp/c.jpg',quality=60)" "$f" || continue
+            echo "@@CAPTURA $f"; base64 -w0 /tmp/c.jpg; echo; echo "@@FIN"
+          done
 
       - name: Guardar resultados
         if: always()

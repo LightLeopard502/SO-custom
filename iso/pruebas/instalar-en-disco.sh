@@ -65,7 +65,12 @@ dpkg --add-architecture i386
 mkdir -p /tmp/cd && cp /etc/apt/sources.list.d/cdrom.sources /tmp/cd/
 apt-get -q -o Dir::Etc::sourceparts=/tmp/cd -o Dir::Etc::sourcelist=/dev/null update
 apt-get install -y -q --no-upgrade -o Dir::Etc::sourceparts=/tmp/cd -o Dir::Etc::sourcelist=/dev/null grub-efi-amd64-signed shim-signed
-grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=ubuntu --uefi-secure-boot --force-extra-removable --no-nvram
+grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=ubuntu --uefi-secure-boot --no-nvram
+# Copia de respaldo en EFI/BOOT (installEFIFallback: true de Calamares): sin entrada en la NVRAM, el firmware arranca esta
+mkdir -p /boot/efi/EFI/BOOT
+cp /boot/efi/EFI/ubuntu/shimx64.efi /boot/efi/EFI/BOOT/BOOTX64.EFI
+cp /boot/efi/EFI/ubuntu/grubx64.efi /boot/efi/EFI/ubuntu/mmx64.efi /boot/efi/EFI/BOOT/ 2>/dev/null || cp /boot/efi/EFI/ubuntu/grubx64.efi /boot/efi/EFI/BOOT/
+ls -la /boot/efi/EFI/*
 update-grub
 update-initramfs -c -k $NUCLEO 2>/dev/null || update-initramfs -u -k $NUCLEO
 # --- Solo para la prueba ---

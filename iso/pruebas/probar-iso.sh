@@ -46,14 +46,17 @@ sleep 60;  foto 04-live-escritorio-2
 parar
 
 echo "=== 2. Instalación en disco virtual"
-bash "$DIR/instalar-en-disco.sh" "$ISO" "$OUT/disco.img" 2>&1 | tail -40 | tee "$OUT/instalacion.txt"
+if ! bash "$DIR/instalar-en-disco.sh" "$ISO" "$OUT/disco.img" > "$OUT/instalacion.log" 2>&1; then
+    tail -40 "$OUT/instalacion.log"; echo "FALLO: la instalación en el disco virtual no terminó"; exit 1
+fi
+tail -25 "$OUT/instalacion.log"
 
 echo "=== 3. Sistema instalado"
 arrancar instalado -drive "file=$OUT/disco.img,format=raw,if=none,id=hd" -device virtio-blk-pci,drive=hd,bootindex=0
 sleep 10;  foto 05-instalado-arranque
 sleep 150; foto 06-instalado-escritorio
 sleep 120; foto 07-instalado-escritorio-2
-python3 "$DIR/serie.py" "$OUT/serie.sock" prueba aurora2026 "$OUT/comprobaciones.txt" \
+timeout 1200 python3 "$DIR/serie.py" "$OUT/serie.sock" prueba aurora2026 "$OUT/comprobaciones.txt" \
   "export LANG=es_ES.UTF-8 XDG_RUNTIME_DIR=/run/user/\$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/\$(id -u)/bus" \
   "id" \
   "mokutil --sb-state 2>/dev/null || cat /sys/firmware/efi/efivars/SecureBoot-*  | od -An -tu1 | tail -c 3" \
@@ -66,6 +69,7 @@ python3 "$DIR/serie.py" "$OUT/serie.sock" prueba aurora2026 "$OUT/comprobaciones
   "pgrep -af 'aurora|plasmashell|kwin' | head" \
   "/opt/so-custom/comprobar.sh 2>&1" \
   "uname -r; nvidia-smi 2>&1 | head -3; dpkg -l | grep -E 'nvidia-driver|linux-modules-nvidia' | awk '{print \$2, \$3}'"
+cat "$OUT/comprobaciones.txt" 2>/dev/null
 foto 08-instalado-final
 parar
 echo "=== Pruebas terminadas"

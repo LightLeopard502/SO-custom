@@ -16,14 +16,18 @@ def leer(hasta, limite):
             pass
         if re.search(hasta, buf.decode("utf-8", "replace")[-4000:]): return True
     return False
+def guardar():
+    open(salida, "w").write(re.sub(r"\x1b\[[0-9;?]*[a-zA-Z]", "", buf.decode("utf-8", "replace")))
 def enviar(t): s.sendall(t.encode() + b"\r")
 for intento in range(40):
     enviar("")
     if leer(r"login: ?$", 15): break
+guardar()
 enviar(usuario); leer(r"[Pp]assword: ?$|[Cc]ontraseña: ?$", 30)
 enviar(clave); leer(r"\$ ?$", 60)
 for o in ordenes:
     n = abs(hash(o)) % 100000
     enviar(f'{o}; echo "FIN""-{n}"')
-    leer(rf"FIN-{n}\r?\n", 900)
-open(salida, "w").write(re.sub(r"\x1b\[[0-9;?]*[a-zA-Z]", "", buf.decode("utf-8", "replace")))
+    leer(rf"FIN-{n}\r?\n", 300)
+    guardar()
+guardar()
