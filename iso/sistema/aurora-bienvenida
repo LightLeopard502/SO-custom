@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# =============================================================================
+#  aurora-bienvenida — lo último por configurar, la primera vez que entras
+# =============================================================================
+#  Se abre sola la primera vez (no en la sesión «live»). También está en el
+#  lanzador de apps como «Terminar de configurar Aurora».
+#  Pregunta por lo que es tuyo y no puede venir dentro de la ISO:
+#    - tu nombre y correo para Git/GitHub,
+#    - descargar un modelo de IA para Ollama (~5 GB, opcional),
+#    - tu llave SSH (para el VPS y GitHub) y los datos del VPS.
+# =============================================================================
+AUTO="$HOME/.config/autostart/aurora-bienvenida-inicio.desktop"
+
+if [[ "${1:-}" != "--terminal" ]]; then
+    grep -qw 'boot=casper' /proc/cmdline && exit 0     # sesión live: nada
+    sleep 8                                             # que el escritorio termine de colocarse
+    exec konsole --hide-menubar -p tabtitle="Bienvenida a Aurora" -e "$0" --terminal
+fi
+
+clear
+cat <<'TXT'
+
+   ✦  Bienvenido a Aurora  ✦
+
+   Todo el sistema ya está instalado: programas, IA, Docker, Claude, Steam...
+   Faltan solo unas cosas personales (unos 2 minutos):
+
+     1. Tu nombre y correo para Git/GitHub
+     2. Descargar un modelo de IA para Ollama (opcional, unos 5 GB)
+     3. Tu llave SSH para el VPS y GitHub
+
+   Pulsa Intro para empezar, o cierra esta ventana para hacerlo otro día
+   (en el lanzador de apps: «Terminar de configurar Aurora").
+
+TXT
+read -r _
+if /opt/so-custom/instalar.sh --solo desarrollo,ia,vps; then
+    rm -f "$AUTO"
+    echo
+    echo "   ✔ Listo. Para comprobar que todo funciona:  /opt/so-custom/comprobar.sh"
+else
+    echo
+    echo "   No se pudo terminar (¿sin Internet?). Se volverá a abrir la próxima vez que entres."
+fi
+echo
+read -r -p "   Pulsa Intro para cerrar." _

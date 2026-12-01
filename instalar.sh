@@ -117,7 +117,9 @@ comprobaciones_iniciales() {
     # 5) Espacio libre (las herramientas de IA ocupan bastante)
     local libre_gb
     libre_gb=$(df -BG --output=avail "$HOME" | tail -1 | tr -dc '0-9')
-    if (( libre_gb < 40 )); then
+    if [[ "${SO_CUSTOM_ISO:-0}" == "1" ]]; then
+        ok "Construyendo la ISO de Aurora: no se mira el espacio libre"
+    elif (( libre_gb < 40 )); then
         aviso "Solo quedan ${libre_gb} GB libres. Se recomiendan al menos 40 GB (PyTorch + CUDA + modelos de IA)."
         preguntar "¿Seguir de todas formas?" n || exit 1
     else

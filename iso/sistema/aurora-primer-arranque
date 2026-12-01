@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# =============================================================================
+#  aurora-primer-arranque — tareas de sistema de la ISO de Aurora (va como root)
+# =============================================================================
+#   aurora-primer-arranque usuarios   (cada arranque, antes de la pantalla de inicio)
+#       - mete a cada usuario en los grupos docker (Docker sin sudo), kvm (Cowork
+#         de Claude) y render (gráfica), si aún no está;
+#       - pone su nombre en la pantalla de carga («Hola, Jose»).
+# =============================================================================
+set -u
+en_live() { grep -qw 'boot=casper' /proc/cmdline; }
+
+usuarios() {
+    local u uid casa nombre splash g
+    while IFS=: read -r u _ uid _ nombre casa _; do
+        (( uid >= 1000 && uid < 60000 )) || continue
+        [[ -d "$casa" ]] || continue
+        for g in docker kvm render; do
+            getent group "$g" >/dev/null || continue
+            id -nG "$u" | tr ' ' '\n' | grep -qx "$g" || usermod -aG "$g" "$u"
+        done
+        splash="$casa/.local/share/plasma/look-and-feel/org.aurora.desktop/contents/splash/Splash.qml"
+        if [[ -f "$splash" ]] && grep -q '__NOMBRE__' "$splash"; then
+            nombre="$(echo "${nombre%%,*}" | awk '{print $1}')"
+            if en_live || [[ -z "$nombre" ]]; then
+                sed -i 's/Hola, __NOMBRE__/Hola/' "$splash"
+            else
+                sed -i "s/__NOMBRE__/${nombre//\//}/" "$splash"
+            fi
+        fi
+    done </etc/passwd
+}
+
+case "${1:-}" in
+    usuarios) usuarios ;;
+    *) sed -n '3,9p' "$0" | sed 's/^#  \{0,1\}//'; exit 1 ;;
+esac
