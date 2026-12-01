@@ -208,3 +208,4 @@ system-run
 input-keyboard-virtual
 firefox
 org.mozilla.firefox
+aurora-whatsapp=whatsapp

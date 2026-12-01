@@ -29,6 +29,9 @@ PlasmoidItem {
             }
         }
     }
+    // la isla dinámica enseña la cuenta atrás mientras el Foco está en marcha
+    onEnMarchaChanged: exe.connectSource(enMarcha ? "aurora-isla foco " + quedan + " " + (minutos * 60) + " #" + Date.now()
+                                                  : "aurora-isla foco fin #" + Date.now())
     function texto(s) { var m = Math.floor(s / 60), x = s % 60; return m + ":" + (x < 10 ? "0" : "") + x }
 
     fullRepresentation: Item {

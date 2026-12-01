@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=WhatsApp
+GenericName=Mensajería
+Comment=Tus chats y llamadas de WhatsApp (WhatsApp Web como app)
+Exec=aurora-whatsapp
+Icon=aurora-whatsapp
+Terminal=false
+Categories=Network;InstantMessaging;Chat;
+Keywords=whatsapp;mensajes;chat;llamadas;
+StartupNotify=true
+StartupWMClass=chrome-web.whatsapp.com__-Default

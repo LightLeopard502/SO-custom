@@ -13,6 +13,7 @@ import re
 import os
 import sys
 import threading
+import time
 import urllib.request
 from pathlib import Path
 
@@ -98,13 +99,16 @@ def modelos_ollama():
 
 
 # ---------------------------------------------------------------- motores de IA
-def avisar_isla(estado, texto=""):
+def avisar_isla(estado, texto="", completa=None):
     """Cuenta a la isla dinámica qué hace Auraxia (si la isla no está, no pasa nada)."""
     try:
         s = QLocalSocket()
         s.connectToServer(f"aurora-isla-{os.getuid()}")
         if s.waitForConnected(150):
-            s.write((json.dumps({"tipo": "ia", "estado": estado, "texto": texto}, ensure_ascii=False) + "\n").encode())
+            m = {"tipo": "ia", "estado": estado, "texto": texto}
+            if completa is not None:
+                m["completa"] = completa  # para el botón «Copiar» de la isla
+            s.write((json.dumps(m, ensure_ascii=False) + "\n").encode())
             s.flush()
             s.waitForBytesWritten(150)
             s.disconnectFromServer()
@@ -437,6 +441,7 @@ class Auraxia(QWidget):
         self.entrada.clear()
         self.historial.append({"role": "user", "content": texto})
         self.respuesta = ""
+        self._ultimo_isla = 0.0
         self.ocupado = True
         self.b_enviar.setEnabled(False)
         self._pintar(pensando=True)
@@ -459,6 +464,11 @@ class Auraxia(QWidget):
     def _trozo(self, t):
         self.respuesta += t
         self._pintar()
+        # la isla enseña la respuesta mientras se escribe (si no estás mirando esta ventana)
+        ahora = time.monotonic()
+        if ahora - self._ultimo_isla > 0.4 and not (self.isVisible() and self.isActiveWindow()):
+            self._ultimo_isla = ahora
+            avisar_isla("escribiendo", re.sub(r"[*_#`>\[\]]", "", self.respuesta)[-200:])
 
     def _fin(self):
         self.historial.append({"role": "assistant", "content": self.respuesta or "_(sin respuesta)_"})
@@ -467,7 +477,7 @@ class Auraxia(QWidget):
             avisar_isla("fin")
         else:
             limpio = re.sub(r"[*_#`>\[\]]", "", self.respuesta).strip()
-            avisar_isla("lista", limpio.split("\n")[0][:140])
+            avisar_isla("lista", limpio.split("\n")[0][:140], self.respuesta)
         self.ocupado = False
         self.b_enviar.setEnabled(True)
         self._pintar()

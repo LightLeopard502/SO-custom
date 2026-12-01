@@ -64,7 +64,10 @@ Se instala con el módulo `interfaz` (forma parte de `./instalar.sh`, o solo ell
 | Usar Auraxia en modo Nube | En Auraxia, botón ⚙ → pega tu clave de la API de Anthropic. Se guarda solo en tu PC. |
 | Cambiar el modelo local de Auraxia | Auraxia → ⚙ → "Modelo local". Antes descárgalo: `ollama pull <modelo>`. |
 | Quitar o añadir apps del dock | Clic derecho en un icono → "Desanclar", o arrastra una app del menú al dock. |
-| Configurar la isla dinámica | Edita `~/.config/aurora/isla.conf` (1 = sí, 0 = no: música, volumen, descargas, servidores, Auraxia y si se ve en reposo) y ejecuta `aurora-isla reiniciar`. |
+| Configurar la isla dinámica | `aurora-isla ajustes` (o búscalo como «Isla»): casillas para encender o apagar cada cosa, tu ciudad y otras ciudades. Por dentro guarda `~/.config/aurora/isla.conf`. |
+| Avisos de Google Calendar en la isla | `aurora-isla calendario`: asistente de 3 pasos para pegar la «dirección secreta en formato iCal» de tu calendario. Sin eso, esta función queda apagada. |
+| Enseñar una tarea mía en la isla | `aurora-isla progreso "Copiando backups" [porcentaje]` y al acabar `aurora-isla progreso fin "Backups listos"`. |
+| Abrir WhatsApp al encender | `aurora-isla ajustes` → «Abrir WhatsApp al encender el PC». |
 | Mandar un aviso a la isla (desde un script o por SSH) | `aurora-isla aviso "Título" "Texto"` |
 | Personalizar el dock | Clic derecho en el dock → **Mostrar opciones del panel**: tamaño, esconderse solo, flotante, opacidad. |
 | Volver al escritorio de antes | `~/.local/share/aurora/copias/<fecha>/restaurar.sh` y cierra sesión. |
@@ -84,8 +87,8 @@ Se instala con el módulo `interfaz` (forma parte de `./instalar.sh`, o solo ell
 ```
 interfaz/
 ├── auraxia/        ← la app de Auraxia (Python + Qt) y el logo de la mariposa
-├── bin/            ← comandos: auraxia, aurora-tema, aurora-exe, aurora-estado, aurora-isla
-├── isla/           ← la isla dinámica (Python + QML)
+├── bin/            ← comandos: auraxia, aurora-tema, aurora-exe, aurora-estado, aurora-isla, aurora-whatsapp
+├── isla/           ← la isla dinámica (Python + QML): isla.py, vigilantes.py (qué vigila), ajustes.py
 ├── arranque/       ← encendido (Plymouth), inicio de sesión (SDDM) y pantalla de carga
 ├── colores/        ← esquemas de color AuroraClaro y AuroraOscuro
 ├── ventanas/       ← bordes de ventana estilo Mac (generados con herramientas/generar-ventanas.py)
@@ -97,6 +100,29 @@ interfaz/
 ├── aplicaciones/   ← lanzadores (.desktop)
 └── systemd/        ← temporizador del modo claro/oscuro automático
 ```
+
+## Novedades (1-dic, noche): apagado, ratón, WhatsApp e isla con 10 funciones nuevas
+
+- **Pantalla de apagar / reiniciar / cerrar sesión** propia: fondo difuminado, tarjeta de cristal con tu foto y botones redondos; cuenta atrás con aro.
+- **Cursor del ratón «Aurora»** estilo Mac (flecha negra con borde blanco), nítido en 2K/4K y también en la pantalla de inicio de sesión.
+- **WhatsApp de serie** en el dock (después del navegador). Es WhatsApp Web como app propia (ventana sin pestañas, con su propio perfil de Chrome). Si ya está abierto, el icono trae la misma ventana.
+- **Isla dinámica**, todo se puede apagar en `aurora-isla ajustes`:
+  1. **Foco**: cuenta atrás en la isla mientras el widget Foco está en marcha.
+  2. **Tu VPS / n8n**: preparado; se activa solo cuando añadas tu VPS en el widget Servidores (avisa si se cae o vuelve).
+  3. **Auraxia**: se ve la respuesta mientras se escribe y, al acabar, un botón **Copiar**.
+  4. **Tareas largas**: `git push/pull/clone`, `apt`, `flatpak`, `pip`, `npm`, `docker build/pull`, `ollama pull` y el instalador de Aurora, con el tiempo que llevan y «terminado» al acabar. Más las descargas del navegador.
+  5. **Google Calendar**: 5 minutos antes de cada evento, con botón **Unirse** (Meet, Zoom, Teams).
+  6. **Puntitos de privacidad**: naranja = micro, verde = cámara, rojo = grabando la pantalla.
+  7. **Batería** baja / cargando (portátiles) y **auriculares Bluetooth** al conectarse, con su batería si la dan.
+  8. **Capturas de pantalla** con Abrir / Copiar / Mostrar, y «Copiado: …» al copiar algo.
+  9. **GPU**: trabajos largos en la gráfica NVIDIA (Ollama, PyTorch) con su uso en %.
+  10. **Tiempo y hora de otras ciudades** al pasar el ratón por la isla.
+- **WhatsApp en la isla**: mensajes nuevos (nombre y texto, botón Abrir) y **llamada en curso** (tiempo y, al tocar, vuelves a la llamada).
+
+Límites (honestos):
+- WhatsApp no tiene app oficial para Linux: es WhatsApp Web. Sus avisos solo llegan **con la app abierta** (puede estar minimizada; por eso existe la opción de abrirla al encender). Las llamadas dependen de que WhatsApp Web las permita en tu cuenta; la isla detecta la llamada porque la app usa el micrófono.
+- Google Calendar se lee con la dirección secreta iCal: los cambios tardan hasta 10 minutos en llegar.
+- El tiempo usa wttr.in (gratis, sin cuenta). La GPU solo con gráfica NVIDIA.
 
 ## Novedades (1-dic, tarde): barras como las del Mac
 

@@ -32,8 +32,7 @@ TEMPORALES = (".crdownload", ".part", ".download", ".partial", ".opdownload")
 
 # ----------------------------------------------------------------- utilidades
 def leer_conf():
-    conf = {"MOSTRAR_SIEMPRE": "1", "MUSICA": "1", "VOLUMEN": "1", "DESCARGAS": "1",
-            "SERVIDORES": "1", "IA": "1"}
+    conf = leer_conf_defecto()
     try:
         for linea in CONF.read_text().splitlines():
             if "=" in linea and not linea.lstrip().startswith("#"):
@@ -43,8 +42,29 @@ def leer_conf():
         CONF.parent.mkdir(parents=True, exist_ok=True)
         CONF.write_text(
             "# Isla dinámica de Aurora (1 = sí, 0 = no). Cambia y ejecuta: aurora-isla reiniciar\n"
+            "# Para cambiarlo con ventanas: aurora-isla ajustes\n"
             + "".join(f"{k}={v}\n" for k, v in conf.items()))
+        return conf
+    # instalaciones antiguas: añadir al archivo las opciones nuevas (sin tocar lo que ya tenía)
+    try:
+        texto = CONF.read_text()
+        faltan = [k for k in conf if not any(l.split("=", 1)[0].strip() == k for l in texto.splitlines())]
+        if faltan:
+            nuevos = leer_conf_defecto()
+            CONF.write_text(texto.rstrip("\n") + "\n" + "".join(f"{k}={nuevos[k]}\n" for k in faltan))
+            for k in faltan:
+                conf[k] = nuevos[k]
+    except OSError:
+        pass
     return conf
+
+
+def leer_conf_defecto():
+    return {"MOSTRAR_SIEMPRE": "1", "MUSICA": "1", "VOLUMEN": "1", "DESCARGAS": "1",
+            "SERVIDORES": "1", "IA": "1", "WHATSAPP": "1", "LLAMADAS": "1", "PRIVACIDAD": "1",
+            "TAREAS": "1", "GPU": "1", "FOCO": "1", "BATERIA": "1", "BLUETOOTH": "1",
+            "CAPTURAS": "1", "PORTAPAPELES": "1", "CLIMA": "1", "CIUDAD": "",
+            "CIUDADES": "Nueva York=America/New_York,Tokio=Asia/Tokyo", "CALENDARIO_URL": ""}
 
 
 def enviar(msg):
@@ -73,6 +93,23 @@ def carpeta_descargas():
         if (Path.home() / n).is_dir():
             return Path.home() / n
     return None
+
+
+def copiar_texto(texto):
+    """Copia texto al portapapeles sin necesitar una ventana activa (Klipper, wl-copy o xclip)."""
+    for orden in (["qdbus6", "org.kde.klipper", "/klipper", "setClipboardContents", texto],
+                  ["wl-copy", texto], ["xclip", "-selection", "clipboard"]):
+        if not shutil.which(orden[0]):
+            continue
+        try:
+            if orden[0] == "xclip":
+                subprocess.run(orden, input=texto.encode(), timeout=2)
+            else:
+                subprocess.run(orden, timeout=2, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return True
+        except Exception:
+            continue
+    return False
 
 
 def tam_legible(b):
@@ -111,6 +148,13 @@ def main_isla():
             self._volumen = {"valor": 0, "silencio": False}
             self._descarga = {}
             self._ia = {}
+            self._progreso = {}           # tareas largas: git, instalaciones, GPU...
+            self._llamada = {}            # llamada de WhatsApp en curso
+            self._foco = {}               # temporizador Foco
+            self._privacidad = {"micro": False, "camara": False, "pantalla": False}
+            self._entorno = {}            # clima y hora de otras ciudades
+            self.botones = {}             # id -> función de los botones del aviso actual
+            self.ia_completa = ""
             self.ventana = None
             self.base_musica = False      # hay música (sonando o pausada hace poco)
             self.pausa_desde = 0
@@ -146,6 +190,26 @@ def main_isla():
         def ia(self):
             return self._ia
 
+        @pyqtProperty("QVariantMap", notify=cambio)
+        def progreso(self):
+            return self._progreso
+
+        @pyqtProperty("QVariantMap", notify=cambio)
+        def llamada(self):
+            return self._llamada
+
+        @pyqtProperty("QVariantMap", notify=cambio)
+        def foco(self):
+            return self._foco
+
+        @pyqtProperty("QVariantMap", notify=cambio)
+        def privacidad(self):
+            return self._privacidad
+
+        @pyqtProperty("QVariantMap", notify=cambio)
+        def entorno(self):
+            return self._entorno
+
         @pyqtProperty(bool, constant=True)
         def mostrarEnReposo(self):
             return activo("MOSTRAR_SIEMPRE")
@@ -164,12 +228,20 @@ def main_isla():
             self._decidir()
 
         def _decidir(self):
+            # orden de importancia: aviso momentáneo > llamada > Auraxia > descargas y tareas
+            # > Foco > música > reposo
             if self.temporal:
                 nuevo = self.temporal
+            elif self._llamada.get("activa"):
+                nuevo = "llamada"
             elif self.ia_pensando:
                 nuevo = "ia"
             elif self.descargando:
                 nuevo = "descarga"
+            elif self._progreso.get("activo"):
+                nuevo = "progreso"
+            elif self._foco.get("activo"):
+                nuevo = "foco"
             elif self.base_musica:
                 nuevo = "musica"
             else:
@@ -191,7 +263,41 @@ def main_isla():
                 self.temporal = None
             elif que == "cerrar":
                 self.temporal = None
+            elif que == "copiar-ia":
+                copiar_texto(self.ia_completa or self._ia.get("texto", ""))
+                self.mensaje({"tipo": "aviso", "titulo": "Copiado", "texto": "La respuesta de Auraxia está en el portapapeles",
+                              "icono": "copiar", "color": "#8b5cff", "segundos": 1.6})
+                return
+            elif que == "volver-llamada" and self._llamada.get("abrir"):
+                subprocess.Popen(self._llamada["abrir"], shell=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            elif que.startswith("boton:"):
+                fn = self.botones.get(que[6:])
+                self.temporal = None
+                if fn:
+                    try:
+                        fn()
+                    except Exception:
+                        pass
             self._decidir()
+
+        # --- para los vigilantes (vigilantes.py)
+        def poner(self, que, valor):
+            setattr(self, "_" + que, valor)
+            self.cambio.emit()
+            self._decidir()
+
+        def avisar(self, titulo, texto="", icono="bolt", color="#8b5cff", segundos=4.5,
+                   botones=None, imagen=""):
+            """Aviso grande en la isla. botones: [(texto, función), ...] (como mucho 3)."""
+            self.botones = {}
+            lista = []
+            for i, (t, fn) in enumerate((botones or [])[:3]):
+                self.botones[str(i)] = fn
+                lista.append({"texto": t, "id": str(i)})
+            self._aviso = {"titulo": titulo, "texto": texto, "icono": icono, "color": color,
+                           "botones": lista, "imagen": imagen}
+            self.cambio.emit()
+            self.temporal_("avisoBotones" if lista else "aviso", segundos)
 
         @pyqtSlot(int, int, int, int)
         def zona(self, x, y, w, h):
@@ -211,21 +317,50 @@ def main_isla():
         def mensaje(self, m):
             tipo = m.get("tipo")
             if tipo == "aviso":
-                self._aviso = {"titulo": m.get("titulo", ""), "texto": m.get("texto", ""),
-                               "color": m.get("color", "#8b5cff"), "icono": m.get("icono", "bolt")}
+                self.avisar(m.get("titulo", ""), m.get("texto", ""), m.get("icono", "bolt"),
+                            m.get("color", "#8b5cff"), float(m.get("segundos", 4.5)))
+            elif tipo == "progreso" and activo("TAREAS"):
+                # aurora-isla progreso "Texto" [porcentaje] / aurora-isla progreso fin ["Texto"]
+                if m.get("fin"):
+                    self._progreso = {}
+                    self.cambio.emit()
+                    if m.get("texto"):
+                        self.avisar(m["texto"], "", "ok", "#22c55e", 3)
+                    self._decidir()
+                else:
+                    self._progreso = {"activo": True, "texto": m.get("texto", "Trabajando…"),
+                                      "porcentaje": m.get("porcentaje", -1), "icono": m.get("icono", "rayo"),
+                                      "desde": self._progreso.get("desde") or time.time(), "origen": "orden"}
+                    self.cambio.emit()
+                    self._decidir()
+            elif tipo == "foco" and activo("FOCO"):
+                if m.get("estado") == "marcha":
+                    self._foco = {"activo": True, "fin": time.time() + float(m.get("quedan", 0)),
+                                  "total": float(m.get("total", 1500))}
+                else:
+                    self._foco = {}
                 self.cambio.emit()
-                self.temporal_("aviso", float(m.get("segundos", 4.5)))
+                self._decidir()
+            elif tipo == "ia" and m.get("estado") == "escribiendo" and activo("IA"):
+                self.ia_pensando = True
+                self.ia_desde = time.time()
+                self._ia = {"parcial": " ".join((m.get("texto") or "").split())[-90:]}
+                self.cambio.emit()
+                self._decidir()
             elif tipo == "ia" and activo("IA"):
                 if m.get("estado") == "pensando":
                     self.ia_pensando = True
                     self.ia_desde = time.time()
+                    self._ia = {}
+                    self.cambio.emit()
                     self._decidir()
                 elif m.get("estado") == "lista":
                     self.ia_pensando = False
+                    self.ia_completa = m.get("completa") or m.get("texto") or ""
                     texto = " ".join((m.get("texto") or "Respuesta lista").split())
-                    self._ia = {"texto": texto[:140]}
+                    self._ia = {"texto": texto[:160]}
                     self.cambio.emit()
-                    self.temporal_("iaLista", 4.5)
+                    self.temporal_("iaLista", 7)
                 else:
                     self.ia_pensando = False
                     self._decidir()
@@ -439,6 +574,14 @@ def main_isla():
         QTimer(app, interval=60000, timeout=revisar).start()
         QTimer.singleShot(5000, revisar)
 
+    # el resto: WhatsApp, llamadas, cámara/micro, tareas largas, GPU, batería, auriculares,
+    # capturas, portapapeles, clima y calendario (cada uno se puede desactivar en isla.conf)
+    try:
+        import vigilantes
+        vigilantes.arrancar(app, isla, conf, activo)
+    except Exception as e:  # que un vigilante roto nunca tumbe la isla
+        print("Vigilantes de la isla:", e, file=sys.stderr)
+
     # si Auraxia se queda «pensando» mucho rato (se cerró a medias), se quita
     QTimer(app, interval=5000, timeout=lambda: (
         isla.ia_pensando and time.time() - getattr(isla, "ia_desde", 0) > 180
@@ -462,6 +605,11 @@ def main_isla():
 AYUDA = """Isla dinámica de Aurora
   aurora-isla                      arranca la isla (se abre sola al entrar)
   aurora-isla aviso TÍTULO [TEXTO] muestra un aviso en la isla
+  aurora-isla progreso TEXTO [%]   muestra una tarea larga (p. ej. desde tus scripts)
+  aurora-isla progreso fin [TEXTO] la quita (y enseña TEXTO como «listo»)
+  aurora-isla foco SEG TOTAL | fin temporizador Foco (lo usa el widget Foco)
+  aurora-isla ajustes              elige qué enseña la isla (ventana sencilla)
+  aurora-isla calendario           conecta tu Google Calendar (avisos 5 min antes)
   aurora-isla reiniciar            vuelve a arrancarla (tras cambiar ~/.config/aurora/isla.conf)
   aurora-isla salir                la cierra
 """
@@ -480,6 +628,29 @@ def main():
         if not ok:
             print("La isla no está en marcha (ábrela con: aurora-isla &)", file=sys.stderr)
         return 0 if ok else 1
+    if a and a[0] == "progreso":
+        if len(a) > 1 and a[1] == "fin":
+            enviar({"tipo": "progreso", "fin": True, "texto": " ".join(a[2:])})
+        else:
+            pct = -1
+            if len(a) > 2:
+                try:
+                    pct = float(a[-1].rstrip("%"))
+                    a = a[:-1]
+                except ValueError:
+                    pass
+            enviar({"tipo": "progreso", "texto": " ".join(a[1:]) or "Trabajando…", "porcentaje": pct})
+        return 0
+    if a and a[0] == "foco":
+        # lo usa el widget Foco: aurora-isla foco SEGUNDOS_QUE_QUEDAN TOTAL | aurora-isla foco fin
+        if len(a) > 2 and a[1] != "fin":
+            enviar({"tipo": "foco", "estado": "marcha", "quedan": a[1], "total": a[2]})
+        else:
+            enviar({"tipo": "foco", "estado": "fin"})
+        return 0
+    if a and a[0] in ("ajustes", "calendario"):
+        import ajustes
+        return ajustes.main(a[0])
     if a and a[0] == "ia":
         enviar({"tipo": "ia", "estado": a[1] if len(a) > 1 else "fin", "texto": " ".join(a[2:])})
         return 0

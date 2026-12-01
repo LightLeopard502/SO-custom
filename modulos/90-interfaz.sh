@@ -230,6 +230,7 @@ cd "$(dirname "$0")" || exit 1
 systemctl --user disable --now aurora-tema.timer 2>/dev/null
 rm -f "$HOME/.config/autostart/aurora-isla.desktop"; aurora-isla salir 2>/dev/null
 rm -f "$HOME/.config/autostart/aurora-apps-inicio.desktop"; aurora-apps salir 2>/dev/null
+rm -f "$HOME/.config/autostart/aurora-whatsapp.desktop"
 rm -f "$HOME/.config/fontconfig/conf.d/90-aurora-nitido.conf"
 [[ -f plasmaparc ]] || rm -f "$HOME/.config/plasmaparc"
 [[ -f ksplashrc ]] || rm -f "$HOME/.config/ksplashrc"
@@ -276,7 +277,8 @@ modulo_interfaz() {
     instalar_apt fonts-inter fonts-jetbrains-mono papirus-icon-theme kwin-style-aurorae \
                  python3-pyqt6 python3-venv kdialog libnotify-bin xdg-utils git fonts-noto-color-emoji \
                  python3-pyqt6.qtqml python3-pyqt6.qtquick qml6-module-org-kde-layershell \
-                 qml6-module-qtquick-shapes playerctl pulseaudio-utils xdg-user-dirs
+                 qml6-module-qtquick-shapes playerctl pulseaudio-utils xdg-user-dirs \
+                 pipewire-bin upower wl-clipboard python3-icalendar python3-dateutil
 
     # 2) Archivos de Aurora en el sistema (para todos los usuarios del PC)
     info "Copiando temas, iconos, fondo, widgets y Auraxia..."
@@ -457,6 +459,7 @@ FIN
         "auraxia|auraxia.desktop"
         "claude|claude-desktop.desktop claude.desktop *claude*.desktop *Claude*.desktop"
         "web|google-chrome.desktop firefox_firefox.desktop firefox.desktop org.mozilla.firefox.desktop"
+        "whatsapp|aurora-whatsapp.desktop"
         "term|org.kde.konsole.desktop"
         "code|code.desktop code_code.desktop com.visualstudio.code.desktop"
         "office|libreoffice-startcenter.desktop"
@@ -547,6 +550,10 @@ FIN
         mkdir -p "$HOME/.config/autostart"
         cp "$AURORA_SRC/aplicaciones/aurora-isla.desktop" "$HOME/.config/autostart/aurora-isla.desktop"
         cp "$AURORA_SRC/aplicaciones/aurora-apps-inicio.desktop" "$HOME/.config/autostart/aurora-apps-inicio.desktop"
+    fi
+    # WhatsApp al encender el PC: opcional (así llegan sus avisos sin abrirlo a mano). Apagado de serie.
+    if [[ "${AURORA_WHATSAPP_INICIO:-0}" == "1" ]]; then
+        ejecutar cp "$AURORA_SRC/aplicaciones/aurora-whatsapp.desktop" "$HOME/.config/autostart/aurora-whatsapp.desktop"
     fi
     # El volumen ya lo enseña la isla: se quita el aviso de volumen de Plasma para que no salga doble
     _kw --file plasmaparc --group General --key VolumeOsd false
