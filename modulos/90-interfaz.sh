@@ -185,7 +185,7 @@ _aurora_arranque() {
         if [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
             ejecutar "escribir /etc/sddm.conf.d/zz-aurora.conf con [Theme] Current=aurora"
         else
-            printf '[Theme]\nCurrent=aurora\nCursorTheme=breeze_cursors\n' | sudo tee /etc/sddm.conf.d/zz-aurora.conf >/dev/null
+            printf '[Theme]\nCurrent=aurora\nCursorTheme=AuroraCursor\n' | sudo tee /etc/sddm.conf.d/zz-aurora.conf >/dev/null
         fi
         # tu foto (si pones una en Ajustes → Usuarios) sale en el círculo; si no, tu inicial
     else
@@ -220,7 +220,7 @@ _aurora_copia_seguridad() {
     mkdir -p "$copia"
     local f
     for f in kdeglobals kwinrc plasma-org.kde.plasma.desktop-appletsrc plasmashellrc kglobalshortcutsrc \
-             mimeapps.list kscreenlockerrc dolphinrc klipperrc plasmarc plasmaparc ksplashrc; do
+             mimeapps.list kscreenlockerrc dolphinrc klipperrc plasmarc plasmaparc ksplashrc kcminputrc; do
         [[ -f "$HOME/.config/$f" ]] && cp -a "$HOME/.config/$f" "$copia/"
     done
     cat >"$copia/restaurar.sh" <<'FIN'
@@ -233,6 +233,7 @@ rm -f "$HOME/.config/autostart/aurora-apps-inicio.desktop"; aurora-apps salir 2>
 rm -f "$HOME/.config/fontconfig/conf.d/90-aurora-nitido.conf"
 [[ -f plasmaparc ]] || rm -f "$HOME/.config/plasmaparc"
 [[ -f ksplashrc ]] || rm -f "$HOME/.config/ksplashrc"
+[[ -f kcminputrc ]] || kwriteconfig6 --file kcminputrc --group Mouse --key cursorTheme breeze_cursors
 # arranque e inicio de sesión de antes (pide tu contraseña)
 sudo rm -f /etc/sddm.conf.d/zz-aurora.conf
 sudo update-alternatives --auto default.plymouth 2>/dev/null; sudo update-alternatives --auto text.plymouth 2>/dev/null
@@ -286,6 +287,9 @@ modulo_interfaz() {
     _aurora_copiar_dir "$AURORA_SRC/isla" "$AURORA_DST/isla"
     _aurora_copiar_dir "$AURORA_SRC/apps" "$AURORA_DST/apps"
     _aurora_copiar_dir "$AURORA_SRC/iconos/Aurora" /usr/local/share/icons/Aurora
+    # Cursor del ratón de Aurora (estilo Mac, nítido en 2K/4K). Va en /usr/share/icons porque es
+    # donde lo buscan todos (también la pantalla de inicio de sesión y las apps GTK/Flatpak)
+    _aurora_copiar_dir "$AURORA_SRC/cursores/AuroraCursor" /usr/share/icons/AuroraCursor
     _aurora_copiar_dir "$AURORA_SRC/fondos/Aurora" /usr/local/share/wallpapers/Aurora
     _aurora_copiar_dir "$AURORA_SRC/ventanas/AuroraClaro" /usr/local/share/aurorae/themes/AuroraClaro
     _aurora_copiar_dir "$AURORA_SRC/ventanas/AuroraOscuro" /usr/local/share/aurorae/themes/AuroraOscuro
@@ -386,8 +390,12 @@ FIN
     ejecutar sudo install -d -m 0755 /usr/local/share/plasma/look-and-feel
     for tg in claro oscuro; do
         _aurora_copiar_dir "$AURORA_SRC/temas-globales/org.aurora.$tg" "/usr/local/share/plasma/look-and-feel/org.aurora.$tg"
+        # pantalla de apagar / reiniciar / cerrar sesión de Aurora (la misma en claro y oscuro)
+        ejecutar sudo cp -r "$AURORA_SRC/temas-globales/comun/logout" "/usr/local/share/plasma/look-and-feel/org.aurora.$tg/contents/logout"
         ejecutar sudo sed -i "s/^library=.*/library=$motor_bordes/" "/usr/local/share/plasma/look-and-feel/org.aurora.$tg/contents/defaults"
     done
+    _kw --file kcminputrc --group Mouse --key cursorTheme "AuroraCursor"
+    _kw --file kcminputrc --group Mouse --key cursorSize 24
     _kw --file kdeglobals --group KDE --key LookAndFeelPackage "org.aurora.claro"
     _kw --file kdeglobals --group KDE --key DefaultLightLookAndFeel "org.aurora.claro"
     _kw --file kdeglobals --group KDE --key DefaultDarkLookAndFeel "org.aurora.oscuro"
