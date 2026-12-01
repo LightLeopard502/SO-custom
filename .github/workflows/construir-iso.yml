@@ -14,7 +14,7 @@ on:
         default: "aurora-iso-v1"
   push:
     branches: [claude/project-thread-8eqmow]
-    paths: ["iso/**", "modulos/**", "interfaz/**", "lib/**", "instalar.sh", ".github/workflows/construir-iso.yml"]
+    paths: ["iso/**", "!iso/pruebas/**", "!iso/unir-partes.*", "modulos/**", "interfaz/**", "lib/**", "instalar.sh"]
 
 permissions:
   contents: write
