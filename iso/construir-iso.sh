@@ -141,6 +141,8 @@ mksquashfs "$CHROOT" "$TRABAJO/nuevo/casper/filesystem.squashfs" "${OPC_COMP[@]}
 # Lista de programas que lleva la ISO (para consultarla)
 chroot "$CHROOT" dpkg-query -W --showformat='${Package} ${Version}\n' >"$SALIDA/paquetes-incluidos.txt"
 cp "$CHROOT/var/log/aurora-construccion.log" "$SALIDA/registro-construccion.log" 2>/dev/null || true
+rm -f "$SALIDA/MODULOS-CON-FALLOS.txt"
+cp "$CHROOT/var/log/aurora-modulos-con-fallos" "$SALIDA/MODULOS-CON-FALLOS.txt" 2>/dev/null || true
 # Para ahorrar espacio, el sistema extraído se borra (pon CONSERVAR_SISTEMA=1 para guardarlo)
 [[ "${CONSERVAR_SISTEMA:-0}" == "1" ]] || rm -rf "$CHROOT"
 
@@ -163,7 +165,7 @@ if [[ -f "$TRABAJO/nuevo/md5sum.txt" ]]; then
     done
 fi
 xorriso -indev "$ISO_KUBUNTU" -outdev "$SALIDA/$NOMBRE_FINAL" \
-    -compliance no_emul_toc -iso_level 3 \
+    -compliance no_emul_toc:iso_9660_level=3 \
     -volid "AURORA_2604" \
     -map "$TRABAJO/nuevo/casper/filesystem.squashfs" /casper/filesystem.squashfs \
     -map "$TRABAJO/nuevo/casper/vmlinuz" /casper/vmlinuz \
@@ -177,3 +179,6 @@ paso "¡ISO lista!"
 info "$SALIDA/$NOMBRE_FINAL ($(du -h "$SALIDA/$NOMBRE_FINAL" | cut -f1))"
 info "Suma SHA256: $(cut -d' ' -f1 "$SALIDA/$NOMBRE_FINAL.sha256")"
 info "Para grabarla en un pendrive: docs/INSTALAR-ISO.md"
+if [[ -f "$SALIDA/MODULOS-CON-FALLOS.txt" ]]; then
+    printf '\e[1;33m⚠ OJO: %s (mira registro-construccion.log)\e[0m\n' "$(cat "$SALIDA/MODULOS-CON-FALLOS.txt")"
+fi

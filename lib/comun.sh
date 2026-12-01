@@ -127,9 +127,15 @@ instalar_flatpak() {
     fi
     asegurar_flathub
     info "Instalando $nombre desde Flathub..."
-    if ejecutar sudo flatpak install -y --noninteractive flathub "$id"; then
-        return 0
-    fi
+    local intento
+    for intento in 1 2 3; do
+        if ejecutar sudo flatpak install -y --noninteractive flathub "$id"; then
+            return 0
+        fi
+        [[ "${SO_CUSTOM_ISO:-0}" == "1" && $intento -lt 3 ]] || break
+        aviso "No se pudo instalar $nombre (intento $intento de 3). Reintentando..."
+        sleep 20
+    done
     # Al construir la ISO, algunas apps (las que descargan parte de su contenido al
     # instalarse, como Spotify) pueden no instalarse dentro de la «jaula»: se dejan
     # apuntadas y el sistema las instala solo en el primer arranque con Internet.

@@ -89,10 +89,11 @@ sudo -u "$CONSTRUCTOR" -H env \
 set -e
 pkill -u "$CONSTRUCTOR" 2>/dev/null || true
 # Resumen de módulos con fallos (la construcción se para si falla alguno)
+# Si algún módulo falla, la ISO se termina igual (no se pierde la construcción entera),
+# pero queda apuntado y construir-iso.sh lo avisa bien claro al final.
 if grep -q "Módulos con fallos" /root/aurora-instalacion.log; then
-    grep "Módulos con fallos" /root/aurora-instalacion.log
-    echo "ERROR: algún módulo ha fallado dentro de la ISO. Mira el registro de arriba."
-    exit 1
+    grep -m1 "Módulos con fallos" /root/aurora-instalacion.log | sed 's/\x1b\[[0-9;]*m//g' >/var/log/aurora-modulos-con-fallos
+    echo "AVISO: $(cat /var/log/aurora-modulos-con-fallos)"
 fi
 chown -R root:root /opt/ia; chmod -R a+rX /opt/ia
 

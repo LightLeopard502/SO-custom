@@ -2,7 +2,7 @@
 # dividida en partes de menos de 2 GB (límite de GitHub por archivo).
 # Se lanza solo al subir cambios de la ISO a la rama de la ISO, o a mano:
 # pestaña Actions → «Construir ISO de Aurora» → Run workflow.
-# La versión se crea como BORRADOR: se publica cuando ha pasado las pruebas.
+# Se publica como «versión previa» (pre-release) hasta que pase todas las pruebas.
 name: Construir ISO de Aurora
 
 on:
@@ -69,12 +69,12 @@ jobs:
           cp "$GITHUB_WORKSPACE"/iso/unir-partes.bat "$GITHUB_WORKSPACE"/iso/unir-partes.sh .
           ls -la
 
-      - name: Subir a Releases (borrador)
+      - name: Publicar en Releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd "$SALIDA"
-          gh release create "$ETIQUETA" --draft --target "$GITHUB_SHA" --title "ISO de Aurora ($ETIQUETA)" \
+          gh release create "$ETIQUETA" --prerelease --target "$GITHUB_SHA" --title "ISO de Aurora ($ETIQUETA)" \
             --notes "Descarga TODAS las partes, unir-partes.bat y el .sha256 en la misma carpeta y haz doble clic en unir-partes.bat. Guía: docs/INSTALAR-ISO.md" \
             aurora-26.04-amd64.iso.parte* aurora-26.04-amd64.iso.sha256 unir-partes.bat unir-partes.sh \
-            registro-construccion.log paquetes-incluidos.txt
+            registro-construccion.log paquetes-incluidos.txt $(ls MODULOS-CON-FALLOS.txt 2>/dev/null)
