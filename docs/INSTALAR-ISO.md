@@ -5,6 +5,8 @@ Esta guía es para instalar Aurora en tu PC **en un disco aparte** (el externo d
 > ⏱ Tiempo total: unos 45 minutos (más la descarga).
 > 🧰 Necesitas: un **pendrive de 16 GB o más** (se borrará entero), el disco donde vas a instalar Aurora, y conexión a Internet (mejor por cable).
 
+> 💽 **Si tu disco es un disco duro de los de siempre (HDD, no SSD):** funciona, pero todo irá más lento: la instalación puede tardar el doble, el arranque y la primera vez que abras cada programa tardarán bastante más, y la fluidez de Aurora se notará menos. Para probar está bien; para el día a día te conviene un SSD. Si es un disco **externo**, conéctalo a un puerto **USB 3** (suele ser azul o poner «SS»): por USB 2 iría muy lento.
+
 ---
 
 ## ⚠️ Antes de empezar (importante)
@@ -57,13 +59,15 @@ Esta guía es para instalar Aurora en tu PC **en un disco aparte** (el externo d
 4. Sale el menú de Aurora: elige **«Probar o instalar Aurora»**.
    (Si la pantalla se queda negra, reinicia y elige **«Aurora (gráficos básicos)»**.)
 
-Arranca Aurora en **modo prueba** («live»): puedes mirarla sin instalar nada. Va más lenta que instalada, es normal.
+Tarda un poco y sale una pantalla para elegir el idioma: pon **Español** y elige **«Probar Kubuntu»** (para mirarla sin instalar nada) o **«Instalar Kubuntu»** (para ir directo al instalador). Aurora usa por dentro el instalador de Kubuntu, por eso pone ese nombre.
+
+En modo prueba («live») Aurora va más lenta que instalada; es normal.
 
 ---
 
 ## 4. Instalar
 
-1. En el escritorio, abre **«Instalar Kubuntu»** (Aurora usa el instalador de Kubuntu, es normal que ponga ese nombre).
+1. Si elegiste «Probar», abre **«Instalar Kubuntu»** desde el escritorio.
 2. **Idioma:** Español. **Ubicación:** Madrid. **Teclado:** Español.
 3. **Tipo de instalación:** elige **«Instalación normal»** (NO la mínima: borraría LibreOffice y otras apps).
    - *Instalar software de terceros*: puedes marcarlo.
@@ -81,7 +85,7 @@ Arranca Aurora en **modo prueba** («live»): puedes mirarla sin instalar nada. 
 
 - Si el PC arranca Windows directamente, pulsa la tecla del menú de arranque (paso 3) y elige el disco de Aurora (sale como **«ubuntu»** o con el nombre del disco). Si quieres que arranque Aurora siempre, ponlo el primero en la BIOS (*Boot → Boot Option #1*).
 - Entra con tu usuario. Verás el escritorio Aurora y se abrirá **«Bienvenida a Aurora»**: te pide tu nombre y correo de Git, si quieres descargar un modelo de IA (unos 5 GB) y crea tu llave SSH. Necesita Internet.
-- **Conecta Internet en el primer arranque:** Aurora termina sola de preparar el driver de NVIDIA para las actualizaciones futuras (no tienes que hacer nada).
+- **Conecta Internet en el primer arranque:** si Spotify no venía dentro de la ISO, Aurora lo instala sola en segundo plano en unos minutos (no tienes que hacer nada).
 
 **Comprobar que todo funciona:** abre la terminal (Konsole) y escribe:
 
