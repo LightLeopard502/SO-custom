@@ -473,6 +473,11 @@ FIN
     )
     for par in "${dock[@]}"; do
         clave="${par%%|*}"; candidatos="${par#*|}"
+        # ISO: Spotify puede quedar pendiente para el primer arranque; su sitio en el dock se guarda igual
+        if [[ "$clave" == music ]] && grep -qsx com.spotify.Client /var/lib/aurora-flatpak-pendientes; then
+            lanzadores+=("applications:com.spotify.Client.desktop")
+            continue
+        fi
         # shellcheck disable=SC2086
         if app="$(_aurora_buscar_app $candidatos)"; then
             [[ "$app" == aurora-* || "$app" == auraxia.desktop || "$app" == *[Ss]potify* ]] || _aurora_icono_app "$app" "aurora-$clave"

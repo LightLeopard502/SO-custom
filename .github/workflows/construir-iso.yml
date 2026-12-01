@@ -69,9 +69,18 @@ jobs:
           cp "$GITHUB_WORKSPACE"/iso/unir-partes.bat "$GITHUB_WORKSPACE"/iso/unir-partes.sh .
           ls -la
 
+      - name: Guardar también la ISO como artefacto (por si falla la publicación)
+        uses: actions/upload-artifact@v4
+        with:
+          name: iso-aurora-partes
+          path: /mnt/aurora/salida/aurora-26.04-amd64.iso.*
+          compression-level: 0
+          retention-days: 7
+
       - name: Publicar en Releases
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           cd "$SALIDA"
           gh release create "$ETIQUETA" --prerelease --target "$GITHUB_SHA" --title "ISO de Aurora ($ETIQUETA)" \
