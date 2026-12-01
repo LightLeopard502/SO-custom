@@ -29,7 +29,7 @@ TEMPORALES = (".crdownload", ".part", ".download", ".partial", ".opdownload")
 
 # ----------------------------------------------------------------- utilidades
 def leer_conf():
-    conf = {"REPOSO_VISIBLE": "0", "MUSICA": "1", "VOLUMEN": "1", "DESCARGAS": "1",
+    conf = {"MOSTRAR_SIEMPRE": "1", "MUSICA": "1", "VOLUMEN": "1", "DESCARGAS": "1",
             "SERVIDORES": "1", "IA": "1"}
     try:
         for linea in CONF.read_text().splitlines():
@@ -145,7 +145,7 @@ def main_isla():
 
         @pyqtProperty(bool, constant=True)
         def mostrarEnReposo(self):
-            return activo("REPOSO_VISIBLE")
+            return activo("MOSTRAR_SIEMPRE")
 
         # --- decidir qué se ve
         def temporal_(self, estado, seg):

@@ -9,7 +9,9 @@ Item {
     // estado visible: el que manda la isla, salvo la música, que se abre al pasar el ratón
     property bool encima: zonaRaton.hovered
     property bool abierta: false
-    readonly property string vista: (isla.estado === "musica" && abierta) ? "musicaGrande" : isla.estado
+    readonly property string vista: (isla.estado === "musica" && abierta) ? "musicaGrande"
+                                  : (isla.estado === "reposo" && encima && isla.mostrarEnReposo) ? "reposoEncima"
+                                  : isla.estado
     // el contenido nuevo aparece cuando la pastilla ya ha empezado a cambiar de forma
     property string capa: vista
     onVistaChanged: { capa = ""; capaTimer.restart() }
@@ -22,7 +24,8 @@ Item {
     Timer { id: cierre; interval: 450; onTriggered: raiz.abierta = false }
 
     readonly property var tam: ({
-        "reposo":        [144, 32, 16],
+        "reposo":        [118, 30, 15],
+        "reposoEncima":  [300, 32, 16],
         "musica":        [306, 32, 16],
         "musicaGrande":  [470, 152, 34],
         "aviso":         [440, 76, 30],
@@ -94,7 +97,8 @@ Item {
         HoverHandler { id: zonaRaton }
         TapHandler {
             onTapped: {
-                if (vista === "descargaLista") isla.accion("abrir-descarga")
+                if (vista === "reposo" || vista === "reposoEncima") isla.accion("abrir-auraxia")
+                else if (vista === "descargaLista") isla.accion("abrir-descarga")
                 else if (vista === "iaLista" || vista === "ia") isla.accion("abrir-auraxia")
                 else if (vista === "aviso") isla.accion("cerrar")
                 else if (vista === "musica") raiz.abierta = true
@@ -176,7 +180,34 @@ Item {
             }
         }
 
-        // reposo: vacío (la propia pastilla)
+        // brillo de cristal arriba (da volumen a la cápsula, como el iPhone)
+        Rectangle {
+            anchors.fill: parent
+            radius: parent.radius
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.10) }
+                GradientStop { position: 0.45; color: Qt.rgba(1, 1, 1, 0.0) }
+            }
+        }
+
+        // reposo: la mariposa de Auraxia, discreta
+        Capa { nombre: "reposo"
+            Image {
+                anchors.centerIn: parent
+                source: "mariposa.png"; width: 15; height: 15; smooth: true; mipmap: true
+                opacity: 0.9
+            }
+        }
+        // reposo con el ratón encima: acceso rápido a Auraxia
+        Capa { nombre: "reposoEncima"
+            Row {
+                anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 16; spacing: 8
+                Image { source: "mariposa.png"; width: 16; height: 16; smooth: true; mipmap: true; anchors.verticalCenter: parent.verticalCenter }
+                Texto { id: preg; anchors.verticalCenter: parent.verticalCenter; text: "Pregúntale a Auraxia" }
+                Item { width: parent.width - 16 - preg.implicitWidth - atajo.implicitWidth - 16 - 1; height: 1 }
+                Texto { id: atajo; anchors.verticalCenter: parent.verticalCenter; text: "Super+Espacio"; color: "#a9a9c8"; font.pixelSize: 12 }
+            }
+        }
 
         Capa { nombre: "musica"
             Row {

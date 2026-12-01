@@ -110,6 +110,6 @@ interfaz/
   - **Quitar un widget**: clic derecho encima > «Quitar».
   - **Moverlo o cambiar su tamaño**: clic derecho en el escritorio > «Entrar en el modo de edición», arrastra y pulsa «Hecho».
   - **Añadir widgets**: en el modo de edición, «Añadir widgets».
-- **Isla flotante**: aparece debajo de la barra, con sombra suave, solo cuando pasa algo (música, avisos, volumen, descargas, Auraxia). Para verla siempre: `REPOSO_VISIBLE=1` en `~/.config/aurora/isla.conf`.
+- **Isla flotante**: flota debajo de la barra con sombra suave. En reposo es una cápsula pequeña con la mariposa de Auraxia (al pasar el ratón ofrece «Pregúntale a Auraxia»); crece con muelle cuando pasa algo. Para esconderla en reposo: `MOSTRAR_SIEMPRE=0` en `~/.config/aurora/isla.conf`.
 - **Letras nítidas** en monitores 2K/4K (suavizado y subpíxel).
 - **Rendimiento** (módulo `rendimiento`): memoria comprimida (zram), arranque más rápido, menos procesos y juegos con menos latencia. Se quita con `aurora-rendimiento quitar`.
