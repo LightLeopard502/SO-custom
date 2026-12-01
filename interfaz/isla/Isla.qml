@@ -23,18 +23,20 @@ Item {
     }
     Timer { id: cierre; interval: 450; onTriggered: raiz.abierta = false }
 
+    // Pequeña (24 px) cabe dentro de la barra de arriba, en el centro, como la isla del Mac;
+    // al abrirse crece hacia abajo por encima de todo.
     readonly property var tam: ({
-        "reposo":        [118, 30, 15],
-        "reposoEncima":  [300, 32, 16],
-        "musica":        [306, 32, 16],
+        "reposo":        [112, 24, 12],
+        "reposoEncima":  [290, 24, 12],
+        "musica":        [300, 24, 12],
         "musicaGrande":  [470, 152, 34],
         "aviso":         [440, 76, 30],
-        "volumen":       [316, 32, 16],
-        "descarga":      [346, 32, 16],
-        "descargaLista": [286, 32, 16],
-        "ia":            [316, 32, 16],
+        "volumen":       [310, 24, 12],
+        "descarga":      [340, 24, 12],
+        "descargaLista": [280, 24, 12],
+        "ia":            [310, 24, 12],
         "iaLista":       [420, 76, 30],
-        "oculta":        [56, 14, 7]
+        "oculta":        [50, 10, 5]
     })
     // sin nada que enseñar, la isla se encoge y desaparece (y nace de ese punto al volver)
     readonly property bool oculta: vista === "reposo" && !isla.mostrarEnReposo
@@ -57,13 +59,14 @@ Item {
         blur: 18
         spread: 0
         color: Qt.rgba(0, 0, 0, 0.32)
-        opacity: pastilla.opacity
+        // dentro de la barra, casi sin sombra; abierta, flota con su sombra
+        opacity: pastilla.opacity * (pastilla.height > 40 ? 1 : 0.25)
         scale: pastilla.scale
     }
 
     Rectangle {
         id: pastilla
-        y: 8
+        y: 2          // centrada en la barra de arriba (28 px)
         x: (parent.width - width) / 2
         width: raiz.t[0]; height: raiz.t[1]; radius: raiz.t[2]
         color: "#000000"

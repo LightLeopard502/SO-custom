@@ -21,6 +21,9 @@ import sys
 import time
 from pathlib import Path
 
+# Los controles (play/pausa, siguiente...) van al último reproductor usado, a través de playerctld
+JUGADOR = ["--player", "playerctld"] if shutil.which("playerctld") else []
+
 DIR = Path(__file__).resolve().parent
 NOMBRE_SOCKET = f"aurora-isla-{os.getuid()}"
 CONF = Path.home() / ".config" / "aurora" / "isla.conf"
@@ -179,7 +182,7 @@ def main_isla():
         @pyqtSlot(str)
         def accion(self, que):
             if que in ("play-pause", "next", "previous"):
-                subprocess.Popen(["playerctl", que], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                subprocess.Popen(["playerctl", *JUGADOR, que], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             elif que == "abrir-descarga" and self._descarga.get("ruta"):
                 subprocess.Popen(["xdg-open", self._descarga["ruta"]])
                 self.temporal = None
@@ -199,7 +202,7 @@ def main_isla():
         @pyqtSlot(result=int)
         def posicion(self):
             try:
-                r = subprocess.run(["playerctl", "position"], capture_output=True, text=True, timeout=1)
+                r = subprocess.run(["playerctl", *JUGADOR, "position"], capture_output=True, text=True, timeout=1)
                 return int(float(r.stdout.strip() or 0))
             except Exception:
                 return 0
@@ -353,9 +356,9 @@ def main_isla():
             if pantalla is None:
                 return
             g = pantalla.geometry()
-            libre = pantalla.availableGeometry()      # sin la barra de arriba: la isla flota justo debajo
             if g.width() > 0:
-                ventana.setPosition(g.x() + (g.width() - ventana.width()) // 2, max(g.y(), libre.y()))
+                # arriba del todo: la isla queda dentro de la barra, en el centro
+                ventana.setPosition(g.x() + (g.width() - ventana.width()) // 2, g.y())
         centrar()
         for ms in (500, 2000, 6000):
             QTimer.singleShot(ms, centrar)
@@ -384,9 +387,15 @@ def main_isla():
 
     # música
     if activo("MUSICA") and shutil.which("playerctl"):
+        # playerctld recuerda qué reproductor se usó el último (Spotify, Chrome, VLC...):
+        # la isla enseña siempre ese, aunque haya otros abiertos en pausa
+        if shutil.which("playerctld"):
+            subprocess.Popen(["playerctld", "daemon"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         fmt = "\x1f".join(["{{status}}", "{{title}}", "{{artist}}", "{{mpris:artUrl}}",
                            "{{mpris:length}}", "{{playerName}}"])
         pm = QProcess(app)
+        argumentos_pm = (["--player", "playerctld"] if shutil.which("playerctld") else []) + \
+            ["--follow", "metadata", "--format", fmt]
 
         def leer_pm():
             while pm.canReadLine():
@@ -395,8 +404,8 @@ def main_isla():
         pm.readyReadStandardOutput.connect(leer_pm)
         # si se cierra (p. ej. reinicio del audio), se vuelve a abrir
         pm.finished.connect(lambda *a: QTimer.singleShot(3000, lambda: pm.start(
-            "playerctl", ["--follow", "metadata", "--format", fmt])))
-        pm.start("playerctl", ["--follow", "metadata", "--format", fmt])
+            "playerctl", argumentos_pm)))
+        pm.start("playerctl", argumentos_pm)
 
     # volumen
     if activo("VOLUMEN") and shutil.which("pactl"):
