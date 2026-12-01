@@ -448,7 +448,7 @@ FIN
         # reinstalar o reiniciar no los vuelve a poner. (Para volver a colocarlos todos:
         # AURORA_WIDGETS=1 ./instalar.sh --solo interfaz)
         local marca_widgets="$(dirname "$js")/widgets-colocados" poner_widgets=true
-        if [[ -f "$marca_widgets" && "${AURORA_WIDGETS:-0}" != "1" ]]; then
+        if [[ ( -f "$marca_widgets" || -f "$js" ) && "${AURORA_WIDGETS:-0}" != "1" ]]; then
             poner_widgets=false
             info "Widgets: se respetan los que tienes ahora (no se vuelven a colocar)."
         fi
