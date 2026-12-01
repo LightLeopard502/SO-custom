@@ -444,11 +444,25 @@ FIN
         ejecutar "crear $js con el dock: ${lanzadores[*]}"
     else
         mkdir -p "$(dirname "$js")"
+        # Los widgets se colocan solo la primera vez: si luego quitas o mueves alguno,
+        # reinstalar o reiniciar no los vuelve a poner. (Para volver a colocarlos todos:
+        # AURORA_WIDGETS=1 ./instalar.sh --solo interfaz)
+        local marca_widgets="$(dirname "$js")/widgets-colocados" poner_widgets=true
+        if [[ -f "$marca_widgets" && "${AURORA_WIDGETS:-0}" != "1" ]]; then
+            poner_widgets=false
+            info "Widgets: se respetan los que tienes ahora (no se vuelven a colocar)."
+        fi
         sed -e "s|__LANZADORES__|$lista_js|" \
             -e "s|__FONDO__|file:///usr/local/share/wallpapers/Aurora|" \
-            -e "s|__WIDGETS__|true|" \
+            -e "s|__WIDGETS__|$poner_widgets|" \
             "$AURORA_SRC/plasma/disposicion.js" >"$js"
-        cp "$AURORA_SRC/plasma/widgets.js" "$(dirname "$js")/widgets.js"
+        if [[ "$poner_widgets" == "true" ]]; then
+            { cat "$AURORA_SRC/plasma/widgets.js"; } >"$(dirname "$js")/widgets.js"
+        else
+            echo "// Widgets ya colocados: no se tocan" >"$(dirname "$js")/widgets.js"
+        fi
+        # Un arranque pendiente de una instalación anterior podría volver a poner los widgets
+        rm -f "$HOME/.config/autostart/aurora-disposicion.desktop"
     fi
     # Fondo también en la pantalla de bloqueo
     _kw --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key Image "file:///usr/local/share/wallpapers/Aurora"
@@ -462,7 +476,8 @@ FIN
             # y después se colocan los widgets, ya con el escritorio limpio.
             _aurora_reiniciar_escritorio
             qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
-                "$(cat "$(dirname "$js")/widgets.js")" >/dev/null || aviso "No se pudieron colocar los widgets."
+                "$(cat "$(dirname "$js")/widgets.js")" >/dev/null || aviso "No se pudieron colocar todos los widgets."
+            touch "$(dirname "$js")/widgets-colocados"
             ok "Escritorio Aurora colocado"
         else
             aviso "Plasma no aceptó la disposición. Se intentará al volver a entrar en la sesión."
@@ -538,7 +553,7 @@ _aurora_disposicion_al_entrar() {
 [Desktop Entry]
 Type=Application
 Name=Aurora: primera configuración
-Exec=sh -c 'for i in \$(seq 30); do qdbus6 org.kde.plasmashell /PlasmaShell >/dev/null 2>&1 && break; sleep 1; done; qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "\$(cat "$js")" && sleep 3 && qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "\$(cat "$(dirname "$js")/widgets.js")"; rm -f "$auto"; aurora-tema forzar'
+Exec=sh -c 'rm -f "$auto"; for i in \$(seq 30); do qdbus6 org.kde.plasmashell /PlasmaShell >/dev/null 2>&1 && break; sleep 1; done; qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "\$(cat "$js")"; sleep 3; qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "\$(cat "$(dirname "$js")/widgets.js")"; touch "$(dirname "$js")/widgets-colocados"; aurora-tema forzar'
 X-KDE-autostart-phase=2
 NoDisplay=true
 FIN
