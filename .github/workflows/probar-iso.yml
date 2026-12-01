@@ -1,6 +1,7 @@
 # Pruebas automáticas de una ISO ya publicada, en una máquina virtual con KVM
 # (UEFI + Secure Boot): modo live, instalación en disco virtual y comprobar.sh.
-# Se lanza al cambiar iso/pruebas/etiqueta (el nombre de la versión a probar).
+# Se lanza al cambiar iso/pruebas/etiqueta: nombre de la versión en Releases
+# o «run:NÚMERO» para usar el artefacto de una construcción.
 name: Probar ISO de Aurora
 
 on:
@@ -11,6 +12,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   probar:
@@ -30,13 +32,20 @@ jobs:
           sudo mkdir -p /mnt/p && sudo chown "$USER" /mnt/p
           df -h /mnt
 
-      - name: Descargar la ISO publicada
+      - name: Descargar la ISO (de Releases o del artefacto de una construcción)
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           cd /mnt/p
-          gh release download "$(cat "$GITHUB_WORKSPACE/iso/pruebas/etiqueta")" -p 'aurora-26.04-amd64.iso.*'
+          ORIGEN="$(tr -d '[:space:]' < "$GITHUB_WORKSPACE/iso/pruebas/etiqueta")"
+          if [[ "$ORIGEN" == run:* ]]; then
+            # La ISO está en el artefacto «iso-aurora-partes» de esa construcción
+            gh run download "${ORIGEN#run:}" -n iso-aurora-partes -D .
+          else
+            gh release download "$ORIGEN" -p 'aurora-26.04-amd64.iso.*'
+          fi
+          ls -la
           cat aurora-26.04-amd64.iso.parte* > aurora-26.04-amd64.iso && rm aurora-26.04-amd64.iso.parte*
           sha256sum -c aurora-26.04-amd64.iso.sha256
 

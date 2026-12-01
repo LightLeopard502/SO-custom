@@ -1,0 +1,42 @@
+# Publica en «Releases» una ISO ya construida (sin volver a construirla),
+# cogiéndola del artefacto «iso-aurora-partes» de una construcción.
+# Se lanza a mano: pestaña Actions → «Publicar ISO de Aurora» → Run workflow.
+name: Publicar ISO de Aurora
+
+on:
+  workflow_dispatch:
+    inputs:
+      construccion:
+        description: "Número de la construcción (run id) que tiene la ISO"
+        required: true
+        default: "46733423316"
+      etiqueta:
+        description: "Nombre de la versión"
+        required: true
+        default: "aurora-iso-prueba-4"
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publicar:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descargar y publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ inputs.construccion }}
+          ETIQUETA: ${{ inputs.etiqueta }}
+        run: |
+          sudo mkdir -p /mnt/p && sudo chown "$USER" /mnt/p && cd /mnt/p
+          gh run download "$RUN" -n iso-aurora-partes -D .
+          gh run download "$RUN" -n registro-construccion -D . || true
+          cp "$GITHUB_WORKSPACE"/iso/unir-partes.bat "$GITHUB_WORKSPACE"/iso/unir-partes.sh .
+          ls -la
+          gh release create "$ETIQUETA" --prerelease --target "$GITHUB_SHA" --title "ISO de Aurora ($ETIQUETA)" \
+            --notes "Descarga TODAS las partes, unir-partes.bat y el .sha256 en la misma carpeta y haz doble clic en unir-partes.bat. Guía: docs/INSTALAR-ISO.md" \
+            aurora-26.04-amd64.iso.parte* aurora-26.04-amd64.iso.sha256 unir-partes.bat unir-partes.sh \
+            $(ls paquetes-incluidos.txt registro-construccion.log MODULOS-CON-FALLOS.txt 2>/dev/null)
