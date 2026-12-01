@@ -2,6 +2,8 @@
 Name=Aurora
 Comment=Iconos de Aurora (apps del dock) sobre Papirus
 Inherits=Papirus,breeze,hicolor
+# los iconos finos de la barra (de Brisa) se pintan del color del texto: oscuros en claro, claros en oscuro
+FollowsColorScheme=true
 Example=aurora-files
 Directories=16x16/apps,22x22/apps,24x24/apps,32x32/apps,48x48/apps,64x64/apps,96x96/apps,128x128/apps,256x256/apps,scalable/apps
 

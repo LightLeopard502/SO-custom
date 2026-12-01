@@ -8,6 +8,7 @@
 #    + Firefox (ya viene en Kubuntu, se queda como alternativa).
 #  - Ofimática: LibreOffice en español (Word/Excel/PowerPoint compatibles).
 #  - Reproductor: VLC (reproduce prácticamente cualquier vídeo o audio).
+#  - Música: Spotify de serie (Flathub, oficial) y en el dock como app de música.
 #  - Steam: juegos (incluye Proton para juegos de Windows).
 # =============================================================================
 
@@ -45,6 +46,9 @@ modulo_apps() {
 
     # --- Ofimática y reproductor ---
     instalar_apt libreoffice libreoffice-l10n-es libreoffice-help-es hunspell-es vlc
+
+    # --- Spotify (versión oficial de Flathub: se actualiza sola) ---
+    instalar_flatpak com.spotify.Client "Spotify"
 
     # --- Steam ---
     if paquete_instalado steam-installer || paquete_instalado steam-launcher || existe_comando steam; then

@@ -13,7 +13,6 @@ import re
 import sys
 from pathlib import Path
 
-BRISA, OUT = Path(sys.argv[1]), Path(sys.argv[2])
 
 # archivo -> (radio, opacidad translúcida, opacidad sólida, margen interior)
 PIEZAS = {
@@ -126,21 +125,27 @@ def marco(r, opacidad, margen, ox=0, oy=0, prefijo="", relleno=True):
 ESTILO = ('<style id="current-color-scheme" type="text/css">'
           '.ColorScheme-Background { color:#eff0f1; } .ColorScheme-Text { color:#232629; }</style>')
 
-for archivo, (r, op_trans, op_solido, margen) in PIEZAS.items():
-    # Sin sombras prestadas: las de Brisa están hechas para esquinas pequeñas y aquí se notaban
-    defs, sombras = "", ""
-    for variante, op in (("translucent", op_trans), ("", op_solido), ("opaque", op_solido)):
-        cuerpo = marco(r, op, margen)
-        if variante == "translucent":
-            # máscara para el desenfoque (misma forma, sin borde)
-            cuerpo += "\n" + marco(r, 1, margen, ox=0, oy=2 * r + 10, prefijo="mask-", relleno=False)
-        ancho = max(2 * r + 4, 200)
-        svg = (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" '
-               f'width="{ancho + 200}" height="{4 * r + 200}">\n{ESTILO}\n{defs}\n'
-               f'<g transform="translate(0,0)">{cuerpo}</g>\n'
-               # las sombras de Brisa están en sus propias coordenadas: se colocan a la derecha
-               f'<g transform="translate({ancho},0)">{sombras}</g>\n</svg>\n')
-        destino = OUT / variante / f"{archivo}.svg" if variante else OUT / f"{archivo}.svg"
-        destino.parent.mkdir(parents=True, exist_ok=True)
-        destino.write_text(svg)
-print("Cristal escrito en", OUT)
+def main():
+  BRISA, OUT = Path(sys.argv[1]), Path(sys.argv[2])
+  for archivo, (r, op_trans, op_solido, margen) in PIEZAS.items():
+      # Sin sombras prestadas: las de Brisa están hechas para esquinas pequeñas y aquí se notaban
+      defs, sombras = "", ""
+      for variante, op in (("translucent", op_trans), ("", op_solido), ("opaque", op_solido)):
+          cuerpo = marco(r, op, margen)
+          if variante == "translucent":
+              # máscara para el desenfoque (misma forma, sin borde)
+              cuerpo += "\n" + marco(r, 1, margen, ox=0, oy=2 * r + 10, prefijo="mask-", relleno=False)
+          ancho = max(2 * r + 4, 200)
+          svg = (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" '
+                 f'width="{ancho + 200}" height="{4 * r + 200}">\n{ESTILO}\n{defs}\n'
+                 f'<g transform="translate(0,0)">{cuerpo}</g>\n'
+                 # las sombras de Brisa están en sus propias coordenadas: se colocan a la derecha
+                 f'<g transform="translate({ancho},0)">{sombras}</g>\n</svg>\n')
+          destino = OUT / variante / f"{archivo}.svg" if variante else OUT / f"{archivo}.svg"
+          destino.parent.mkdir(parents=True, exist_ok=True)
+          destino.write_text(svg)
+  print("Cristal escrito en", OUT)
+
+
+if __name__ == "__main__":
+    main()

@@ -26,7 +26,7 @@ Se instala con el módulo `interfaz` (forma parte de `./instalar.sh`, o solo ell
 | **Ventanas estilo Mac** | Botones rojo/amarillo/verde a la izquierda (al pasar el ratón se ve ✕ − +), sombra suave y **las 4 esquinas redondeadas en todas las ventanas** (también Chrome, VS Code o Claude), con la forma suave de Apple. |
 | **Isla dinámica** | Pastilla negra en el centro de la barra de arriba que crece con animación cuando pasa algo: **música** de cualquier app (Spotify, Chrome, VLC…) con portada y, al pasar el ratón, controles y barra de progreso; **volumen**; **descargas** en curso y «Descarga completa» (clic para abrir); **Auraxia** pensando y su respuesta (clic para abrirla); y tus **servidores** si se caen o vuelven. Los avisos normales de las apps siguen saliendo en la esquina. |
 | **Barra superior** | Logo (abre el menú de apps), **menú de la app activa** (Archivo, Editar…), Auraxia, iconos del sistema y la fecha y hora. |
-| **Dock** | Flotante, centrado, **translúcido con efecto cristal** (como en Mac), iconos grandes (propios, diseñados para Aurora) y **sin recuadros**: como en Mac, las apps abiertas solo llevan un puntito debajo (más marcado en la que estás usando). Archivos, Auraxia, Claude, Google Chrome, terminal, VS Code, LibreOffice, VLC, Steam, Ajustes, Descargas y Papelera. Solo aparecen las apps que tengas instaladas. |
+| **Dock** | Flotante, centrado, **translúcido con efecto cristal** (como en Mac), iconos grandes (propios, diseñados para Aurora) y **sin recuadros**: como en Mac, las apps abiertas solo llevan un puntito debajo (más marcado en la que estás usando). Archivos, Auraxia, Claude, Google Chrome, terminal, VS Code, LibreOffice, Spotify, Steam, Ajustes y, tras una rayita fina (como en Mac), Descargas y Papelera. Solo aparecen las apps que tengas instaladas. |
 | **Auraxia** | La IA del sistema. Modo **Local** (Ollama, gratis y privado) o **Nube** (Claude, más potente, necesita tu clave de la API). Botones rápidos: explicar lo copiado, comando de Linux, escribir un correo, idea de automatización. |
 | **Widgets** | **IA local** (si Ollama está activo, modelo cargado y memoria de la gráfica), **Servidores** (tus VPS: encendido, ping y si responde la web de n8n), **Proyectos recientes** (tus carpetas con Git: rama, cambios y abrir en VS Code con un clic) y **notas**. |
 | **Programas de Windows** | Doble clic en un `.exe` o `.msi` y se abre con Wine. Si falla, te explica que pruebes con Bottles. |
@@ -97,6 +97,12 @@ interfaz/
 ├── aplicaciones/   ← lanzadores (.desktop)
 └── systemd/        ← temporizador del modo claro/oscuro automático
 ```
+
+## Novedades (1-dic, tarde): barras como las del Mac
+
+- **Barra de arriba** fina (28 px) y esmerilada, sin bordes: logo de Aurora monocromo (su menú), **nombre de la app activa en negrita** (al pulsarlo: ocultar, maximizar, cerrar, forzar salida), sus menús (Archivo, Edición…), y a la derecha solo iconos finos del color del texto (notificaciones, portapapeles, wifi, sonido, batería), **lupa** (buscar), **Auraxia** (mariposa monocroma) y la fecha. Sin la flechita de iconos ocultos.
+- **Dock** como el del Mac: cristal muy redondeado, iconos más grandes y juntos, un **punto** bajo las apps abiertas y una **rayita** antes de Descargas y Papelera.
+- **Widgets**: se colocan solo la primera vez; si quitas o mueves alguno, ya no vuelven al reiniciar ni al reinstalar. Para recolocarlos todos: `AURORA_WIDGETS=1 ./instalar.sh --solo interfaz`.
 
 ## Novedades (1-dic): más cerca de la maqueta v5
 

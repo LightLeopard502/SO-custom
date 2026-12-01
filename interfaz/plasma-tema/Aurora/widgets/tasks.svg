@@ -8,7 +8,7 @@
 <rect id="normal-right" x="43" y="3" width="3" height="40" fill="#000" fill-opacity="0" />
 <rect id="normal-bottomleft" x="0" y="43" width="3" height="7" fill="#000" fill-opacity="0" />
 <rect id="normal-bottomright" x="43" y="43" width="3" height="7" fill="#000" fill-opacity="0" />
-<g id="normal-bottom"><rect x="54" y="43" width="54" height="7" fill="#000" fill-opacity="0"/><rect class="ColorScheme-Text" x="77.5" y="45" width="7" height="3.2" rx="1.6" fill="currentColor" fill-opacity="0.45"/></g>
+<g id="normal-bottom"><rect x="54" y="43" width="54" height="7" fill="#000" fill-opacity="0"/><rect class="ColorScheme-Text" x="79" y="45" width="4" height="4" rx="2" fill="currentColor" fill-opacity="0.45"/></g>
 <rect id="normal-hint-stretch-borders" x="112" y="0" width="1" height="1" fill="#000" fill-opacity="0" />
 <rect id="minimized-topleft" x="0" y="60" width="3" height="3" fill="#000" fill-opacity="0" />
 <rect id="minimized-top" x="3" y="60" width="40" height="3" fill="#000" fill-opacity="0" />
@@ -18,7 +18,7 @@
 <rect id="minimized-right" x="43" y="63" width="3" height="40" fill="#000" fill-opacity="0" />
 <rect id="minimized-bottomleft" x="0" y="103" width="3" height="7" fill="#000" fill-opacity="0" />
 <rect id="minimized-bottomright" x="43" y="103" width="3" height="7" fill="#000" fill-opacity="0" />
-<g id="minimized-bottom"><rect x="54" y="103" width="54" height="7" fill="#000" fill-opacity="0"/><rect class="ColorScheme-Text" x="77.5" y="105" width="7" height="3.2" rx="1.6" fill="currentColor" fill-opacity="0.3"/></g>
+<g id="minimized-bottom"><rect x="54" y="103" width="54" height="7" fill="#000" fill-opacity="0"/><rect class="ColorScheme-Text" x="79" y="105" width="4" height="4" rx="2" fill="currentColor" fill-opacity="0.3"/></g>
 <rect id="minimized-hint-stretch-borders" x="112" y="60" width="1" height="1" fill="#000" fill-opacity="0" />
 <rect id="focus-topleft" x="0" y="120" width="3" height="3" fill="#000" fill-opacity="0" />
 <rect id="focus-top" x="3" y="120" width="40" height="3" fill="#000" fill-opacity="0" />
@@ -28,7 +28,7 @@
 <rect id="focus-right" x="43" y="123" width="3" height="40" fill="#000" fill-opacity="0" />
 <rect id="focus-bottomleft" x="0" y="163" width="3" height="7" fill="#000" fill-opacity="0" />
 <rect id="focus-bottomright" x="43" y="163" width="3" height="7" fill="#000" fill-opacity="0" />
-<g id="focus-bottom"><rect x="54" y="163" width="54" height="7" fill="#000" fill-opacity="0"/><rect class="ColorScheme-Text" x="77.5" y="165" width="7" height="3.2" rx="1.6" fill="currentColor" fill-opacity="0.95"/></g>
+<g id="focus-bottom"><rect x="54" y="163" width="54" height="7" fill="#000" fill-opacity="0"/><rect class="ColorScheme-Text" x="79" y="165" width="4" height="4" rx="2" fill="currentColor" fill-opacity="0.95"/></g>
 <rect id="focus-hint-stretch-borders" x="112" y="120" width="1" height="1" fill="#000" fill-opacity="0" />
 <rect id="attention-topleft" x="0" y="180" width="3" height="3" fill="#000" fill-opacity="0" />
 <rect id="attention-top" x="3" y="180" width="40" height="3" fill="#000" fill-opacity="0" />
@@ -38,7 +38,7 @@
 <rect id="attention-right" x="43" y="183" width="3" height="40" fill="#000" fill-opacity="0" />
 <rect id="attention-bottomleft" x="0" y="223" width="3" height="7" fill="#000" fill-opacity="0" />
 <rect id="attention-bottomright" x="43" y="223" width="3" height="7" fill="#000" fill-opacity="0" />
-<g id="attention-bottom"><rect x="54" y="223" width="54" height="7" fill="#000" fill-opacity="0"/><rect class="ColorScheme-NeutralText" x="77.5" y="225" width="7" height="3.2" rx="1.6" fill="currentColor" fill-opacity="1.0"/></g>
+<g id="attention-bottom"><rect x="54" y="223" width="54" height="7" fill="#000" fill-opacity="0"/><rect class="ColorScheme-NeutralText" x="79" y="225" width="4" height="4" rx="2" fill="currentColor" fill-opacity="1.0"/></g>
 <rect id="attention-hint-stretch-borders" x="112" y="180" width="1" height="1" fill="#000" fill-opacity="0" />
 <rect id="progress-topleft" x="0" y="240" width="3" height="3" fill="#000" fill-opacity="0" />
 <rect id="progress-top" x="3" y="240" width="40" height="3" fill="#000" fill-opacity="0" />

@@ -31,6 +31,40 @@ _aurora_copiar_dir() {
     ejecutar sudo chmod -R a+rX "$destino"
 }
 
+# Iconos de la barra (wifi, sonido, notificaciones, portapapeles...) finos y del color del texto,
+# como en el Mac: Papirus los trae en gris claro (pensados para barras oscuras) y en una barra clara
+# se ven apagados. Para cada uno que exista también en Brisa, Aurora usa el de Brisa, que Plasma
+# pinta del color del texto (oscuro en modo claro, claro en modo oscuro).
+_aurora_iconos_barra() {
+    local dst=/usr/local/share/icons/Aurora papirus=/usr/share/icons/Papirus brisa=/usr/share/icons/breeze
+    [[ -d "$papirus" && -d "$brisa" ]] || return 0
+    if [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
+        ejecutar "enlazar los iconos de la barra de Brisa en $dst/*/panel"; return 0
+    fi
+    local t n f nombre b
+    for t in 16 22 24; do
+        sudo install -d -m 0755 "$dst/${t}x${t}/panel"
+        for f in "$papirus/${t}x${t}/panel/"*.svg; do
+            [[ -e "$f" ]] || continue
+            nombre="$(basename "$f")"
+            for b in "$brisa/status/$t/$nombre" "$brisa/actions/$t/$nombre" "$brisa/status/22/$nombre" "$brisa/actions/22/$nombre" "$brisa/actions/24/$nombre"; do
+                if [[ -f "$b" ]]; then sudo ln -sfn "$b" "$dst/${t}x${t}/panel/$nombre"; break; fi
+            done
+        done
+        # y los iconos «-symbolic» de estado (portapapeles, wifi, sonido...) también de Brisa
+        for f in "$brisa/status/$t/"*-symbolic.svg; do
+            [[ -e "$f" && ! -e "$dst/${t}x${t}/panel/$(basename "$f")" ]] && sudo ln -sfn "$f" "$dst/${t}x${t}/panel/$(basename "$f")"
+        done
+        n="$(find "$dst/${t}x${t}/panel" -type l | wc -l)"
+    done
+    if ! grep -q "22x22/panel" "$dst/index.theme"; then
+        sudo sed -i 's|^Directories=\(.*\)$|Directories=\1,16x16/panel,22x22/panel,24x24/panel|' "$dst/index.theme"
+        printf '\n[16x16/panel]\nSize=16\nContext=Status\nType=Fixed\n\n[22x22/panel]\nSize=22\nContext=Status\nType=Fixed\n\n[24x24/panel]\nSize=24\nContext=Status\nType=Fixed\n' \
+            | sudo tee -a "$dst/index.theme" >/dev/null
+    fi
+    ok "Iconos de la barra: finos y del color del texto ($n)"
+}
+
 # kwriteconfig6 con el modo simulación respetado
 _kw() { ejecutar kwriteconfig6 "$@"; }
 
@@ -263,6 +297,7 @@ modulo_interfaz() {
     ejecutar sudo install -m 0644 "$AURORA_SRC"/colores/*.colors /usr/local/share/color-schemes/
     ejecutar sudo install -m 0644 "$AURORA_SRC"/aplicaciones/*.desktop /usr/local/share/applications/
     ejecutar sudo install -m 0755 "$AURORA_SRC"/bin/* /usr/local/bin/
+    _aurora_iconos_barra
     ejecutar sudo gtk-update-icon-cache -f -q /usr/local/share/icons/Aurora || true
 
     # 3) Librería de Claude para el modo «Nube» de Auraxia (entorno aparte, no toca el Python del sistema)
@@ -407,7 +442,7 @@ FIN
 
     # 10) Iconos de Aurora en las apps del dock y lista del dock
     info "Dock con tus apps..."
-    local lanzadores=() par clave candidatos app
+    local lanzadores=() finales=() par clave candidatos app
     local -a dock=(
         "files|org.kde.dolphin.desktop"
         "apps|aurora-apps.desktop"
@@ -417,7 +452,7 @@ FIN
         "term|org.kde.konsole.desktop"
         "code|code.desktop code_code.desktop com.visualstudio.code.desktop"
         "office|libreoffice-startcenter.desktop"
-        "music|vlc.desktop org.kde.elisa.desktop"
+        "music|com.spotify.Client.desktop spotify.desktop vlc.desktop org.kde.elisa.desktop"
         "game|steam.desktop"
         "settings|systemsettings.desktop"
         "down|aurora-descargas.desktop"
@@ -427,8 +462,13 @@ FIN
         clave="${par%%|*}"; candidatos="${par#*|}"
         # shellcheck disable=SC2086
         if app="$(_aurora_buscar_app $candidatos)"; then
-            [[ "$app" == aurora-* || "$app" == auraxia.desktop ]] || _aurora_icono_app "$app" "aurora-$clave"
-            lanzadores+=("applications:$app")
+            [[ "$app" == aurora-* || "$app" == auraxia.desktop || "$app" == *[Ss]potify* ]] || _aurora_icono_app "$app" "aurora-$clave"
+            if [[ "$clave" == down || "$clave" == trash ]]; then
+                # tras la rayita del dock, como Descargas y Papelera en el Mac
+                finales+=("\"file:///usr/local/share/applications/$app\"")
+            else
+                lanzadores+=("applications:$app")
+            fi
         elif [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
             lanzadores+=("applications:${candidatos%% *}")
         else
@@ -437,6 +477,8 @@ FIN
     done
     local lista_js
     lista_js="$(IFS=,; echo "${lanzadores[*]}")"; lista_js="\"$lista_js\""
+    local finales_js
+    finales_js="$(IFS=,; echo "${finales[*]}")"
 
     # 11) Barra superior, dock, fondo y widgets (se aplica dentro de Plasma)
     local js="$HOME/.local/share/aurora/disposicion.js"
@@ -453,6 +495,7 @@ FIN
             info "Widgets: se respetan los que tienes ahora (no se vuelven a colocar)."
         fi
         sed -e "s|__LANZADORES__|$lista_js|" \
+            -e "s|__FINALES__|$finales_js|" \
             -e "s|__FONDO__|file:///usr/local/share/wallpapers/Aurora|" \
             -e "s|__WIDGETS__|$poner_widgets|" \
             "$AURORA_SRC/plasma/disposicion.js" >"$js"
@@ -529,6 +572,9 @@ FIN
 # Deja preparado que la disposición se aplique sola la próxima vez que entres
 # Reinicia plasmashell (barra, dock y escritorio) y espera a que vuelva
 _aurora_reiniciar_escritorio() {
+    # Plasma guarda el tamaño y la posición de las barras unos segundos después de crearlas:
+    # si se reinicia antes, se pierden (barra gruesa y dock pequeño)
+    sleep 6
     if systemctl --user is-active --quiet plasma-plasmashell.service 2>/dev/null; then
         systemctl --user restart plasma-plasmashell.service
     else

@@ -46,8 +46,11 @@ PlasmoidItem {
         }
         Kirigami.Icon {
             anchors.centerIn: parent
-            width: Math.round(parent.height * 0.62); height: width
+            width: Math.round(parent.height * 0.6); height: width
             source: "aurora-logo"
+            // monocromo, del color del texto (como la manzana del Mac)
+            isMask: true
+            color: Kirigami.Theme.textColor
         }
     }
 
