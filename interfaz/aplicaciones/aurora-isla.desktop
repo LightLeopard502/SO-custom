@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Isla dinámica
+Comment=La pastilla de la barra de arriba: música, avisos, descargas y Auraxia
+Exec=aurora-isla
+Icon=aurora-logo
+NoDisplay=true
+X-KDE-autostart-phase=2
+OnlyShowIn=KDE;

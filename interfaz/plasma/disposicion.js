@@ -18,6 +18,7 @@ barra.location = "top";
 barra.height = 2 * Math.ceil(gridUnit * 1.6 / 2);
 barra.floating = false;
 barra.hiding = "none";
+try { barra.opacity = "translucent"; } catch (e) {}
 try { barra.lengthMode = "fill"; } catch (e) {}
 
 var menu = barra.addWidget("org.kde.plasma.kickoff");
@@ -51,6 +52,7 @@ dock.height = 2 * Math.ceil(gridUnit * 4.2 / 2);   // iconos de 48 px, como en M
 dock.floating = true;
 dock.hiding = "none";
 dock.alignment = "center";
+try { dock.opacity = "translucent"; } catch (e) {}   // cristal con desenfoque, como en Mac
 try { dock.lengthMode = "fit"; } catch (e) {}
 
 var tareas = dock.addWidget("org.kde.plasma.icontasks");

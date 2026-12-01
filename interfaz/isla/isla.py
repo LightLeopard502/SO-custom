@@ -1,0 +1,484 @@
+#!/usr/bin/env python3
+"""Isla dinámica de Aurora.
+
+Pastilla negra en el centro de la barra de arriba que crece cuando pasa algo:
+  - música (cualquier reproductor: Spotify, Chrome, VLC...) con controles al pasar el ratón
+  - volumen cuando lo cambias
+  - descargas en curso (carpeta Descargas) y «Descarga completa»
+  - Auraxia pensando / respuesta lista
+  - tus servidores (VPS / n8n) cuando se caen o vuelven
+  - avisos propios:  aurora-isla aviso "Título" "Texto"
+
+Los avisos normales de las apps siguen saliendo en la esquina (tienen botones,
+respuestas, etc.). Configuración: ~/.config/aurora/isla.conf
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+DIR = Path(__file__).resolve().parent
+NOMBRE_SOCKET = f"aurora-isla-{os.getuid()}"
+CONF = Path.home() / ".config" / "aurora" / "isla.conf"
+TEMPORALES = (".crdownload", ".part", ".download", ".partial", ".opdownload")
+
+
+# ----------------------------------------------------------------- utilidades
+def leer_conf():
+    conf = {"MOSTRAR_EN_REPOSO": "1", "MUSICA": "1", "VOLUMEN": "1", "DESCARGAS": "1",
+            "SERVIDORES": "1", "IA": "1"}
+    try:
+        for linea in CONF.read_text().splitlines():
+            if "=" in linea and not linea.lstrip().startswith("#"):
+                k, v = linea.split("=", 1)
+                conf[k.strip()] = v.strip()
+    except FileNotFoundError:
+        CONF.parent.mkdir(parents=True, exist_ok=True)
+        CONF.write_text(
+            "# Isla dinámica de Aurora (1 = sí, 0 = no). Cambia y ejecuta: aurora-isla reiniciar\n"
+            + "".join(f"{k}={v}\n" for k, v in conf.items()))
+    return conf
+
+
+def enviar(msg):
+    """Manda un mensaje a la isla que ya está en marcha. Devuelve True si había isla."""
+    from PyQt6.QtNetwork import QLocalSocket
+    s = QLocalSocket()
+    s.connectToServer(NOMBRE_SOCKET)
+    if not s.waitForConnected(300):
+        return False
+    s.write((json.dumps(msg, ensure_ascii=False) + "\n").encode())
+    s.flush()
+    s.waitForBytesWritten(300)
+    s.disconnectFromServer()
+    return True
+
+
+def carpeta_descargas():
+    try:
+        r = subprocess.run(["xdg-user-dir", "DOWNLOAD"], capture_output=True, text=True, timeout=2)
+        p = Path(r.stdout.strip())
+        if r.stdout.strip() and p.is_dir() and p != Path.home():
+            return p
+    except Exception:
+        pass
+    for n in ("Descargas", "Downloads"):
+        if (Path.home() / n).is_dir():
+            return Path.home() / n
+    return None
+
+
+def tam_legible(b):
+    for u in ("B", "KB", "MB", "GB"):
+        if b < 1024 or u == "GB":
+            return f"{b:.0f} {u}" if u in ("B", "KB") else f"{b:.1f} {u}".replace(".", ",")
+        b /= 1024
+
+
+# ----------------------------------------------------------------- la isla
+def main_isla():
+    if os.environ.get("XDG_SESSION_TYPE") == "wayland" or os.environ.get("WAYLAND_DISPLAY"):
+        wayland = True
+        # Superficie «layer-shell»: encima de la barra, debajo de juegos/vídeos a pantalla completa
+        os.environ.setdefault("QT_WAYLAND_SHELL_INTEGRATION", "layer-shell")
+    else:
+        wayland = False
+
+    from PyQt6.QtCore import (QObject, QProcess, QRect, QTimer, QUrl, pyqtProperty, pyqtSignal,
+                              pyqtSlot)
+    from PyQt6.QtGui import QGuiApplication, QRegion
+    from PyQt6.QtNetwork import QLocalServer
+    from PyQt6.QtQml import QQmlApplicationEngine
+
+    conf = leer_conf()
+    activo = lambda k: conf.get(k, "1") != "0"  # noqa: E731
+
+    class Isla(QObject):
+        cambio = pyqtSignal()
+
+        def __init__(self):
+            super().__init__()
+            self._estado = "reposo"
+            self._musica = {}
+            self._aviso = {}
+            self._volumen = {"valor": 0, "silencio": False}
+            self._descarga = {}
+            self._ia = {}
+            self.ventana = None
+            self.base_musica = False      # hay música (sonando o pausada hace poco)
+            self.pausa_desde = 0
+            self.descargando = False
+            self.ia_pensando = False
+            self.temporal_fin = 0         # hasta cuándo dura el estado temporal actual
+            self.temporal = None
+            self.reloj = QTimer(self, interval=250, timeout=self._tic)
+            self.reloj.start()
+
+        # --- propiedades para QML
+        @pyqtProperty(str, notify=cambio)
+        def estado(self):
+            return self._estado
+
+        @pyqtProperty("QVariantMap", notify=cambio)
+        def musica(self):
+            return self._musica
+
+        @pyqtProperty("QVariantMap", notify=cambio)
+        def aviso(self):
+            return self._aviso
+
+        @pyqtProperty("QVariantMap", notify=cambio)
+        def volumen(self):
+            return self._volumen
+
+        @pyqtProperty("QVariantMap", notify=cambio)
+        def descarga(self):
+            return self._descarga
+
+        @pyqtProperty("QVariantMap", notify=cambio)
+        def ia(self):
+            return self._ia
+
+        @pyqtProperty(bool, constant=True)
+        def mostrarEnReposo(self):
+            return activo("MOSTRAR_EN_REPOSO")
+
+        # --- decidir qué se ve
+        def temporal_(self, estado, seg):
+            self.temporal = estado
+            self.temporal_fin = time.time() + seg
+            self._decidir()
+
+        def _tic(self):
+            if self.temporal and time.time() > self.temporal_fin:
+                self.temporal = None
+            if self.base_musica and not self._musica.get("sonando") and time.time() - self.pausa_desde > 12:
+                self.base_musica = False
+            self._decidir()
+
+        def _decidir(self):
+            if self.temporal:
+                nuevo = self.temporal
+            elif self.ia_pensando:
+                nuevo = "ia"
+            elif self.descargando:
+                nuevo = "descarga"
+            elif self.base_musica:
+                nuevo = "musica"
+            else:
+                nuevo = "reposo"
+            if nuevo != self._estado:
+                self._estado = nuevo
+                self.cambio.emit()
+
+        # --- acciones desde QML
+        @pyqtSlot(str)
+        def accion(self, que):
+            if que in ("play-pause", "next", "previous"):
+                subprocess.Popen(["playerctl", que], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            elif que == "abrir-descarga" and self._descarga.get("ruta"):
+                subprocess.Popen(["xdg-open", self._descarga["ruta"]])
+                self.temporal = None
+            elif que == "abrir-auraxia":
+                subprocess.Popen(["auraxia", "--mostrar"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                self.temporal = None
+            elif que == "cerrar":
+                self.temporal = None
+            self._decidir()
+
+        @pyqtSlot(int, int, int, int)
+        def zona(self, x, y, w, h):
+            """Solo la pastilla recibe el ratón; el resto de la ventana deja pasar los clics."""
+            if self.ventana is not None:
+                self.ventana.setMask(QRegion(QRect(x, y, max(w, 1), max(h, 1))))
+
+        @pyqtSlot(result=int)
+        def posicion(self):
+            try:
+                r = subprocess.run(["playerctl", "position"], capture_output=True, text=True, timeout=1)
+                return int(float(r.stdout.strip() or 0))
+            except Exception:
+                return 0
+
+        # --- mensajes de otros programas (Auraxia, aurora-isla aviso...)
+        def mensaje(self, m):
+            tipo = m.get("tipo")
+            if tipo == "aviso":
+                self._aviso = {"titulo": m.get("titulo", ""), "texto": m.get("texto", ""),
+                               "color": m.get("color", "#8b5cff"), "icono": m.get("icono", "bolt")}
+                self.cambio.emit()
+                self.temporal_("aviso", float(m.get("segundos", 4.5)))
+            elif tipo == "ia" and activo("IA"):
+                if m.get("estado") == "pensando":
+                    self.ia_pensando = True
+                    self.ia_desde = time.time()
+                    self._decidir()
+                elif m.get("estado") == "lista":
+                    self.ia_pensando = False
+                    texto = " ".join((m.get("texto") or "Respuesta lista").split())
+                    self._ia = {"texto": texto[:140]}
+                    self.cambio.emit()
+                    self.temporal_("iaLista", 4.5)
+                else:
+                    self.ia_pensando = False
+                    self._decidir()
+
+        # --- música (MPRIS a través de playerctl)
+        def linea_musica(self, linea):
+            p = linea.split("\x1f")
+            if len(p) < 6 or not p[1].strip():
+                self._musica = {}
+                self.base_musica = False
+                self.cambio.emit()
+                self._decidir()
+                return
+            estado, titulo, artista, arte, largo, reproductor = p[:6]
+            sonando = estado == "Playing"
+            try:
+                dur = int(int(largo) / 1_000_000) if largo else 0
+            except ValueError:
+                dur = 0
+            self._musica = {"titulo": titulo, "artista": artista or reproductor.split(".")[0].capitalize(),
+                            "arte": arte, "sonando": sonando, "duracion": dur}
+            if sonando:
+                self.base_musica = True
+            else:
+                self.pausa_desde = time.time()
+            self.cambio.emit()
+            self._decidir()
+
+        # --- volumen (PipeWire / PulseAudio)
+        def leer_volumen(self, mostrar=True):
+            try:
+                v = subprocess.run(["pactl", "get-sink-volume", "@DEFAULT_SINK@"],
+                                   capture_output=True, text=True, timeout=1).stdout
+                s = subprocess.run(["pactl", "get-sink-mute", "@DEFAULT_SINK@"],
+                                   capture_output=True, text=True, timeout=1).stdout
+            except Exception:
+                return
+            m = re.search(r"(\d+)%", v)
+            if not m:
+                return
+            nuevo = {"valor": int(m.group(1)), "silencio": "yes" in s or "sí" in s}
+            if nuevo != self._volumen:
+                cambio_real = bool(self._volumen.get("valor") or self._volumen.get("silencio")) or not mostrar
+                self._volumen = nuevo
+                self.cambio.emit()
+                if mostrar and cambio_real:
+                    self.temporal_("volumen", 1.8)
+
+        # --- descargas (Chrome, Firefox... dejan un archivo temporal mientras descargan)
+        def revisar_descargas(self):
+            d = self.dir_desc
+            if not d:
+                return
+            try:
+                archivos = list(d.iterdir())
+            except OSError:
+                return
+            temporales = [f for f in archivos if f.suffix.lower() in TEMPORALES]
+            if temporales:
+                f = max(temporales, key=lambda x: x.stat().st_mtime if x.exists() else 0)
+                try:
+                    tam = f.stat().st_size
+                except OSError:
+                    tam = 0
+                nombre = f.stem
+                if nombre.lower().startswith(("unconfirmed", "sin confirmar")):
+                    nombre = "archivo"
+                self._descarga = {"nombre": nombre, "tam": tam_legible(tam),
+                                  "cuantas": len(temporales), "ruta": ""}
+                self.descargando = True
+                self.cambio.emit()
+            elif self.descargando:
+                self.descargando = False
+                # el archivo terminado es el más reciente de la carpeta
+                hechos = [f for f in archivos if f.is_file() and not f.name.startswith(".")]
+                if hechos:
+                    f = max(hechos, key=lambda x: x.stat().st_mtime)
+                    if time.time() - f.stat().st_mtime < 15:
+                        self._descarga = {"nombre": f.name, "tam": tam_legible(f.stat().st_size),
+                                          "ruta": str(f), "cuantas": 0}
+                        self.cambio.emit()
+                        self.temporal_("descargaLista", 4.5)
+                self._decidir()
+
+        # --- servidores (los mismos del widget «Servidores»)
+        def servidores_ok(self, salida):
+            try:
+                datos = json.loads(salida)["servidores"]
+            except Exception:
+                return
+            for s in datos:
+                vivo = bool(s.get("ok")) and s.get("web_ok") is not False
+                antes = self.servidores.get(s["nombre"])
+                self.servidores[s["nombre"]] = vivo
+                if antes is None or antes == vivo:
+                    continue
+                if vivo:
+                    self.mensaje({"tipo": "aviso", "titulo": f"{s['nombre']} · vuelve a funcionar",
+                                  "texto": f"Responde otra vez ({s.get('ping', 0)} ms)", "color": "#22c55e",
+                                  "icono": "ok", "segundos": 6})
+                else:
+                    self.mensaje({"tipo": "aviso", "titulo": f"{s['nombre']} · no responde",
+                                  "texto": "Tu servidor o tu n8n no contesta. Échale un vistazo.",
+                                  "color": "#ef4444", "icono": "alerta", "segundos": 8})
+
+    app = QGuiApplication(sys.argv)
+    app.setApplicationName("Isla de Aurora")
+    app.setDesktopFileName("aurora-isla")
+    isla = Isla()
+
+    # ventana
+    motor = QQmlApplicationEngine()
+    motor.rootContext().setContextProperty("isla", isla)
+    motor.rootContext().setContextProperty("enWayland", wayland)
+    motor.load(QUrl.fromLocalFile(str(DIR / ("IslaWayland.qml" if wayland else "IslaX11.qml"))))
+    if not motor.rootObjects():
+        print("No se pudo cargar la isla", file=sys.stderr)
+        return 1
+    ventana = motor.rootObjects()[0]
+    isla.ventana = ventana
+    ventana.show()
+
+    # mensajes de otros programas
+    QLocalServer.removeServer(NOMBRE_SOCKET)
+    servidor = QLocalServer()
+    servidor.listen(NOMBRE_SOCKET)
+
+    def conexion():
+        c = servidor.nextPendingConnection()
+        c.waitForReadyRead(300)
+        for linea in bytes(c.readAll()).decode(errors="replace").splitlines():
+            if linea.strip() == "salir":
+                app.quit()
+            try:
+                isla.mensaje(json.loads(linea))
+            except Exception:
+                pass
+        c.disconnectFromServer()
+
+    servidor.newConnection.connect(conexion)
+
+    # música
+    if activo("MUSICA") and shutil.which("playerctl"):
+        fmt = "\x1f".join(["{{status}}", "{{title}}", "{{artist}}", "{{mpris:artUrl}}",
+                           "{{mpris:length}}", "{{playerName}}"])
+        pm = QProcess(app)
+
+        def leer_pm():
+            while pm.canReadLine():
+                isla.linea_musica(bytes(pm.readLine()).decode(errors="replace").rstrip("\n"))
+
+        pm.readyReadStandardOutput.connect(leer_pm)
+        # si se cierra (p. ej. reinicio del audio), se vuelve a abrir
+        pm.finished.connect(lambda *a: QTimer.singleShot(3000, lambda: pm.start(
+            "playerctl", ["--follow", "metadata", "--format", fmt])))
+        pm.start("playerctl", ["--follow", "metadata", "--format", fmt])
+
+    # volumen
+    if activo("VOLUMEN") and shutil.which("pactl"):
+        isla.leer_volumen(mostrar=False)
+        retraso = QTimer(app, singleShot=True, interval=60, timeout=isla.leer_volumen)
+        pv = QProcess(app)
+
+        def leer_pv():
+            hay = False
+            while pv.canReadLine():
+                if "on sink #" in bytes(pv.readLine()).decode(errors="replace"):
+                    hay = True
+            if hay:
+                retraso.start()
+
+        pv.readyReadStandardOutput.connect(leer_pv)
+        pv.finished.connect(lambda *a: QTimer.singleShot(3000, lambda: pv.start("pactl", ["subscribe"])))
+        pv.start("pactl", ["subscribe"])
+
+    # descargas
+    isla.dir_desc = carpeta_descargas() if activo("DESCARGAS") else None
+    if isla.dir_desc:
+        QTimer(app, interval=1000, timeout=isla.revisar_descargas).start()
+
+    # servidores
+    isla.servidores = {}
+    if activo("SERVIDORES") and shutil.which("aurora-estado"):
+        ps = QProcess(app)
+        ps.finished.connect(lambda *a: isla.servidores_ok(bytes(ps.readAllStandardOutput()).decode()))
+        revisar = lambda: ps.state() == QProcess.ProcessState.NotRunning and ps.start("aurora-estado", ["servidores"])  # noqa: E731
+        QTimer(app, interval=60000, timeout=revisar).start()
+        QTimer.singleShot(5000, revisar)
+
+    # si Auraxia se queda «pensando» mucho rato (se cerró a medias), se quita
+    QTimer(app, interval=5000, timeout=lambda: (
+        isla.ia_pensando and time.time() - getattr(isla, "ia_desde", 0) > 180
+        and isla.mensaje({"tipo": "ia", "estado": "fin"}))).start()
+
+    # al salir, cerrar ordenadamente los procesos que vigilan música y volumen
+    def al_salir():
+        for p in app.findChildren(QProcess):
+            try:
+                p.finished.disconnect()
+            except TypeError:
+                pass
+            p.kill()
+            p.waitForFinished(500)
+    app.aboutToQuit.connect(al_salir)
+
+    return app.exec()
+
+
+# ----------------------------------------------------------------- órdenes
+AYUDA = """Isla dinámica de Aurora
+  aurora-isla                      arranca la isla (se abre sola al entrar)
+  aurora-isla aviso TÍTULO [TEXTO] muestra un aviso en la isla
+  aurora-isla reiniciar            vuelve a arrancarla (tras cambiar ~/.config/aurora/isla.conf)
+  aurora-isla salir                la cierra
+"""
+
+
+def main():
+    a = sys.argv[1:]
+    if a and a[0] in ("-h", "--help", "ayuda"):
+        print(AYUDA)
+        return 0
+    if a and a[0] == "aviso":
+        if len(a) < 2:
+            print(AYUDA)
+            return 1
+        ok = enviar({"tipo": "aviso", "titulo": a[1], "texto": " ".join(a[2:])})
+        if not ok:
+            print("La isla no está en marcha (ábrela con: aurora-isla &)", file=sys.stderr)
+        return 0 if ok else 1
+    if a and a[0] == "ia":
+        enviar({"tipo": "ia", "estado": a[1] if len(a) > 1 else "fin", "texto": " ".join(a[2:])})
+        return 0
+    if a and a[0] in ("salir", "reiniciar"):
+        from PyQt6.QtNetwork import QLocalSocket
+        s = QLocalSocket()
+        s.connectToServer(NOMBRE_SOCKET)
+        if s.waitForConnected(300):
+            s.write(b"salir\n")
+            s.flush()
+            s.waitForBytesWritten(300)
+            s.disconnectFromServer()
+            time.sleep(0.6)
+        if a[0] == "salir":
+            return 0
+        subprocess.Popen([sys.executable, __file__], start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return 0
+    # ¿ya está en marcha?
+    from PyQt6.QtNetwork import QLocalSocket
+    s = QLocalSocket()
+    s.connectToServer(NOMBRE_SOCKET)
+    if s.waitForConnected(200):
+        return 0
+    return main_isla()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

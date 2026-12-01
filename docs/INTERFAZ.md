@@ -8,6 +8,8 @@ Se instala con el módulo `interfaz` (forma parte de `./instalar.sh`, o solo ell
 
 ![Escritorio en modo claro](capturas/2-escritorio-claro.png)
 
+![Isla dinámica con la música abierta](capturas/4-isla-dinamica.png)
+
 > Capturas reales de Kubuntu 26.04 en un entorno de pruebas (en inglés porque ese entorno no tenía el idioma español; en tu PC saldrá en español). Algunas apps del dock eran de prueba.
 
 ---
@@ -19,8 +21,9 @@ Se instala con el módulo `interfaz` (forma parte de `./instalar.sh`, o solo ell
 | **Fondo aurora** | Aurora boreal sobre montañas. Tiene versión de día (clara) y de noche (oscura) y cambia sola con el tema. |
 | **Modo claro / oscuro automático** | Claro de 8:00 a 20:00 y oscuro el resto. Cambia colores, ventanas y fondo a la vez. |
 | **Ventanas estilo Mac** | Botones rojo/amarillo/verde a la izquierda (al pasar el ratón se ve ✕ − +), sombra suave y **las 4 esquinas redondeadas en todas las ventanas** (también Chrome, VS Code o Claude), con la forma suave de Apple. |
+| **Isla dinámica** | Pastilla negra en el centro de la barra de arriba que crece con animación cuando pasa algo: **música** de cualquier app (Spotify, Chrome, VLC…) con portada y, al pasar el ratón, controles y barra de progreso; **volumen**; **descargas** en curso y «Descarga completa» (clic para abrir); **Auraxia** pensando y su respuesta (clic para abrirla); y tus **servidores** si se caen o vuelven. Los avisos normales de las apps siguen saliendo en la esquina. |
 | **Barra superior** | Logo (abre el menú de apps), **menú de la app activa** (Archivo, Editar…), Auraxia, iconos del sistema y la fecha y hora. |
-| **Dock** | Flotante, centrado, iconos grandes (propios, diseñados para Aurora) y **sin recuadros**: como en Mac, las apps abiertas solo llevan un puntito debajo (más marcado en la que estás usando). Archivos, Auraxia, Claude, Google Chrome, terminal, VS Code, LibreOffice, VLC, Steam, Ajustes, Descargas y Papelera. Solo aparecen las apps que tengas instaladas. |
+| **Dock** | Flotante, centrado, **translúcido con efecto cristal** (como en Mac), iconos grandes (propios, diseñados para Aurora) y **sin recuadros**: como en Mac, las apps abiertas solo llevan un puntito debajo (más marcado en la que estás usando). Archivos, Auraxia, Claude, Google Chrome, terminal, VS Code, LibreOffice, VLC, Steam, Ajustes, Descargas y Papelera. Solo aparecen las apps que tengas instaladas. |
 | **Auraxia** | La IA del sistema. Modo **Local** (Ollama, gratis y privado) o **Nube** (Claude, más potente, necesita tu clave de la API). Botones rápidos: explicar lo copiado, comando de Linux, escribir un correo, idea de automatización. |
 | **Widgets** | **IA local** (si Ollama está activo, modelo cargado y memoria de la gráfica), **Servidores** (tus VPS: encendido, ping y si responde la web de n8n), **Proyectos recientes** (tus carpetas con Git: rama, cambios y abrir en VS Code con un clic) y **notas**. |
 | **Programas de Windows** | Doble clic en un `.exe` o `.msi` y se abre con Wine. Si falla, te explica que pruebes con Bottles. |
@@ -58,6 +61,9 @@ Se instala con el módulo `interfaz` (forma parte de `./instalar.sh`, o solo ell
 | Usar Auraxia en modo Nube | En Auraxia, botón ⚙ → pega tu clave de la API de Anthropic. Se guarda solo en tu PC. |
 | Cambiar el modelo local de Auraxia | Auraxia → ⚙ → "Modelo local". Antes descárgalo: `ollama pull <modelo>`. |
 | Quitar o añadir apps del dock | Clic derecho en un icono → "Desanclar", o arrastra una app del menú al dock. |
+| Configurar la isla dinámica | Edita `~/.config/aurora/isla.conf` (1 = sí, 0 = no: música, volumen, descargas, servidores, Auraxia y si se ve en reposo) y ejecuta `aurora-isla reiniciar`. |
+| Mandar un aviso a la isla (desde un script o por SSH) | `aurora-isla aviso "Título" "Texto"` |
+| Personalizar el dock | Clic derecho en el dock → **Mostrar opciones del panel**: tamaño, esconderse solo, flotante, opacidad. |
 | Volver al escritorio de antes | `~/.local/share/aurora/copias/<fecha>/restaurar.sh` y cierra sesión. |
 
 ## Limitaciones conocidas (versión 1)
@@ -74,7 +80,8 @@ Se instala con el módulo `interfaz` (forma parte de `./instalar.sh`, o solo ell
 ```
 interfaz/
 ├── auraxia/        ← la app de Auraxia (Python + Qt) y el logo de la mariposa
-├── bin/            ← comandos: auraxia, aurora-tema, aurora-exe, aurora-estado (datos de los widgets)
+├── bin/            ← comandos: auraxia, aurora-tema, aurora-exe, aurora-estado, aurora-isla
+├── isla/           ← la isla dinámica (Python + QML)
 ├── colores/        ← esquemas de color AuroraClaro y AuroraOscuro
 ├── ventanas/       ← bordes de ventana estilo Mac (generados con herramientas/generar-ventanas.py)
 ├── iconos/Aurora/  ← iconos propios del dock (el resto viene de Papirus)

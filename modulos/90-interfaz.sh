@@ -127,7 +127,7 @@ _aurora_copia_seguridad() {
     mkdir -p "$copia"
     local f
     for f in kdeglobals kwinrc plasma-org.kde.plasma.desktop-appletsrc plasmashellrc kglobalshortcutsrc \
-             mimeapps.list kscreenlockerrc dolphinrc klipperrc plasmarc; do
+             mimeapps.list kscreenlockerrc dolphinrc klipperrc plasmarc plasmaparc; do
         [[ -f "$HOME/.config/$f" ]] && cp -a "$HOME/.config/$f" "$copia/"
     done
     cat >"$copia/restaurar.sh" <<'FIN'
@@ -135,6 +135,8 @@ _aurora_copia_seguridad() {
 # Vuelve a dejar el escritorio como estaba antes de instalar Aurora.
 cd "$(dirname "$0")" || exit 1
 systemctl --user disable --now aurora-tema.timer 2>/dev/null
+rm -f "$HOME/.config/autostart/aurora-isla.desktop"; aurora-isla salir 2>/dev/null
+[[ -f plasmaparc ]] || rm -f "$HOME/.config/plasmaparc"
 for f in *; do [[ "$f" == restaurar.sh ]] || cp -a "$f" "$HOME/.config/$f"; done
 echo "Listo. Cierra sesión y vuelve a entrar para ver el escritorio anterior."
 FIN
@@ -171,7 +173,9 @@ modulo_interfaz() {
 
     # 1) Paquetes necesarios
     instalar_apt fonts-inter fonts-jetbrains-mono papirus-icon-theme kwin-style-aurorae \
-                 python3-pyqt6 python3-venv kdialog libnotify-bin xdg-utils git fonts-noto-color-emoji
+                 python3-pyqt6 python3-venv kdialog libnotify-bin xdg-utils git fonts-noto-color-emoji \
+                 python3-pyqt6.qtqml python3-pyqt6.qtquick qml6-module-org-kde-layershell \
+                 qml6-module-qtquick-shapes playerctl pulseaudio-utils xdg-user-dirs
 
     # 2) Archivos de Aurora en el sistema (para todos los usuarios del PC)
     info "Copiando temas, iconos, fondo, widgets y Auraxia..."
@@ -179,6 +183,7 @@ modulo_interfaz() {
         /usr/local/share/color-schemes /usr/local/share/aurorae/themes /usr/local/share/icons \
         /usr/local/share/wallpapers /usr/local/share/plasma/plasmoids /usr/local/share/plasma/desktoptheme
     _aurora_copiar_dir "$AURORA_SRC/auraxia" "$AURORA_DST/auraxia"
+    _aurora_copiar_dir "$AURORA_SRC/isla" "$AURORA_DST/isla"
     _aurora_copiar_dir "$AURORA_SRC/iconos/Aurora" /usr/local/share/icons/Aurora
     _aurora_copiar_dir "$AURORA_SRC/fondos/Aurora" /usr/local/share/wallpapers/Aurora
     _aurora_copiar_dir "$AURORA_SRC/ventanas/AuroraClaro" /usr/local/share/aurorae/themes/AuroraClaro
@@ -344,12 +349,32 @@ modulo_interfaz() {
         _aurora_disposicion_al_entrar "$js"
     fi
 
-    # 12) Colores según la hora + recargar ventanas
+    # 12) Isla dinámica (música, volumen, descargas, Auraxia, servidores)
+    info "Isla dinámica en la barra de arriba..."
+    if [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
+        ejecutar "crear ~/.config/autostart/aurora-isla.desktop"
+    else
+        mkdir -p "$HOME/.config/autostart"
+        cp "$AURORA_SRC/aplicaciones/aurora-isla.desktop" "$HOME/.config/autostart/aurora-isla.desktop"
+    fi
+    # El volumen ya lo enseña la isla: se quita el aviso de volumen de Plasma para que no salga doble
+    _kw --file plasmaparc --group General --key VolumeOsd false
+    _kw --file plasmaparc --group General --key MuteOsd false
+
+    # 13) Colores según la hora + recargar ventanas
     ejecutar /usr/local/bin/aurora-tema forzar || true
     ejecutar qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
 
+    # La isla se arranca al final, cuando la barra y las ventanas ya se han recolocado
+    if [[ "${MODO_SIMULAR:-0}" == "0" ]] && qdbus6 org.kde.plasmashell /PlasmaShell >/dev/null 2>&1; then
+        /usr/local/bin/aurora-isla salir >/dev/null 2>&1 || true
+        setsid sh -c 'sleep 3; exec /usr/local/bin/aurora-isla' >/dev/null 2>&1 < /dev/null &
+        ok "Isla dinámica en marcha"
+    fi
+
     ok "Interfaz Aurora instalada"
     aviso "Cierra sesión y vuelve a entrar para que los atajos y las fuentes queden perfectos."
+    info "Isla dinámica: música, volumen, descargas y Auraxia. Prueba: aurora-isla aviso \"Hola\" \"Soy la isla\""
     info "Atajos: Super+Espacio Auraxia · Alt+Espacio buscar · Super+E archivos · Super+V portapapeles"
     info "        Super+flechas colocar ventanas · Ctrl+Shift+Esc tareas · Super+Shift+S captura"
     info "Modo claro/oscuro: automático (8:00-20:00). Para cambiarlo: aurora-tema claro | oscuro | auto"

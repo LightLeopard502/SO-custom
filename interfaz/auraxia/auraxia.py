@@ -9,6 +9,7 @@ Auraxia: el asistente de IA del sistema.
 Atajo: Super + Espacio. Esc la esconde. Solo hay una ventana a la vez.
 """
 import json
+import re
 import os
 import sys
 import threading
@@ -97,6 +98,20 @@ def modelos_ollama():
 
 
 # ---------------------------------------------------------------- motores de IA
+def avisar_isla(estado, texto=""):
+    """Cuenta a la isla dinámica qué hace Auraxia (si la isla no está, no pasa nada)."""
+    try:
+        s = QLocalSocket()
+        s.connectToServer(f"aurora-isla-{os.getuid()}")
+        if s.waitForConnected(150):
+            s.write((json.dumps({"tipo": "ia", "estado": estado, "texto": texto}, ensure_ascii=False) + "\n").encode())
+            s.flush()
+            s.waitForBytesWritten(150)
+            s.disconnectFromServer()
+    except Exception:
+        pass
+
+
 class Motor(QObject):
     trozo = pyqtSignal(str)
     fin = pyqtSignal()
@@ -425,6 +440,7 @@ class Auraxia(QWidget):
         self.ocupado = True
         self.b_enviar.setEnabled(False)
         self._pintar(pensando=True)
+        avisar_isla("pensando")
         self.motor.preguntar(dict(self.conf), list(self.historial))
 
     def _pintar(self, pensando=False):
@@ -446,6 +462,12 @@ class Auraxia(QWidget):
 
     def _fin(self):
         self.historial.append({"role": "assistant", "content": self.respuesta or "_(sin respuesta)_"})
+        # en la isla: «lista» con el principio de la respuesta (solo si no la estás viendo ya)
+        if self.isVisible() and self.isActiveWindow():
+            avisar_isla("fin")
+        else:
+            limpio = re.sub(r"[*_#`>\[\]]", "", self.respuesta).strip()
+            avisar_isla("lista", limpio.split("\n")[0][:140])
         self.ocupado = False
         self.b_enviar.setEnabled(True)
         self._pintar()
@@ -458,6 +480,7 @@ class Auraxia(QWidget):
             fallida = self.historial.pop()["content"]
             self.entrada.setText(fallida)
         self.ocupado = False
+        avisar_isla("fin")
         self.b_enviar.setEnabled(True)
         partes = [f"**Tú:** {m['content']}" if m["role"] == "user" else m["content"] for m in self.historial]
         if fallida:
@@ -520,7 +543,7 @@ def main():
     s = QLocalSocket()
     s.connectToServer(NOMBRE_SOCKET)
     if s.waitForConnected(300):
-        s.write(b"alternar")
+        s.write(b"mostrar" if "--mostrar" in sys.argv else b"alternar")
         s.flush()
         s.waitForBytesWritten(300)
         return 0
@@ -538,8 +561,11 @@ def main():
     def nueva_conexion():
         c = servidor.nextPendingConnection()
         c.waitForReadyRead(300)
-        c.readAll()
-        w.alternar()
+        orden = bytes(c.readAll())
+        if orden == b"mostrar":
+            w.mostrar()
+        else:
+            w.alternar()
         c.disconnectFromServer()
 
     servidor.newConnection.connect(nueva_conexion)
