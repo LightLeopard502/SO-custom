@@ -38,7 +38,7 @@ Item {
     // Pequeña (24 px) cabe dentro de la barra de arriba, en el centro, como la isla del Mac;
     // al abrirse crece hacia abajo por encima de todo.
     readonly property var tam: ({
-        "reposo":        [112, 24, 12],
+        "reposo":        [168, 24, 12],
         "reposoEncima":  [290, 24, 12],
         "musica":        [300, 24, 12],
         "musicaGrande":  [470, 170, 36],
