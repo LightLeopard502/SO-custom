@@ -45,6 +45,16 @@ FIN
 fallocate -l 2G "$R/swapfile"; chmod 600 "$R/swapfile"; mkswap -q "$R/swapfile"
 echo aurora-prueba >"$R/etc/hostname"
 
+if [[ -n "${ARREGLOS_REPO:-}" ]]; then
+    # SOLO PRUEBA: aplica al disco los arreglos del repositorio que aún no están en la ISO,
+    # para comprobarlos sin construir otra ISO.
+    echo "== Aplicando arreglos pendientes del repositorio (vista previa)"
+    install -m 0755 "$ARREGLOS_REPO/interfaz/bin/aurora-disposicion" "$R/usr/local/bin/aurora-disposicion"
+    printf '[Desktop Entry]\nType=Application\nName=Aurora: primera configuración\nExec=/usr/local/bin/aurora-disposicion\nX-KDE-autostart-phase=2\nNoDisplay=true\n' \
+        >"$R/etc/skel/.config/autostart/aurora-disposicion.desktop"
+    ln -sf /etc/systemd/system/ollama.service "$R/etc/systemd/system/multi-user.target.wants/ollama.service"
+fi
+
 echo "== Usuario, idioma y paquetes (como Calamares)"
 cat >"$R/root/paso.sh" <<FIN
 set -e

@@ -621,7 +621,7 @@ _aurora_disposicion_al_entrar() {
 [Desktop Entry]
 Type=Application
 Name=Aurora: primera configuración
-Exec=sh -c 'rm -f "$auto"; for i in \$(seq 30); do qdbus6 org.kde.plasmashell /PlasmaShell >/dev/null 2>&1 && break; sleep 1; done; qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "\$(cat "$js")"; sleep 3; qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "\$(cat "$(dirname "$js")/widgets.js")"; touch "$(dirname "$js")/widgets-colocados"; aurora-tema forzar'
+Exec=/usr/local/bin/aurora-disposicion
 X-KDE-autostart-phase=2
 NoDisplay=true
 FIN

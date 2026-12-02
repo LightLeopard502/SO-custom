@@ -47,11 +47,15 @@ echo "Archivos en el initrd: $(wc -l < "$OUT/diag-initrd-lista.txt")"
 grep -E "scripts/casper|conf/uuid|casper-helpers|bin/casper|squashfs.ko|overlay.ko|isofs.ko|sr_mod|ahci" "$OUT/diag-initrd-lista.txt" | head -30
 rm -f "$QMP" "$OUT/serie.sock"
 qemu-system-x86_64 -machine q35,accel=kvm -cpu host -smp 4 -m 8192 -display none \
-  -kernel "$OUT/vmlinuz" -initrd "$OUT/initrd" -append "boot=casper console=ttyS0,115200 debug --- " \
+  -kernel "$OUT/vmlinuz" -initrd "$OUT/initrd" -vga std -device qemu-xhci -device usb-tablet -append "boot=casper console=ttyS0,115200 --- quiet splash" \
   -drive "file=$ISO,media=cdrom,if=none,id=cd,readonly=on" -device ide-cd,drive=cd \
   -serial "unix:$OUT/serie.sock,server,nowait" -qmp "unix:$QMP,server,nowait" >"$OUT/qemu-diag.log" 2>&1 &
 QEMU_PID=$!
-python3 "$DIR/leer-serie.py" "$OUT/serie.sock" "$OUT/diag-serie-live.log" 150
+python3 "$DIR/leer-serie.py" "$OUT/serie.sock" "$OUT/diag-serie-live.log" 250 &
+LECTOR=$!
+sleep 140; foto 00a-live-con-boot-casper
+sleep 100; foto 00b-live-con-boot-casper-2
+wait "$LECTOR"
 parar
 echo "--- consola serie del arranque live (lo último) ---"
 sed 's/\x1b\[[0-9;]*[a-zA-Z]//g' "$OUT/diag-serie-live.log" | grep -aiE "casper|squash|cdrom|mount|panic|error|fail|unable|not found|initramfs|sr0|overlay|Reached target|login" | tail -60
@@ -68,7 +72,7 @@ sleep 60;  foto 04-live-escritorio-2
 parar
 
 echo "=== 2. Instalación en disco virtual"
-if ! bash "$DIR/instalar-en-disco.sh" "$ISO" "$OUT/disco.img" > "$OUT/instalacion.log" 2>&1; then
+if ! ARREGLOS_REPO="$(dirname "$(dirname "$DIR")")" bash "$DIR/instalar-en-disco.sh" "$ISO" "$OUT/disco.img" > "$OUT/instalacion.log" 2>&1; then
     tail -40 "$OUT/instalacion.log"; echo "FALLO: la instalación en el disco virtual no terminó"; exit 1
 fi
 tail -25 "$OUT/instalacion.log"

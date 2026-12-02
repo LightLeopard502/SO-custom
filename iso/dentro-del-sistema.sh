@@ -44,6 +44,18 @@ paso "Actualizando Kubuntu (también el núcleo) y driver de NVIDIA (RTX 4060)"
 apt-get -y -q -o Dpkg::Options::=--force-confold full-upgrade
 NUCLEO="$(ls /lib/modules | sort -V | tail -1)"
 echo "Núcleo del sistema: $NUCLEO"
+# Núcleos viejos fuera (el de la ISO original): solo queda el nuevo.
+# Solo se quitan los paquetes linux-* cuyo nombre acaba en «-<versión vieja>», nada más
+# (en la versión anterior un patrón demasiado amplio se llevó por delante el driver de NVIDIA).
+for k in /lib/modules/*; do
+    k="$(basename "$k")"; [[ "$k" == "$NUCLEO" ]] && continue
+    viejos="$(dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' 'linux-*' 2>/dev/null \
+              | awk -v k="-$k" '$1 ~ /^.i/ && substr($2, length($2)-length(k)+1) == k {print $2}')"
+    echo "Núcleo viejo $k: ${viejos:-sin paquetes}"
+    [[ -n "$viejos" ]] && apt-get purge -y -q $viejos
+    rm -rf "/lib/modules/$k"
+done
+
 # Para las RTX 40 NVIDIA recomienda la versión «open» de los módulos. Se elige la más nueva que
 # tenga módulos precompilados y firmados por Ubuntu (funcionan con Secure Boot, sin DKMS).
 NV=""
@@ -54,13 +66,17 @@ done
 [[ -n "$NV" ]] || { echo "ERROR: no hay driver de NVIDIA precompilado para $NUCLEO"; exit 1; }
 echo "Driver NVIDIA elegido: $NV (open, precompilado y firmado)"
 apt-get install -y -q "linux-modules-nvidia-$NV-open-generic" "nvidia-driver-$NV-open"
+apt-mark manual "linux-modules-nvidia-$NV-open-generic" "nvidia-driver-$NV-open" >/dev/null
 if dpkg -l 'nvidia-dkms-*' 2>/dev/null | grep -q '^ii'; then echo "AVISO: se ha instalado DKMS (no debería)"; fi
-# Núcleos viejos fuera (el de la ISO original): solo queda el nuevo
-for k in /lib/modules/*; do
-    k="$(basename "$k")"; [[ "$k" == "$NUCLEO" ]] && continue
-    apt-get purge -y -q $(dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' "*$k*" 2>/dev/null | awk '$1 ~ /^.i/{print $2}') || true
-    rm -rf "/lib/modules/$k"
-done
+comprobar_nvidia() {   # El driver tiene que seguir instalado; si no, la construcción se para
+    local p
+    for p in "nvidia-driver-$NV-open" "linux-modules-nvidia-$NV-open-$NUCLEO" "nvidia-utils-$NV"; do
+        dpkg-query -W -f='${db:Status-Abbrev}' "$p" 2>/dev/null | grep -q '^ii' \
+            || { echo "ERROR: falta $p (el driver de NVIDIA se ha quitado: $1)"; exit 1; }
+    done
+    echo "Driver NVIDIA $NV presente ($1)"
+}
+comprobar_nvidia "tras instalarlo"
 
 # --- 2) SO-custom completo con un usuario temporal -------------------------------------
 paso "Copiando SO-custom a $DESTINO"
@@ -134,6 +150,8 @@ install -m 0755 "$DESTINO/iso/sistema/aurora-primer-arranque" /usr/local/sbin/au
 install -m 0644 "$DESTINO/iso/sistema/aurora-primer-arranque.service" /etc/systemd/system/
 install -m 0644 "$DESTINO/iso/sistema/aurora-flatpak-pendientes.service" /etc/systemd/system/
 systemctl enable aurora-primer-arranque.service aurora-flatpak-pendientes.service
+# Ollama: su instalador no puede activar el servicio dentro de la construcción (no hay systemd en marcha)
+if [[ -f /etc/systemd/system/ollama.service ]]; then systemctl enable ollama.service; else echo "AVISO: no está el servicio de Ollama"; fi
 install -m 0755 "$DESTINO/iso/sistema/aurora-bienvenida" /usr/local/bin/aurora-bienvenida
 install -m 0644 "$DESTINO/iso/sistema/aurora-bienvenida.desktop" /usr/local/share/applications/
 install -d /etc/skel/.config/autostart
@@ -151,6 +169,7 @@ if [[ -f /etc/calamares/modules/users.conf ]] && ! grep -q 'name: docker' /etc/c
         /etc/calamares/modules/users.conf
 fi
 # Arranque de la sesión live con el núcleo nuevo (lo copia construir-iso.sh a la ISO)
+comprobar_nvidia "al final"
 update-initramfs -u -k "$NUCLEO"
 
 # --- 5) Limpieza ---------------------------------------------------------------------------

@@ -150,7 +150,14 @@ cp "$CHROOT/var/log/aurora-modulos-con-fallos" "$SALIDA/MODULOS-CON-FALLOS.txt" 
 sed -e 's/Try or Install Kubuntu/Probar o instalar Aurora/' \
     -e 's/Kubuntu (safe graphics)/Aurora (gráficos básicos)/' \
     -e 's/Try or Install Kubuntu (safe graphics)/Probar o instalar Aurora (gráficos básicos)/' \
+    -e 's|\(linux[[:space:]]\+/casper/vmlinuz\)\([[:space:]]\)|\1 boot=casper\2|' \
     "$TRABAJO/iso-orig/grub.cfg" >"$TRABAJO/nuevo/boot/grub/grub.cfg"
+# El initrd nuevo (hecho dentro del sistema) no lleva «BOOT=casper» de serie como el
+# original: sin «boot=casper» el arranque live se queda en «(initramfs)».
+if grep -E '^\s*linux\s+/casper/vmlinuz' "$TRABAJO/nuevo/boot/grub/grub.cfg" | grep -vq 'boot=casper'; then
+    fallo "Alguna entrada del menú de arranque no tiene boot=casper"
+fi
+grep -E '^\s*linux\s' "$TRABAJO/nuevo/boot/grub/grub.cfg"
 
 # --- 6) Crear la ISO nueva (con el mismo arranque UEFI/BIOS que la original) --------
 paso "6/6 Creando la ISO de Aurora"
