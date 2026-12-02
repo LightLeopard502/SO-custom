@@ -25,8 +25,9 @@ PlasmoidItem {
     TaskManager.VirtualDesktopInfo { id: escritorios }
     TaskManager.ActivityInfo { id: actividades }
 
+    readonly property var modeloApps: modeloTareas
     TaskManager.TasksModel {
-        id: tareas
+        id: modeloTareas
         virtualDesktop: escritorios.currentDesktop
         screenGeometry: Plasmoid.containment.screenGeometry
         activity: actividades.currentActivity
@@ -48,8 +49,8 @@ PlasmoidItem {
     Connections {
         target: Plasmoid.configuration
         function onLaunchersChanged() {
-            if (tareas.launcherList.join("|") !== Plasmoid.configuration.launchers.join("|"))
-                tareas.launcherList = Plasmoid.configuration.launchers
+            if (modeloTareas.launcherList.join("|") !== Plasmoid.configuration.launchers.join("|"))
+                modeloTareas.launcherList = Plasmoid.configuration.launchers
         }
     }
     // Comprobación al arrancar: si hay apps fijadas guardadas pero el modelo sale vacío, se le vuelven
@@ -60,15 +61,15 @@ PlasmoidItem {
         property int intentos: 0
         onTriggered: {
             var guardadas = Plasmoid.configuration.launchers || []
-            console.warn("aurora-dock: filas=" + tareas.count + " lanzadores=" + tareas.launcherCount
-                         + " lista=" + tareas.launcherList.length + " guardadas=" + guardadas.length
+            console.warn("aurora-dock: filas=" + modeloTareas.count + " lanzadores=" + modeloTareas.launcherCount
+                         + " lista=" + modeloTareas.launcherList.length + " guardadas=" + guardadas.length
                          + " actividad=" + actividades.currentActivity)
-            if (tareas.count === 0 && guardadas.length > 0 && intentos < 3) {
+            if (modeloTareas.count === 0 && guardadas.length > 0 && intentos < 3) {
                 intentos++
-                tareas.recargando = true
-                tareas.launcherList = []
-                tareas.launcherList = guardadas
-                tareas.recargando = false
+                modeloTareas.recargando = true
+                modeloTareas.launcherList = []
+                modeloTareas.launcherList = guardadas
+                modeloTareas.recargando = false
                 restart()
             }
         }
@@ -83,33 +84,33 @@ PlasmoidItem {
     Timer { interval: 5000; running: true; repeat: true; triggeredOnStart: true
         onTriggered: exe.connectSource("sh -c '[ -n \"$(ls -A ~/.local/share/Trash/files 2>/dev/null)\" ] && echo si || echo no' # aurora-papelera-llena") }
 
-    function indice(i) { return tareas.makeModelIndex(i) }
-    function dato(i, rol) { return tareas.data(indice(i), rol) }
+    function indice(i) { return modeloTareas.makeModelIndex(i) }
+    function dato(i, rol) { return modeloTareas.data(indice(i), rol) }
 
     function activar(i, item) {
         var idx = indice(i)
         var A = TaskManager.AbstractTasksModel
         if (dato(i, A.IsLauncher) === true) {         // no está abierta: abrirla (y rebotar)
-            tareas.requestActivate(idx)
+            modeloTareas.requestActivate(idx)
             dock.rebotar(i)
             return
         }
         if (dato(i, A.IsGroupParent) === true) {      // varias ventanas: ir pasando por ellas
-            var n = tareas.rowCount(idx), lista = []
-            for (var j = 0; j < n; ++j) lista.push(tareas.makeModelIndex(i, j))
+            var n = modeloTareas.rowCount(idx), lista = []
+            for (var j = 0; j < n; ++j) lista.push(modeloTareas.makeModelIndex(i, j))
             for (var k = 0; k < lista.length; ++k) {
-                if (tareas.data(lista[k], A.IsActive) === true) {
-                    tareas.requestActivate(lista[(k + 1) % lista.length]); return
+                if (modeloTareas.data(lista[k], A.IsActive) === true) {
+                    modeloTareas.requestActivate(lista[(k + 1) % lista.length]); return
                 }
             }
-            tareas.requestActivate(idx)
+            modeloTareas.requestActivate(idx)
             return
         }
         // una ventana: si ya está delante, se minimiza (como en el Mac al pulsar otra vez)
         if (dato(i, A.IsActive) === true && dato(i, A.IsMinimized) !== true)
-            tareas.requestToggleMinimized(idx)
+            modeloTareas.requestToggleMinimized(idx)
         else
-            tareas.requestActivate(idx)
+            modeloTareas.requestActivate(idx)
     }
 
     fullRepresentation: Item {
@@ -121,7 +122,7 @@ PlasmoidItem {
         Dock {
             id: dock
             anchors.fill: parent
-            tareas: tareas
+            tareas: root.modeloApps
             oscuro: root.oscuro
             base: Plasmoid.configuration.tamano
             aumento: Plasmoid.configuration.lupa ? Plasmoid.configuration.aumento : 1.0
@@ -138,22 +139,22 @@ PlasmoidItem {
             }
             onClic: (i, boton, item) => {
                 if (boton === Qt.LeftButton) root.activar(i, item)
-                else if (boton === Qt.MiddleButton) { tareas.requestNewInstance(root.indice(i)); dock.rebotar(i) }
+                else if (boton === Qt.MiddleButton) { modeloTareas.requestNewInstance(root.indice(i)); dock.rebotar(i) }
                 else if (boton === Qt.RightButton) menu.abrir(i, item)
             }
             onClicExtra: (id) => {
                 if (id === "descargas") exe.connectSource("sh -c 'xdg-open \"$(xdg-user-dir DOWNLOAD)\"'")
                 else if (id === "papelera") exe.connectSource("xdg-open trash:/")
             }
-            onMover: (desde, hasta) => { tareas.move(desde, hasta); tareas.syncLaunchers() }
+            onMover: (desde, hasta) => { modeloTareas.move(desde, hasta); modeloTareas.syncLaunchers() }
             // dónde está cada icono: la animación de minimizar (lámpara mágica) va hacia él.
             // (Plasma 6 cambió esta función: se prueba la forma nueva y, si no, la antigua)
             onPublicar: (i, item) => {
                 if (!item) return
-                try { tareas.requestPublishDelegateGeometry(root.indice(i), item) }
+                try { modeloTareas.requestPublishDelegateGeometry(root.indice(i), item) }
                 catch (e) {
                     var p = item.mapToGlobal(0, 0)
-                    try { tareas.requestPublishDelegateGeometry(root.indice(i), Qt.rect(p.x, p.y, item.width, item.height), item) } catch (e2) {}
+                    try { modeloTareas.requestPublishDelegateGeometry(root.indice(i), Qt.rect(p.x, p.y, item.width, item.height), item) } catch (e2) {}
                 }
             }
         }
@@ -176,17 +177,17 @@ PlasmoidItem {
             openRelative()
         }
         PlasmaExtras.MenuItem { id: nueva; text: "Nueva ventana"; icon: "window-new"
-            onClicked: tareas.requestNewInstance(root.indice(menu.i)) }
+            onClicked: modeloTareas.requestNewInstance(root.indice(menu.i)) }
         PlasmaExtras.MenuItem { id: fijar; text: "Mantener en el Dock"; icon: "window-pin"
             onClicked: {
                 var A = TaskManager.AbstractTasksModel
                 if (root.dato(menu.i, A.HasLauncher) === true)
-                    tareas.requestRemoveLauncher(root.dato(menu.i, A.LauncherUrlWithoutIcon))
+                    modeloTareas.requestRemoveLauncher(root.dato(menu.i, A.LauncherUrlWithoutIcon))
                 else
-                    tareas.requestAddLauncher(root.dato(menu.i, A.LauncherUrl))
+                    modeloTareas.requestAddLauncher(root.dato(menu.i, A.LauncherUrl))
             } }
         PlasmaExtras.MenuItem { separator: true }
         PlasmaExtras.MenuItem { id: cerrar; text: "Salir"; icon: "application-exit"
-            onClicked: tareas.requestClose(root.indice(menu.i)) }
+            onClicked: modeloTareas.requestClose(root.indice(menu.i)) }
     }
 }

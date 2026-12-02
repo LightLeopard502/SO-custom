@@ -25,6 +25,8 @@ Item {
     signal publicar(int indice, var item)  // para que la animación de minimizar vaya al icono
 
     readonly property int n: repe.count
+    Timer { interval: 3000; running: true
+        onTriggered: console.warn("aurora-dock: iconos=" + repe.count + " modelo=" + (dock.tareas ? dock.tareas.count : "nulo")) }
     readonly property int nExtras: extras.length
     readonly property int nTotal: n + (nExtras > 0 ? nExtras + 1 : 0)
     readonly property real anchoBase: relleno * 2 + n * base + (nExtras > 0 ? anchoRaya + nExtras * base : 0)
