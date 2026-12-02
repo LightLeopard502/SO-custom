@@ -104,6 +104,7 @@ interfaz/
 
 ## Novedades (2-dic, noche): estilos de iconos y cristal unificado
 
+- **Ventana «Aspecto»** (en Aplicaciones > Sistema, o escribe «asp» en el buscador): modo claro/oscuro/automático con sus horas, estilo y color de los iconos, y dock. Todo sin terminal.
 - **Estilos de iconos** como en el Mac: `aurora-iconos normal`, `aurora-iconos tintado [color]` (violeta, azul, cian, verde, rosa, naranja, rojo, grafito o #RRGGBB) y `aurora-iconos cristal`. Cada uno tiene versión clara y oscura y sigue al modo del sistema.
 - **Cristal unificado**: ventanas emergentes de la barra (radio 18), widgets (radio 22) y bocadillos con las mismas esquinas, borde y transparencia.
 

@@ -93,6 +93,7 @@ FORZADAS = {
     "code": "Desarrollo", "vscode": "Desarrollo", "docker": "Desarrollo", "postman": "Desarrollo",
     "dbeaver": "Desarrollo", "filezilla": "Internet", "bottles": "Utilidades", "wine": "Utilidades",
     "org.kde.konsole": "Utilidades", "org.kde.dolphin": "Utilidades", "systemsettings": "Sistema",
+    "aurora-aspecto": "Sistema",
 }
 
 
@@ -306,6 +307,7 @@ ACCIONES_SERIE = [
     ("nota", "Nueva nota de texto", "document-new", "nota", True),
     ("cap", "Captura de una zona de la pantalla", "spectacle", "captura", False),
     ("tema", "Cambiar entre modo claro y oscuro", "preferences-desktop-theme", "tema", False),
+    ("asp", "Aspecto (modo, iconos y dock)", "aurora-settings", "aspecto", False),
     ("des", "Abrir la carpeta Descargas", "folder-download", "descargas", False),
     ("vps", "Conectar con mi VPS (SSH)", "network-server", "vps", False),
     ("bl", "Bloquear la pantalla", "system-lock-screen", "bloquear", False),
@@ -642,6 +644,7 @@ def principal(oculto, primera=""):
                 "nota": lambda: self._nota(texto),
                 "captura": lambda: abrir(["spectacle", "-r"]),
                 "tema": lambda: abrir(["aurora-tema", "alternar"]),
+                "aspecto": lambda: abrir(["aurora-aspecto"]),
                 "descargas": lambda: abrir(["xdg-open", str(Path.home() / "Descargas")]
                                            if (Path.home() / "Descargas").is_dir() else ["xdg-open", str(Path.home())]),
                 "vps": self._vps,

@@ -289,6 +289,7 @@ modulo_interfaz() {
     _aurora_copiar_dir "$AURORA_SRC/isla" "$AURORA_DST/isla"
     _aurora_copiar_dir "$AURORA_SRC/movil" "$AURORA_DST/movil"
     _aurora_copiar_dir "$AURORA_SRC/apps" "$AURORA_DST/apps"
+    _aurora_copiar_dir "$AURORA_SRC/aspecto" "$AURORA_DST/aspecto"
     # Iconos vectoriales (SVG): nítidos a cualquier tamaño. «AuroraOscuro» = placas oscuras para el modo oscuro
     _aurora_copiar_dir "$AURORA_SRC/iconos/Aurora" /usr/local/share/icons/Aurora
     _aurora_copiar_dir "$AURORA_SRC/iconos/AuroraOscuro" /usr/local/share/icons/AuroraOscuro
