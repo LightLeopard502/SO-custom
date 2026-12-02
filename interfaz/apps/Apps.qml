@@ -42,8 +42,9 @@ Item {
     }
 
     // curvas de animación de Aurora (las mismas en todo el sistema)
-    component Suave: NumberAnimation { duration: 240; easing.type: Easing.OutCubic }
-    component Muelle: NumberAnimation { duration: 420; easing.type: Easing.OutBack; easing.overshoot: 0.9 }
+    // misma familia de movimientos que el dock y la isla: rápidos, suaves y casi sin rebote
+    component Suave: NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
+    component Muelle: NumberAnimation { duration: 320; easing.type: Easing.OutBack; easing.overshoot: 0.6 }
 
     function abrir(m, pestana) {
         modo = m
@@ -157,7 +158,7 @@ Item {
         Item {
             anchors.fill: parent
             opacity: raiz.abierto ? 1 : 0
-            Behavior on opacity { Suave { duration: 220 } }
+            Behavior on opacity { Suave { duration: raiz.abierto ? 220 : 160 } }
             Rectangle { anchors.fill: parent; color: "#0b0d1a" }
             Image {
                 id: fondo
@@ -180,8 +181,9 @@ Item {
             anchors.fill: parent
             opacity: raiz.abierto ? 1 : 0
             scale: raiz.abierto ? 1 : 1.05
-            Behavior on opacity { Suave { duration: 220 } }
-            Behavior on scale { Suave { duration: 300 } }
+            // al abrir, los iconos se asientan desde un poco más grandes; al cerrar, todo va más rápido
+            Behavior on opacity { Suave { duration: raiz.abierto ? 220 : 150 } }
+            Behavior on scale { Suave { duration: raiz.abierto ? 280 : 170 } }
 
             // ---- buscador
             Rectangle {
@@ -621,8 +623,8 @@ Item {
             opacity: raiz.abierto ? 1 : 0
             scale: raiz.abierto ? 1 : 0.96
             transformOrigin: Item.Top
-            Behavior on opacity { Suave { duration: 180 } }
-            Behavior on scale { Muelle { duration: 360 } }
+            Behavior on opacity { Suave { duration: raiz.abierto ? 160 : 120 } }
+            Behavior on scale { Muelle { duration: 300 } }
             Behavior on height { Suave { duration: 220 } }
 
             RectangularShadow {

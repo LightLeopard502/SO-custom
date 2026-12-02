@@ -68,8 +68,8 @@ Item {
                            : vista === "reposo" && nPuntos ? [112 + nPuntos * 12, 24, 12]
                            : (tam[vista] || tam["reposo"])
 
-    // muelle con un pequeño rebote, como en el iPhone
-    component Muelle: NumberAnimation { duration: 560; easing.type: Easing.OutBack; easing.overshoot: 1.25 }
+    // muelle con un rebote muy ligero (cambia de forma rápido y se asienta sin bailar)
+    component Muelle: NumberAnimation { duration: 400; easing.type: Easing.OutBack; easing.overshoot: 0.7 }
 
     // brillo violeta del borde mientras Auraxia piensa
     Item { id: brillo; property real v: 0
@@ -103,9 +103,10 @@ Item {
         scale: zonaRaton.hovered && vista !== "musicaGrande" ? 1.04 : 1
         Behavior on width { Muelle {} }
         Behavior on height { Muelle {} }
-        Behavior on radius { NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
-        Behavior on opacity { NumberAnimation { duration: raiz.oculta ? 380 : 160; easing.type: Easing.OutCubic } }
-        Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        Behavior on radius { NumberAnimation { duration: 360; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: raiz.oculta ? 260 : 140; easing.type: Easing.InOutQuad } }
+        // como la lupa del dock: entra en 80 ms y sale en 110 ms, curva suave en los dos extremos
+        Behavior on scale { NumberAnimation { duration: pastilla.scale < 1.02 ? 80 : 110; easing.type: Easing.InOutQuad } }
 
         // Zona que recibe el ratón: al cambiar, se agranda al momento a lo que va a ocupar
         // y se ajusta al tamaño final cuando acaba la animación.
@@ -120,7 +121,7 @@ Item {
                 zonaFinal.restart()
             }
         }
-        Timer { id: zonaFinal; interval: 650; onTriggered: pastilla.ponerZona(raiz.t[0], raiz.t[1]) }
+        Timer { id: zonaFinal; interval: 450; onTriggered: pastilla.ponerZona(raiz.t[0], raiz.t[1]) }
         Component.onCompleted: zonaFinal.start()
 
         HoverHandler { id: zonaRaton }
@@ -146,9 +147,10 @@ Item {
             anchors.fill: parent
             visible: opacity > 0
             opacity: raiz.capa === nombre ? 1 : 0
-            scale: raiz.capa === nombre ? 1 : 0.92
-            Behavior on opacity { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
-            Behavior on scale { NumberAnimation { duration: 380; easing.type: Easing.OutBack } }
+            scale: raiz.capa === nombre ? 1 : 0.96
+            // el contenido nuevo entra cuando la cápsula ya va por la mitad; el viejo se va enseguida
+            Behavior on opacity { NumberAnimation { duration: raiz.capa === nombre ? 200 : 110; easing.type: Easing.InOutQuad } }
+            Behavior on scale { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
         }
         component Texto: Text {
             color: "white"; font.family: "Inter"; font.pixelSize: 13; font.weight: Font.Medium
