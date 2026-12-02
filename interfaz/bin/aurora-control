@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""aurora-control — lo que usa el Centro de control de la barra de arriba.
+
+  aurora-control estado          -> todo en JSON (volumen, brillo, red, Bluetooth, No molestar, música...)
+  aurora-control volumen 0-100   -> pone el volumen
+  aurora-control mudo            -> silencia / quita el silencio
+  aurora-control brillo 0-100    -> brillo de la pantalla (también monitores externos si lo permiten)
+  aurora-control wifi            -> enciende / apaga el Wi-Fi
+  aurora-control bluetooth       -> enciende / apaga el Bluetooth
+  aurora-control no-molestar     -> activa / quita «No molestar»
+  aurora-control tema            -> cambia entre modo claro y oscuro
+  aurora-control musica play|siguiente|anterior|abrir
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+QDBUS = shutil.which("qdbus6") or shutil.which("qdbus") or "qdbus6"
+BRILLO = ("org.kde.ScreenBrightness", "/org/kde/ScreenBrightness")
+
+
+def sh(*orden, t=2):
+    try:
+        return subprocess.run(orden, capture_output=True, text=True, timeout=t).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def lanzar(*orden):
+    try:
+        subprocess.Popen(orden, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError:
+        pass
+
+
+# --- sonido ----------------------------------------------------------------------------------
+def volumen():
+    s = sh("wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@")
+    m = re.search(r"([\d.]+)", s)
+    if m:
+        return round(float(m.group(1)) * 100), "MUTED" in s
+    s = sh("pactl", "get-sink-volume", "@DEFAULT_SINK@")
+    m = re.search(r"(\d+)%", s)
+    return (int(m.group(1)) if m else 0), sh("pactl", "get-sink-mute", "@DEFAULT_SINK@").endswith("yes")
+
+
+def poner_volumen(v):
+    v = max(0, min(100, int(v)))
+    if shutil.which("wpctl"):
+        sh("wpctl", "set-volume", "-l", "1.0", "@DEFAULT_AUDIO_SINK@", f"{v / 100:.2f}")
+        if v > 0:
+            sh("wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "0")
+    else:
+        sh("pactl", "set-sink-volume", "@DEFAULT_SINK@", f"{v}%")
+
+
+def mudo():
+    if shutil.which("wpctl"):
+        sh("wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle")
+    else:
+        sh("pactl", "set-sink-mute", "@DEFAULT_SINK@", "toggle")
+
+
+# --- brillo (Plasma 6: org.kde.ScreenBrightness; vale para portátiles y monitores con DDC/CI) ---
+def pantallas():
+    s = sh(QDBUS, *BRILLO, "org.kde.ScreenBrightness.DisplaysDBusNames")
+    return [x for x in s.split() if x]
+
+
+def brillo():
+    for p in pantallas():
+        ruta = f"{BRILLO[1]}/{p}"
+        b = sh(QDBUS, BRILLO[0], ruta, "org.kde.ScreenBrightness.Display.Brightness")
+        mx = sh(QDBUS, BRILLO[0], ruta, "org.kde.ScreenBrightness.Display.MaxBrightness")
+        if b.isdigit() and mx.isdigit() and int(mx) > 0:
+            return round(int(b) * 100 / int(mx))
+    return -1   # este monitor no deja cambiar el brillo desde el PC
+
+
+def poner_brillo(v):
+    v = max(1, min(100, int(v)))
+    for p in pantallas():
+        ruta = f"{BRILLO[1]}/{p}"
+        mx = sh(QDBUS, BRILLO[0], ruta, "org.kde.ScreenBrightness.Display.MaxBrightness")
+        if mx.isdigit():
+            # flags 1 = sin el aviso en pantalla (ya se ve en el deslizador)
+            sh(QDBUS, BRILLO[0], ruta, "org.kde.ScreenBrightness.Display.SetBrightness",
+               str(round(int(mx) * v / 100)), "1")
+
+
+# --- red y Bluetooth ------------------------------------------------------------------------
+def red():
+    r = {"tipo": "ninguna", "nombre": "Sin conexión", "wifi": False, "hayWifi": False}
+    if not shutil.which("nmcli"):
+        return r
+    r["wifi"] = sh("nmcli", "-t", "radio", "wifi") == "enabled"
+    for linea in sh("nmcli", "-t", "-f", "TYPE,STATE,CONNECTION", "device").splitlines():
+        partes = linea.split(":", 2)
+        if len(partes) < 3:
+            continue
+        tipo, estado, con = partes
+        if tipo == "wifi":
+            r["hayWifi"] = True
+        if estado == "connected" and r["tipo"] == "ninguna" and tipo in ("ethernet", "wifi"):
+            r["tipo"] = "cable" if tipo == "ethernet" else "wifi"
+            r["nombre"] = "Cable" if tipo == "ethernet" else con
+    return r
+
+
+def bluetooth():
+    if not shutil.which("bluetoothctl"):
+        return {"hay": False, "on": False}
+    s = sh("bluetoothctl", "show", t=2)
+    if not s or "No default controller" in s:
+        return {"hay": False, "on": False}
+    return {"hay": True, "on": "Powered: yes" in s}
+
+
+# --- No molestar, tema y música --------------------------------------------------------------
+def no_molestar():
+    s = sh(QDBUS, "org.freedesktop.Notifications", "/org/freedesktop/Notifications",
+           "org.freedesktop.Notifications.Inhibited")
+    return s == "true"
+
+
+def oscuro():
+    return "Ahora: oscuro" in sh("aurora-tema", "estado")
+
+
+def musica():
+    if not shutil.which("playerctl"):
+        return {"hay": False}
+    s = sh("playerctl", "metadata", "--format",
+           "{{status}}\t{{xesam:title}}\t{{xesam:artist}}\t{{playerName}}")
+    if not s:
+        return {"hay": False}
+    partes = (s.split("\t") + ["", "", "", ""])[:4]
+    return {"hay": True, "sonando": partes[0] == "Playing", "titulo": partes[1] or "Sin título",
+            "artista": partes[2], "app": partes[3].split(".")[0].capitalize()}
+
+
+def estado():
+    v, m = volumen()
+    return {"vol": v, "mudo": m, "brillo": brillo(), "red": red(), "bt": bluetooth(),
+            "nm": no_molestar(), "oscuro": oscuro(), "musica": musica()}
+
+
+def main():
+    a = sys.argv[1:]
+    orden = a[0] if a else "estado"
+    if orden == "estado":
+        print(json.dumps(estado(), ensure_ascii=False))
+    elif orden == "volumen" and len(a) > 1:
+        poner_volumen(a[1])
+    elif orden == "mudo":
+        mudo()
+    elif orden == "brillo" and len(a) > 1:
+        poner_brillo(a[1])
+    elif orden == "wifi":
+        sh("nmcli", "radio", "wifi", "off" if red()["wifi"] else "on", t=5)
+    elif orden == "bluetooth":
+        sh("bluetoothctl", "power", "off" if bluetooth()["on"] else "on", t=5)
+    elif orden == "no-molestar":
+        # lo lleva la isla (así se mantiene mientras no lo quites y se ve en su menú)
+        try:
+            ok = subprocess.run(["aurora-isla", "accion", "no-molestar"], timeout=3).returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            ok = False
+        if not ok:
+            print("«No molestar» necesita la isla de Aurora en marcha (aurora-isla &)", file=sys.stderr)
+    elif orden == "tema":
+        lanzar("aurora-tema", "alternar")
+    elif orden == "musica" and len(a) > 1:
+        que = {"play": "play-pause", "siguiente": "next", "anterior": "previous"}.get(a[1])
+        if que:
+            sh("playerctl", que)
+        elif a[1] == "abrir":
+            lanzar("aurora-isla", "accion", "abrir-musica")
+    else:
+        print(__doc__.strip())
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

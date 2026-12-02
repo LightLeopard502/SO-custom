@@ -450,7 +450,9 @@ def main_isla():
         # --- mensajes de otros programas (Auraxia, aurora-isla aviso...)
         def mensaje(self, m):
             tipo = m.get("tipo")
-            if tipo == "aviso":
+            if tipo == "accion":     # lo usa el Centro de control (aurora-control): no molestar, etc.
+                self.accion(str(m.get("que", "")))
+            elif tipo == "aviso":
                 self.avisar(m.get("titulo", ""), m.get("texto", ""), m.get("icono", "bolt"),
                             m.get("color", "#8b5cff"), float(m.get("segundos", 4.5)))
             elif tipo == "progreso" and activo("TAREAS"):
@@ -785,6 +787,8 @@ def main():
     if a and a[0] in ("ajustes", "calendario"):
         import ajustes
         return ajustes.main(a[0])
+    if a and a[0] == "accion" and len(a) > 1:
+        return 0 if enviar({"tipo": "accion", "que": a[1]}) else 1
     if a and a[0] == "ia":
         enviar({"tipo": "ia", "estado": a[1] if len(a) > 1 else "fin", "texto": " ".join(a[2:])})
         return 0

@@ -1,0 +1,313 @@
+import QtQuick
+
+// Centro de control de Aurora (lo de dentro de la ventanita). Solo usa QtQuick, así se puede
+// probar fuera de Plasma. main.qml le pasa los datos (aurora-control estado) y recoge las acciones.
+Item {
+    id: panel
+    property var datos: ({})
+    property bool oscuro: false
+    property color acento: "#8B5CFF"
+    property var ocultos: []          // controles que el usuario ha quitado
+    property bool editando: false
+    signal accion(string que, var valor)
+    signal cambiarOcultos(var lista)
+
+    readonly property color cTexto: oscuro ? "#F2F2FA" : "#1D1D2B"
+    readonly property color cSuave: oscuro ? Qt.rgba(1, 1, 1, 0.55) : Qt.rgba(0, 0, 0, 0.50)
+    readonly property color cTeja: oscuro ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(1, 1, 1, 0.62)
+    readonly property color cBordeTeja: oscuro ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(0, 0, 0, 0.05)
+    readonly property color cApagado: oscuro ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.07)
+
+    readonly property int u: 72        // una casilla
+    readonly property int g: 10        // hueco entre casillas
+    readonly property int ancho: 4 * u + 3 * g
+    implicitWidth: ancho + 28
+    implicitHeight: columna.implicitHeight + 28
+
+    function visible_(id) { return editando || ocultos.indexOf(id) < 0 }
+    function alternarOculto(id) {
+        var l = ocultos.slice()
+        var i = l.indexOf(id)
+        if (i >= 0) l.splice(i, 1); else l.push(id)
+        cambiarOcultos(l)
+    }
+    readonly property var d: datos || ({})
+    readonly property var red: d.red || ({})
+    readonly property var bt: d.bt || ({})
+    readonly property var musica: d.musica || ({})
+
+    // ---------- piezas ----------
+    component Icono: Image {
+        property string nombre
+        property bool blanco: panel.oscuro
+        width: 18; height: 18
+        sourceSize: Qt.size(width * 2, height * 2)
+        source: Qt.resolvedUrl("../iconos/" + nombre + (blanco ? "" : "-n") + ".svg")
+        smooth: true
+    }
+
+    // Casilla de cristal. «ident» sirve para quitarla/ponerla en modo edición.
+    component Teja: Rectangle {
+        id: teja
+        property string ident
+        property int columnas: 1
+        property int filas: 1
+        default property alias contenido: dentro.data
+        readonly property bool oculta: panel.ocultos.indexOf(ident) >= 0
+        visible: panel.visible_(ident)
+        width: columnas * panel.u + (columnas - 1) * panel.g
+        height: filas * panel.u + (filas - 1) * panel.g
+        radius: filas === 1 && columnas === 1 ? 20 : 22
+        color: panel.cTeja; border.color: panel.cBordeTeja
+        opacity: panel.editando && oculta ? 0.4 : 1
+        scale: panel.editando ? 0.97 : 1
+        Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
+        Behavior on opacity { NumberAnimation { duration: 180 } }
+        Item { id: dentro; anchors.fill: parent; enabled: !panel.editando }
+        Rectangle {    // − / + en modo edición
+            visible: panel.editando
+            x: -5; y: -5; width: 22; height: 22; radius: 11
+            color: teja.oculta ? "#34C759" : (panel.oscuro ? "#5A5A6A" : "#8E8E9A")
+            border.color: panel.oscuro ? "#2A2A36" : "white"; border.width: 1.5
+            Icono { anchors.centerIn: parent; width: 14; height: 14; blanco: true; nombre: teja.oculta ? "mas" : "menos" }
+            MouseArea { anchors.fill: parent; anchors.margins: -6; onClicked: panel.alternarOculto(teja.ident) }
+        }
+    }
+
+    // Botón redondo de encender/apagar (como los del Mac)
+    component Interruptor: Rectangle {
+        id: bi
+        property bool activo: false
+        property string icono
+        signal pulsado()
+        width: 34; height: 34; radius: 17
+        color: activo ? panel.acento : panel.cApagado
+        Behavior on color { ColorAnimation { duration: 180 } }
+        Icono { anchors.centerIn: parent; nombre: bi.icono; blanco: bi.activo || panel.oscuro }
+        scale: zi.pressed ? 0.9 : 1
+        Behavior on scale { NumberAnimation { duration: 110 } }
+        MouseArea { id: zi; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: bi.pulsado() }
+    }
+
+    // Deslizador gordo con el icono dentro (volumen, brillo)
+    component Deslizador: Item {
+        id: sl
+        property real valor: 0          // 0..100 (lo que llega del sistema)
+        property string icono
+        property string iconoCero: icono
+        signal mover(int v)
+        signal soltar(int v)
+        property real local: valor
+        property bool arrastrando: false
+        onValorChanged: if (!arrastrando && !espera.running) local = valor
+        height: 30
+        Rectangle {
+            id: pista
+            anchors.fill: parent; radius: height / 2
+            color: panel.cApagado; clip: true
+            Rectangle {
+                width: Math.max(pista.height, pista.width * sl.local / 100); height: parent.height; radius: height / 2
+                color: panel.oscuro ? "#F2F2FA" : "white"
+                border.color: panel.oscuro ? "transparent" : Qt.rgba(0, 0, 0, 0.06)
+                Behavior on width { enabled: !sl.arrastrando; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+            }
+            Icono {
+                x: 8; anchors.verticalCenter: parent.verticalCenter; width: 16; height: 16
+                nombre: sl.local <= 0 ? sl.iconoCero : sl.icono; blanco: false
+                opacity: 0.75
+            }
+        }
+        Timer { id: espera; interval: 1200 }     // tras soltar, no hacer caso a datos viejos un momento
+        Timer { id: freno; interval: 90; onTriggered: sl.mover(Math.round(sl.local)) }
+        MouseArea {
+            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+            function pon(x) { sl.local = Math.max(0, Math.min(100, x / width * 100)); if (!freno.running) freno.start() }
+            onPressed: (e) => { sl.arrastrando = true; pon(e.x) }
+            onPositionChanged: (e) => pon(e.x)
+            onReleased: { sl.arrastrando = false; espera.restart(); sl.soltar(Math.round(sl.local)) }
+            onWheel: (e) => { sl.local = Math.max(0, Math.min(100, sl.local + (e.angleDelta.y > 0 ? 5 : -5))); espera.restart(); sl.soltar(Math.round(sl.local)) }
+        }
+    }
+
+    // Casilla pequeña con un icono y su nombre debajo
+    component Atajo: Teja {
+        id: at
+        property string icono
+        property string nombre
+        property bool activo: false
+        signal pulsado()
+        Column {
+            anchors.centerIn: parent; spacing: 6
+            Rectangle {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: 30; height: 30; radius: 15
+                color: at.activo ? panel.acento : "transparent"
+                Behavior on color { ColorAnimation { duration: 180 } }
+                Icono { anchors.centerIn: parent; width: 20; height: 20; nombre: at.icono; blanco: at.activo || panel.oscuro }
+            }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: at.nombre; color: panel.cTexto; font.family: "Inter"; font.pixelSize: 10
+                font.weight: Font.Medium
+            }
+        }
+        MouseArea {
+            anchors.fill: parent; enabled: !panel.editando; cursorShape: Qt.PointingHandCursor
+            onClicked: at.pulsado()
+        }
+    }
+
+    // ---------- distribución ----------
+    Column {
+        id: columna
+        x: 14; y: 14; width: panel.ancho
+        spacing: panel.g
+
+        Row {
+            spacing: panel.g
+            visible: panel.visible_("conexiones") || panel.visible_("musica")
+            // Conexiones: Wi-Fi o cable, y Bluetooth
+            Teja {
+                ident: "conexiones"; columnas: 2; filas: 2
+                Column {
+                    anchors.fill: parent; anchors.margins: 14; spacing: 12
+                    Row {
+                        spacing: 10
+                        Interruptor {
+                            icono: panel.red.tipo === "cable" ? "cable" : "wifi"
+                            activo: panel.red.tipo === "cable" || panel.red.wifi === true
+                            onPulsado: if (panel.red.hayWifi) panel.accion("wifi", "")
+                        }
+                        Column {
+                            anchors.verticalCenter: parent.verticalCenter; width: 70
+                            Text { text: panel.red.tipo === "cable" ? "Red" : "Wi-Fi"; color: panel.cTexto; font.family: "Inter"; font.pixelSize: 12; font.weight: Font.DemiBold }
+                            Text { width: parent.width; elide: Text.ElideRight
+                                text: panel.red.tipo === "ninguna" ? (panel.red.wifi ? "Sin conectar" : "Apagado") : (panel.red.nombre || "")
+                                color: panel.cSuave; font.family: "Inter"; font.pixelSize: 11 }
+                        }
+                    }
+                    Row {
+                        spacing: 10
+                        Interruptor {
+                            icono: "bluetooth"; activo: panel.bt.on === true
+                            opacity: panel.bt.hay ? 1 : 0.45
+                            onPulsado: if (panel.bt.hay) panel.accion("bluetooth", "")
+                        }
+                        Column {
+                            anchors.verticalCenter: parent.verticalCenter
+                            Text { text: "Bluetooth"; color: panel.cTexto; font.family: "Inter"; font.pixelSize: 12; font.weight: Font.DemiBold }
+                            Text { text: !panel.bt.hay ? "No hay" : (panel.bt.on ? "Activado" : "Desactivado")
+                                color: panel.cSuave; font.family: "Inter"; font.pixelSize: 11 }
+                        }
+                    }
+                }
+            }
+            // Música que suena
+            Teja {
+                ident: "musica"; columnas: 2; filas: 2
+                Column {
+                    anchors.fill: parent; anchors.margins: 14; spacing: 4
+                    Rectangle {
+                        width: 40; height: 40; radius: 10
+                        gradient: Gradient {
+                            GradientStop { position: 0; color: panel.musica.hay ? "#C56BFF" : panel.cApagado }
+                            GradientStop { position: 1; color: panel.musica.hay ? "#5B6CFF" : panel.cApagado }
+                        }
+                        Icono { anchors.centerIn: parent; width: 20; height: 20; nombre: "musica"; blanco: panel.musica.hay || panel.oscuro }
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: panel.accion("musica", "abrir") }
+                    }
+                    Item { width: 1; height: 4 }
+                    Text { width: parent.width; elide: Text.ElideRight
+                        text: panel.musica.hay ? panel.musica.titulo : "Nada sonando"
+                        color: panel.cTexto; font.family: "Inter"; font.pixelSize: 12; font.weight: Font.DemiBold }
+                    Text { width: parent.width; elide: Text.ElideRight
+                        text: panel.musica.hay ? (panel.musica.artista || panel.musica.app) : "Spotify, Chrome…"
+                        color: panel.cSuave; font.family: "Inter"; font.pixelSize: 11 }
+                    Item { width: 1; height: 4 }
+                    Row {
+                        spacing: 14; opacity: panel.musica.hay ? 1 : 0.4
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        Repeater {
+                            model: [["anterior", "anterior"], [panel.musica.sonando ? "pausa" : "play", "play"], ["siguiente", "siguiente"]]
+                            Item {
+                                required property var modelData
+                                width: 22; height: 22
+                                Icono { anchors.centerIn: parent; nombre: parent.modelData[0]; width: parent.modelData[1] === "play" ? 20 : 17; height: width }
+                                MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor
+                                    onClicked: panel.accion("musica", parent.modelData[1]) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Row {
+            spacing: panel.g
+            visible: panel.visible_("nomolestar") || panel.visible_("tema") || panel.visible_("captura")
+            Teja {
+                id: tejaNm
+                ident: "nomolestar"; columnas: 2
+                Row {
+                    anchors.verticalCenter: parent.verticalCenter; x: 14; spacing: 10
+                    Interruptor { icono: "luna"; activo: panel.d.nm === true; onPulsado: panel.accion("no-molestar", "") }
+                    Column {
+                        anchors.verticalCenter: parent.verticalCenter
+                        Text { text: "No molestar"; color: panel.cTexto; font.family: "Inter"; font.pixelSize: 12; font.weight: Font.DemiBold }
+                        Text { text: panel.d.nm ? "Activado" : "Desactivado"; color: panel.cSuave; font.family: "Inter"; font.pixelSize: 11 }
+                    }
+                }
+            }
+            Atajo { ident: "tema"; icono: "contraste"; nombre: panel.d.oscuro ? "Oscuro" : "Claro"; activo: panel.d.oscuro === true
+                onPulsado: panel.accion("tema", "") }
+            Atajo { ident: "captura"; icono: "camara"; nombre: "Captura"; onPulsado: panel.accion("captura", "") }
+        }
+
+        Teja {
+            ident: "brillo"; columnas: 4; height: 62
+            visible: panel.visible_("brillo") && (panel.editando || (panel.d.brillo !== undefined && panel.d.brillo >= 0))
+            Text { x: 14; y: 8; text: "Pantalla"; color: panel.cTexto; font.family: "Inter"; font.pixelSize: 12; font.weight: Font.DemiBold }
+            Deslizador {
+                x: 12; y: 26; width: parent.width - 24
+                icono: "sol"; valor: Math.max(0, panel.d.brillo || 0)
+                onMover: (v) => panel.accion("brillo", Math.max(1, v)); onSoltar: (v) => panel.accion("brillo", Math.max(1, v))
+            }
+        }
+
+        Teja {
+            ident: "sonido"; columnas: 4; height: 62
+            Text { x: 14; y: 8; text: "Sonido"; color: panel.cTexto; font.family: "Inter"; font.pixelSize: 12; font.weight: Font.DemiBold }
+            Text { anchors.right: parent.right; anchors.rightMargin: 14; y: 8
+                text: panel.d.mudo ? "Silenciado" : Math.round(panel.d.vol || 0) + " %"
+                color: panel.cSuave; font.family: "Inter"; font.pixelSize: 11
+                MouseArea { anchors.fill: parent; anchors.margins: -6; cursorShape: Qt.PointingHandCursor; onClicked: panel.accion("mudo", "") } }
+            Deslizador {
+                x: 12; y: 26; width: parent.width - 24
+                icono: panel.d.mudo ? "mudo" : "altavoz"; iconoCero: "mudo"
+                valor: panel.d.mudo ? 0 : (panel.d.vol || 0)
+                onMover: (v) => panel.accion("volumen", v); onSoltar: (v) => panel.accion("volumen", v)
+            }
+        }
+
+        Row {
+            spacing: panel.g
+            visible: panel.visible_("aspecto") || panel.visible_("bloquear") || panel.visible_("movil") || panel.visible_("ajustes")
+            Atajo { ident: "aspecto"; icono: "paleta"; nombre: "Aspecto"; onPulsado: panel.accion("abrir", "aurora-aspecto") }
+            Atajo { ident: "movil"; icono: "movil"; nombre: "Mi móvil"; onPulsado: panel.accion("abrir", "aurora-movil") }
+            Atajo { ident: "bloquear"; icono: "candado"; nombre: "Bloquear"; onPulsado: panel.accion("abrir", "loginctl lock-session") }
+            Atajo { ident: "ajustes"; icono: "control"; nombre: "Ajustes"; onPulsado: panel.accion("abrir", "systemsettings") }
+        }
+
+        // Editar: elegir qué controles salen
+        Item {
+            width: parent.width; height: 26
+            Text {
+                anchors.centerIn: parent
+                text: panel.editando ? "Listo" : "Editar controles…"
+                color: panel.editando ? panel.acento : panel.cSuave
+                font.family: "Inter"; font.pixelSize: 12; font.weight: panel.editando ? Font.DemiBold : Font.Normal
+                MouseArea { anchors.fill: parent; anchors.margins: -8; cursorShape: Qt.PointingHandCursor; onClicked: panel.editando = !panel.editando }
+            }
+        }
+    }
+}
