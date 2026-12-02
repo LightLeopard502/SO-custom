@@ -414,7 +414,13 @@ FIN
     _kw --file breezerc --group Style --key MenuOpacity 82
     # Menú del clic derecho en el escritorio más simple (como en Mac): se quitan las opciones técnicas.
     # Se deja «Entrar en el modo de edición»: desde ahí se mueven, añaden y quitan los widgets.
+    # OJO: si existe el grupo [ActionPlugins][0], Plasma ya no pone sus valores de fábrica, así que
+    # hay que decirle qué hace cada botón (sin esto el clic derecho del escritorio no hace nada).
     local opcion
+    _kw --file plasma-org.kde.plasma.desktop-appletsrc --group ActionPlugins --group 0 \
+        --key "RightButton;NoModifier" "org.kde.contextmenu"
+    _kw --file plasma-org.kde.plasma.desktop-appletsrc --group ActionPlugins --group 0 \
+        --key "MiddleButton;NoModifier" "org.kde.paste"
     _kw --file plasma-org.kde.plasma.desktop-appletsrc --group ActionPlugins --group 0 \
         --group "RightButton;NoModifier" --key "edit mode" true
     for opcion in "_display_settings" "_open_terminal" "_run_command" "_lock_screen" \

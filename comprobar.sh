@@ -78,6 +78,7 @@ revisar "Dock dinámico (aurora-dock)"   test -x /usr/local/bin/aurora-dock
 revisar "Estilos de iconos (aurora-iconos)"   test -x /usr/local/bin/aurora-iconos
 revisar "Ventana Aspecto"   test -f /usr/local/share/aurora/aspecto/Aspecto.qml
 revisar "Dock con lupa"   test -d /usr/local/share/plasma/plasmoids/org.aurora.dock
+revisar "Clic derecho en el escritorio" sh -c 'grep -q "^RightButton;NoModifier=org.kde.contextmenu" ~/.config/plasma-org.kde.plasma.desktop-appletsrc'
 revisar "Centro de control"   test -x /usr/local/bin/aurora-control -a -d /usr/local/share/plasma/plasmoids/org.aurora.control
 revisar "Cursor del ratón de Aurora" test -e /usr/share/icons/AuroraCursor/cursors/left_ptr
 revisar "WhatsApp (app de Aurora)" test -x /usr/local/bin/aurora-whatsapp

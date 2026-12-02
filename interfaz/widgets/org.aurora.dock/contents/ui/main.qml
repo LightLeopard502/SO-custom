@@ -29,7 +29,7 @@ PlasmoidItem {
         id: tareas
         screenGeometry: Plasmoid.containment.screenGeometry
         activity: actividades.currentActivity
-        filterByCurrentVirtualDesktop: false
+        filterByVirtualDesktop: false
         filterByActivity: true
         filterByScreen: false
         sortMode: TaskManager.TasksModel.SortManual
