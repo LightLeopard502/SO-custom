@@ -21,15 +21,12 @@ Esta guía es para instalar Aurora en tu PC **en un disco aparte** (el externo d
 
 ## 1. Descargar la ISO
 
-1. Entra en la página de descargas: **<https://github.com/LightLeopard502/SO-custom/releases>**
-2. En la versión más nueva, descarga **todos** estos archivos en **una misma carpeta**:
-   - `aurora-26.04-amd64.iso.parte00`, `parte01`, `parte02`... (todas las partes)
-   - `aurora-26.04-amd64.iso.sha256`
-   - `unir-partes.bat`
-3. Haz **doble clic en `unir-partes.bat`**. Une las partes y comprueba que la ISO está perfecta. Tiene que decir **«LISTO»**. Si dice «ERROR», vuelve a descargar las partes.
-   (Si Windows avisa de que es un archivo descargado, pulsa *Más información → Ejecutar de todas formas*.)
+1. Con tu sesión de GitHub iniciada, entra en el enlace de la construcción que te pasa Claude (pestaña **Actions** del repositorio → «Construir ISO de Aurora» → la más nueva con ✔).
+2. Abajo, en **Artifacts**, pulsa **iso-aurora-completa**. Se descarga un zip de unos 12 GB.
+3. Descomprímelo (clic derecho → *Extraer todo*). Dentro está **`aurora-26.04-amd64.iso`**, la ISO entera en un solo archivo, y su `.sha256`.
+4. (Opcional) Para comprobar que se descargó perfecta, abre PowerShell en esa carpeta y escribe `certutil -hashfile aurora-26.04-amd64.iso SHA256`: el número tiene que ser igual al del archivo `.sha256`.
 
-> ¿Por qué en partes? GitHub no deja subir archivos de más de 2 GB, y la ISO ocupa más porque lo lleva todo.
+> La descarga está disponible 30 días desde que se construye la ISO.
 
 ---
 

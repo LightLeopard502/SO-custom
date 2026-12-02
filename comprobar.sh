@@ -62,10 +62,13 @@ revisar "VLC"               existe_comando vlc
 
 titulo "Interfaz Aurora"
 revisar "Auraxia instalada"             test -f /usr/local/share/aurora/auraxia/auraxia.py
-revisar "Iconos Aurora activos"         sh -c "grep -q '^Theme=Aurora' ~/.config/kdeglobals"
+# Plasma guarda los valores del tema global en ~/.config/kdedefaults y los quita del archivo
+# normal cuando coinciden, así que se mira en los dos sitios.
+ajuste_aurora() { grep -qs "$2" "$HOME/.config/$1" "$HOME/.config/kdedefaults/$1"; }
+revisar "Iconos Aurora activos"         ajuste_aurora kdeglobals '^Theme=Aurora'
 revisar "Ventanas estilo Mac"           sh -c "grep -q 'AuroraClaro\|AuroraOscuro' ~/.config/kwinrc"
 revisar "Esquinas redondeadas"          paquete_instalado kwin-effect-roundcorners
-revisar "Dock estilo Mac"               sh -c "grep -q '^name=Aurora' ~/.config/plasmarc"
+revisar "Dock estilo Mac"               ajuste_aurora plasmarc '^name=Aurora'
 revisar "Isla dinámica en marcha"        pgrep -f aurora/isla/isla.py
 revisar "Lanzador de apps (tecla Super)"    pgrep -f aurora/apps/apps.py
 revisar "Temas Aurora en Preferencias"     test -d /usr/local/share/plasma/look-and-feel/org.aurora.claro
@@ -77,7 +80,7 @@ revisar "KDE Connect" sh -c "command -v kdeconnect-cli"
 revisar "Dropbox (app oficial)" sh -c "test -x \"\$HOME/.dropbox-dist/dropboxd\" || test -x /usr/local/bin/aurora-dropbox"
 revisar "Encendido Aurora"              sh -c "readlink -f /usr/share/plymouth/themes/default.plymouth | grep -q aurora"
 revisar "Inicio de sesión Aurora"       test -f /etc/sddm.conf.d/zz-aurora.conf
-revisar "Pantalla de carga Aurora"      sh -c "grep -q org.aurora.desktop ~/.config/ksplashrc"
+revisar "Pantalla de carga Aurora"      ajuste_aurora ksplashrc org.aurora.desktop
 revisar "Modo claro/oscuro automático"  systemctl --user is-enabled --quiet aurora-tema.timer
 revisar "Abrir .exe con doble clic"     sh -c "xdg-mime query default application/x-ms-dos-executable | grep -q aurora-exe"
 

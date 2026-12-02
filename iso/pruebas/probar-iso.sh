@@ -72,7 +72,7 @@ sleep 60;  foto 04-live-escritorio-2
 parar
 
 echo "=== 2. Instalación en disco virtual"
-if ! ARREGLOS_REPO="$(dirname "$(dirname "$DIR")")" bash "$DIR/instalar-en-disco.sh" "$ISO" "$OUT/disco.img" > "$OUT/instalacion.log" 2>&1; then
+if ! bash "$DIR/instalar-en-disco.sh" "$ISO" "$OUT/disco.img" > "$OUT/instalacion.log" 2>&1; then
     tail -40 "$OUT/instalacion.log"; echo "FALLO: la instalación en el disco virtual no terminó"; exit 1
 fi
 tail -25 "$OUT/instalacion.log"
@@ -98,9 +98,9 @@ timeout 1200 python3 "$DIR/serie.py" "$OUT/serie.sock" prueba aurora2026 "$OUT/c
   "journalctl --user -b --no-pager 2>/dev/null | grep -iE 'disposicion|evaluateScript|aurora|js:|TypeError|ReferenceError' | head -40" \
   "ls ~/Desktop ~/Escritorio 2>/dev/null; ls /etc/skel/Desktop /etc/skel/Escritorio 2>/dev/null" \
   "systemctl status ollama --no-pager 2>&1 | head -12; systemctl is-enabled ollama 2>&1" \
-  "qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \"\$(cat ~/.local/share/aurora/disposicion.js)\" 2>&1 | tail -5; echo evaluado; sleep 25" \
+  "grep -H -E '^(Theme|name|LookAndFeelPackage)=|org.aurora' ~/.config/kdeglobals ~/.config/plasmarc ~/.config/ksplashrc ~/.config/kdedefaults/* 2>/dev/null | head -20" \
   "uname -r; nvidia-smi 2>&1 | head -3; dpkg -l | grep -E 'nvidia-driver|linux-modules-nvidia' | awk '{print \$2, \$3}'"
 cat "$OUT/comprobaciones.txt" 2>/dev/null
-foto 08-instalado-final-tras-aplicar-disposicion
+foto 08-instalado-final
 parar
 echo "=== Pruebas terminadas"
