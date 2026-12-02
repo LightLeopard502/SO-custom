@@ -290,7 +290,7 @@ Item {
                     Image { source: raiz.mariposa; width: 16; height: 16; sourceSize: Qt.size(64, 64); smooth: true; anchors.verticalCenter: parent.verticalCenter }
                     Texto { id: preg; anchors.verticalCenter: parent.verticalCenter; text: "Pregúntale a Auraxia" }
                     Item { width: parent.width - 16 - preg.implicitWidth - atajo.implicitWidth - 16 - 1; height: 1 }
-                    Texto { id: atajo; anchors.verticalCenter: parent.verticalCenter; text: "Super+Espacio"; color: "#a9a9c8"; font.pixelSize: 12 }
+                    Texto { id: atajo; anchors.verticalCenter: parent.verticalCenter; text: "Super+A"; color: "#a9a9c8"; font.pixelSize: 12 }
                 }
                 Row {
                     visible: raiz.hayEntorno

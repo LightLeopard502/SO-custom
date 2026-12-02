@@ -6,7 +6,7 @@ Auraxia: el asistente de IA del sistema.
 - Modo LOCAL: usa Ollama en tu PC (gratis, privado, sin internet).
 - Modo NUBE: usa Claude a través de la API de Anthropic (necesita clave).
 
-Atajo: Super + Espacio. Es una ventana normal: se mueve, cambia de tamaño, se minimiza,
+Atajo: Super + A (o desde el Buscador, Super + Espacio). Es una ventana normal: se mueve, cambia de tamaño, se minimiza,
 se maximiza y se coloca a media pantalla como cualquier otra. Esc o el botón rojo la
 esconden (sigue preparada para abrirse al momento). Solo hay una ventana a la vez.
 Sigue al modo claro/oscuro en directo y recuerda su tamaño y su sitio.
@@ -606,15 +606,18 @@ class Auraxia(QWidget):
 def main():
     # Si ya hay una Auraxia abierta, solo le decimos que se muestre/esconda.
     # «auraxia --escribir "texto"»: abre Auraxia con esa pregunta ya escrita (lo usan los widgets)
-    texto = ""
-    if "--escribir" in sys.argv:
-        i = sys.argv.index("--escribir")
-        texto = sys.argv[i + 1] if i + 1 < len(sys.argv) else ""
+    # «auraxia --preguntar "texto"»: la abre y lo pregunta directamente (lo usa el Buscador)
+    texto, enviar_ya = "", False
+    for opcion in ("--escribir", "--preguntar"):
+        if opcion in sys.argv:
+            i = sys.argv.index(opcion)
+            texto = sys.argv[i + 1] if i + 1 < len(sys.argv) else ""
+            enviar_ya = opcion == "--preguntar"
     s = QLocalSocket()
     s.connectToServer(NOMBRE_SOCKET)
     if s.waitForConnected(300):
         if texto:
-            s.write(b"escribir:" + texto.encode())
+            s.write((b"preguntar:" if enviar_ya else b"escribir:") + texto.encode())
         else:
             s.write(b"mostrar" if "--mostrar" in sys.argv else b"alternar")
         s.flush()
@@ -636,10 +639,12 @@ def main():
         c = servidor.nextPendingConnection()
         c.waitForReadyRead(300)
         orden = bytes(c.readAll())
-        if orden.startswith(b"escribir:"):
+        if orden.startswith((b"escribir:", b"preguntar:")):
             w.mostrar()
-            w.entrada.setText(orden[9:].decode(errors="ignore"))
+            w.entrada.setText(orden.split(b":", 1)[1].decode(errors="ignore"))
             w.entrada.setFocus()
+            if orden.startswith(b"preguntar:"):
+                w.enviar()
         elif orden == b"mostrar":
             w.mostrar()
         else:
@@ -651,6 +656,8 @@ def main():
     if texto:
         w.entrada.setText(texto)
         w.entrada.setFocus()
+        if enviar_ya:
+            QTimer.singleShot(0, w.enviar)
     return app.exec()
 
 

@@ -9,7 +9,7 @@
 #   - Ventanas con los 3 botones de colores a la izquierda (como en Mac).
 #   - Barra superior estilo Mac (menú de la app activa, iconos, hora).
 #   - Dock flotante abajo con iconos propios.
-#   - Auraxia: la IA del sistema (Super + Espacio).
+#   - Auraxia: la IA del sistema (Super + A). Buscador con 4 pestañas (Super + Espacio).
 #   - Widgets: IA local, Servidores (VPS), Proyectos (Git), notas y temporizador.
 #   - Atajos de Windows y Mac (Super+E, Super+V, Ctrl+Shift+Esc, Super+Shift+S...).
 #   - Abrir programas de Windows (.exe / .msi) con doble clic.
@@ -424,11 +424,15 @@ FIN
 
     # 7) Atajos de teclado (lo mejor de Windows y de Mac)
     info "Atajos de teclado..."
-    _kw --file kglobalshortcutsrc --group services --group auraxia.desktop --key _launch "Meta+Space"
+    # Super+Espacio: Buscador (apps, archivos, acciones, portapapeles y preguntar a Auraxia), como el Spotlight
+    # Super+A: Auraxia directamente
+    _kw --file kglobalshortcutsrc --group services --group aurora-buscar.desktop --key _launch "Meta+Space"
+    _kw --file kglobalshortcutsrc --group services --group auraxia.desktop --key _launch "Meta+A"
     _kw --file kglobalshortcutsrc --group services --group org.kde.dolphin.desktop --key _launch "Meta+E"
     # Pulsar solo la tecla Super (Windows) abre el lanzador de aplicaciones de Aurora
     _kw --file kwinrc --group ModifierOnlyShortcuts --key Meta "org.aurora.Apps,/Apps,org.aurora.Apps,alternar"
-    _kw --file kglobalshortcutsrc --group services --group aurora-apps.desktop --key _launch "Meta+A"
+    # (Aplicaciones ya se abre con la tecla Super sola; se quita su antiguo Super+A)
+    _kw --file kglobalshortcutsrc --group services --group aurora-apps.desktop --key _launch "none"
     _kw --file kglobalshortcutsrc --group services --group org.kde.plasma-systemmonitor.desktop --key _launch "Ctrl+Shift+Esc"
     _kw --file kglobalshortcutsrc --group services --group org.kde.spectacle.desktop --key RectangularRegionScreenShot $'Meta+Shift+S\tMeta+Shift+Print'
     _kw --file kglobalshortcutsrc --group services --group org.kde.krunner.desktop --key _launch $'Alt+Space\tAlt+F2\tSearch'
@@ -596,7 +600,7 @@ FIN
     ok "Interfaz Aurora instalada"
     aviso "Cierra sesión y vuelve a entrar para que los atajos y las fuentes queden perfectos."
     info "Isla dinámica: música, volumen, descargas y Auraxia. Prueba: aurora-isla aviso \"Hola\" \"Soy la isla\""
-    info "Atajos: Super aplicaciones · Super+Espacio Auraxia · Alt+Espacio buscar · Super+E archivos · Super+V portapapeles"
+    info "Atajos: Super aplicaciones · Super+Espacio buscador · Super+A Auraxia · Super+E archivos · Super+V portapapeles"
     info "        Super+flechas colocar ventanas · Ctrl+Shift+Esc tareas · Super+Shift+S captura"
     info "Modo claro/oscuro: automático (8:00-20:00). Para cambiarlo: aurora-tema claro | oscuro | auto"
 }

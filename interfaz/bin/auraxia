@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Siempre como ventana normal (nunca como «capa» de la isla o del lanzador)
 unset QT_WAYLAND_SHELL_INTEGRATION
-# Abre Auraxia (o la esconde si ya está abierta). Atajo: Super + Espacio
+# Abre Auraxia (o la esconde si ya está abierta). Atajo: Super + A
 APP=/usr/local/share/aurora/auraxia/auraxia.py
 PY=/usr/local/share/aurora/venv/bin/python3
 [[ -x "$PY" ]] || PY=python3

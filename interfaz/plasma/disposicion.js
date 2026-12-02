@@ -52,8 +52,8 @@ bandeja.writeConfig("scaleIconsToFit", false);
 var lupa = barra.addWidget("org.aurora.boton");
 lupa.currentConfigGroup = ["General"];
 lupa.writeConfig("icono", "search");
-lupa.writeConfig("orden", "aurora-apps");
-lupa.writeConfig("texto", "Buscar (Super)");
+lupa.writeConfig("orden", "aurora-apps buscar");
+lupa.writeConfig("texto", "Buscar (Super+Espacio)");
 
 var ia = barra.addWidget("org.aurora.boton");
 ia.currentConfigGroup = ["General"];

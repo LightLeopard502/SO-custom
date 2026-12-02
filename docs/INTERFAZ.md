@@ -39,8 +39,8 @@ Se instala con el módulo `interfaz` (forma parte de `./instalar.sh`, o solo ell
 
 | Atajo | Qué hace | Viene de |
 |---|---|---|
-| `Super + Espacio` | Abre / esconde **Auraxia** | Mac (Spotlight) |
-| `Alt + Espacio` | Buscador (apps, archivos, cálculos…) | Mac |
+| `Super + Espacio` | **Buscador** (apps, archivos, acciones, portapapeles) | Mac (Spotlight) |
+| `Super + A` | Abre / esconde **Auraxia** | — |
 | `Super + E` | Explorador de archivos | Windows |
 | `Super + V` | Historial del portapapeles | Windows |
 | `Super + ← / →` | Ventana a media pantalla | Windows |
@@ -101,6 +101,16 @@ interfaz/
 ├── aplicaciones/   ← lanzadores (.desktop)
 └── systemd/        ← temporizador del modo claro/oscuro automático
 ```
+
+## Novedades (2-dic): iconos nítidos, buscador nuevo y arreglos
+
+- **Iconos en SVG** (vectoriales, nítidos a cualquier tamaño), con placa clara (tema «Aurora») y oscura («AuroraOscuro»); cambian solos con el modo. Se generan con `interfaz/herramientas/generar-iconos.py`.
+- **Modo oscuro arreglado**: ahora solo hay un reloj (el de Plasma, con las horas de `~/.config/aurora/tema.conf`). Antes había dos y se pisaban.
+- **Auraxia** es una ventana normal (se mueve, se redimensiona y recuerda su tamaño). `Super + A` la abre.
+- **Dock dinámico**: se aparta cuando una ventana lo tapa. Cambiar: `aurora-dock inteligente | ocultar | fijo`.
+- **Isla**: clic derecho = menú con acciones según lo que muestre (música, descargas…) más silencio, No molestar, tema, captura y esconder 10 min.
+- **Aplicaciones** ordenadas por categorías (Frecuentes, IA, Internet, Social, Productividad…), con filtros arriba.
+- **Buscador** (`Super + Espacio`) con 4 pestañas: Apps, Archivos, Acciones (atajos de letras, p. ej. `tr hola` traduce) y Portapapeles (8 horas, salta lo que parezca contraseña). Cambiar de pestaña: `Ctrl + 1…4` o `Tab`. Acciones propias en `~/.config/aurora/acciones.conf`.
 
 ## Novedades (1-dic, noche 2): Mi móvil y Dropbox
 
