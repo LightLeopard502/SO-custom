@@ -1,6 +1,6 @@
 # Construye la ISO de Aurora en los servidores de GitHub y la sube a «Releases»
 # dividida en partes de menos de 2 GB (límite de GitHub por archivo).
-# Se lanza solo al subir cambios de la ISO a la rama de la ISO, o a mano:
+# Se lanza al cambiar iso/construir-ahora en la rama de la ISO, o a mano:
 # pestaña Actions → «Construir ISO de Aurora» → Run workflow.
 # Se publica como «versión previa» (pre-release) hasta que pase todas las pruebas.
 name: Construir ISO de Aurora
@@ -14,7 +14,9 @@ on:
         default: "aurora-iso-v1"
   push:
     branches: [claude/project-thread-8eqmow]
-    paths: ["iso/**", "!iso/pruebas/**", "!iso/unir-partes.*", "modulos/**", "interfaz/**", "lib/**", "instalar.sh"]
+    # Solo se construye al cambiar este archivo: así no se genera ninguna ISO nueva sin querer
+    # (antes de generar otra, Jose Miguel tiene que saber qué falló y dar el visto bueno).
+    paths: ["iso/construir-ahora"]
 
 permissions:
   contents: write
@@ -60,30 +62,12 @@ jobs:
             /mnt/aurora/salida/*.txt
           if-no-files-found: ignore
 
-      - name: Dividir en partes de 1,9 GB
-        run: |
-          cd "$SALIDA"
-          sudo chown -R "$USER" .
-          split -b 1900M -d -a 2 aurora-26.04-amd64.iso aurora-26.04-amd64.iso.parte
-          rm aurora-26.04-amd64.iso
-          cp "$GITHUB_WORKSPACE"/iso/unir-partes.bat "$GITHUB_WORKSPACE"/iso/unir-partes.sh .
-          ls -la
-
-      - name: Guardar también la ISO como artefacto (por si falla la publicación)
+      - name: Guardar la ISO completa (un solo archivo) para descargar
         uses: actions/upload-artifact@v4
         with:
-          name: iso-aurora-partes
-          path: /mnt/aurora/salida/aurora-26.04-amd64.iso.*
+          name: iso-aurora-completa
+          path: |
+            /mnt/aurora/salida/aurora-26.04-amd64.iso
+            /mnt/aurora/salida/aurora-26.04-amd64.iso.sha256
           compression-level: 0
-          retention-days: 7
-
-      - name: Publicar en Releases
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          cd "$SALIDA"
-          gh release create "$ETIQUETA" --prerelease --target "$GITHUB_SHA" --title "ISO de Aurora ($ETIQUETA)" \
-            --notes "Descarga TODAS las partes, unir-partes.bat y el .sha256 en la misma carpeta y haz doble clic en unir-partes.bat. Guía: docs/INSTALAR-ISO.md" \
-            aurora-26.04-amd64.iso.parte* aurora-26.04-amd64.iso.sha256 unir-partes.bat unir-partes.sh \
-            registro-construccion.log paquetes-incluidos.txt $(ls MODULOS-CON-FALLOS.txt 2>/dev/null)
+          retention-days: 30

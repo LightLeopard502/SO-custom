@@ -40,13 +40,16 @@ jobs:
           cd /mnt/p
           ORIGEN="$(tr -d '[:space:]' < "$GITHUB_WORKSPACE/iso/pruebas/etiqueta")"
           if [[ "$ORIGEN" == run:* ]]; then
-            # La ISO está en el artefacto «iso-aurora-partes» de esa construcción
-            gh run download "${ORIGEN#run:}" -n iso-aurora-partes -D .
+            # La ISO está en un artefacto de esa construcción (completa o, en las antiguas, en partes)
+            gh run download "${ORIGEN#run:}" -n iso-aurora-completa -D . \
+              || gh run download "${ORIGEN#run:}" -n iso-aurora-partes -D .
           else
             gh release download "$ORIGEN" -p 'aurora-26.04-amd64.iso.*'
           fi
           ls -la
-          cat aurora-26.04-amd64.iso.parte* > aurora-26.04-amd64.iso && rm aurora-26.04-amd64.iso.parte*
+          if ls aurora-26.04-amd64.iso.parte* >/dev/null 2>&1; then
+            cat aurora-26.04-amd64.iso.parte* > aurora-26.04-amd64.iso && rm aurora-26.04-amd64.iso.parte*
+          fi
           sha256sum -c aurora-26.04-amd64.iso.sha256
 
       - name: Probar
