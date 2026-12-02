@@ -102,6 +102,11 @@ interfaz/
 └── systemd/        ← temporizador del modo claro/oscuro automático
 ```
 
+## Novedades (2-dic, noche): estilos de iconos y cristal unificado
+
+- **Estilos de iconos** como en el Mac: `aurora-iconos normal`, `aurora-iconos tintado [color]` (violeta, azul, cian, verde, rosa, naranja, rojo, grafito o #RRGGBB) y `aurora-iconos cristal`. Cada uno tiene versión clara y oscura y sigue al modo del sistema.
+- **Cristal unificado**: ventanas emergentes de la barra (radio 18), widgets (radio 22) y bocadillos con las mismas esquinas, borde y transparencia.
+
 ## Novedades (2-dic): iconos nítidos, buscador nuevo y arreglos
 
 - **Iconos en SVG** (vectoriales, nítidos a cualquier tamaño), con placa clara (tema «Aurora») y oscura («AuroraOscuro»); cambian solos con el modo. Se generan con `interfaz/herramientas/generar-iconos.py`.

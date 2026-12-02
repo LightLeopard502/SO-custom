@@ -1,0 +1,231 @@
+#!/usr/bin/env python3
+"""aurora-iconos — estilo de los iconos de las apps (como en el Mac).
+
+  aurora-iconos normal            -> iconos a color (lo de siempre)
+  aurora-iconos tintado [color]   -> todos del mismo color (por defecto, el violeta de Aurora).
+                                     El color se escribe como #RRGGBB o con un nombre:
+                                     violeta, azul, cian, verde, rosa, naranja, rojo, grafito
+  aurora-iconos cristal           -> placa de cristal translúcida y dibujo en un solo tono
+  aurora-iconos estado            -> dice cuál está puesto
+
+Cada estilo tiene versión clara y oscura, y cambia sola con el modo claro/oscuro.
+Se guarda en ~/.config/aurora/iconos.conf y los iconos tintados/de cristal se crean en
+~/.local/share/icons/ a partir de los de Aurora (no hace falta internet).
+"""
+import colorsys
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+CFG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "aurora"
+CONF = CFG / "iconos.conf"
+DESTINO = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "icons"
+BASES = [Path("/usr/local/share/icons"), Path("/usr/share/icons"), DESTINO,
+         Path(__file__).resolve().parent.parent / "iconos"]   # la última: para probar desde el repositorio
+
+COLORES = {"violeta": "#A58BFF", "azul": "#4F9BFF", "cian": "#3CC8E6", "verde": "#4CC38A",
+           "rosa": "#F06BC2", "naranja": "#FF9F43", "rojo": "#FF5D6C", "grafito": "#A0A4B4"}
+
+# Nombre del tema para cada estilo: (claro, oscuro)
+TEMAS = {"normal": ("Aurora", "AuroraOscuro"),
+         "tintado": ("AuroraTintado", "AuroraTintadoOscuro"),
+         "cristal": ("AuroraCristal", "AuroraCristalOscuro")}
+
+HEX = re.compile(r"#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b")
+
+
+def leer_conf():
+    c = {"ESTILO": "normal", "COLOR": COLORES["violeta"]}
+    try:
+        for linea in CONF.read_text().splitlines():
+            if "=" in linea and not linea.lstrip().startswith("#"):
+                k, v = linea.split("=", 1)
+                c[k.strip()] = v.strip()
+    except OSError:
+        pass
+    if c["ESTILO"] not in TEMAS:
+        c["ESTILO"] = "normal"
+    return c
+
+
+def guardar_conf(c):
+    CFG.mkdir(parents=True, exist_ok=True)
+    CONF.write_text("# Estilo de los iconos: normal, tintado o cristal (cámbialo con aurora-iconos)\n"
+                    f"ESTILO={c['ESTILO']}\nCOLOR={c['COLOR']}\n")
+
+
+def base(nombre):
+    for b in BASES:
+        if (b / nombre / "scalable/apps").is_dir():
+            return b / nombre
+    return None
+
+
+# --- colores -------------------------------------------------------------------------------
+def a_rgb(h):
+    h = h.lstrip("#")
+    if len(h) == 3:
+        h = "".join(ch * 2 for ch in h)
+    return tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+
+
+def a_hex(rgb):
+    return "#" + "".join(f"{max(0, min(255, round(v * 255))):02X}" for v in rgb)
+
+
+def lum(rgb):
+    r, g, b = rgb
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def mezcla(a, b, t):
+    return tuple(x + (y - x) * t for x, y in zip(a, b))
+
+
+def con_brillo(tinte, v):
+    """El tono del tinte con la luminosidad v (0 negro, 1 casi blanco)."""
+    h, l, s = colorsys.rgb_to_hls(*tinte)
+    return colorsys.hls_to_rgb(h, max(0.0, min(1.0, v)), s * (0.55 if v > .75 else 0.78))
+
+
+def transformar(estilo, oscuro, tinte):
+    """Devuelve (colores de la placa, función que cambia un color del dibujo, opacidad de la placa)."""
+    blanco, negro = (1, 1, 1), (0, 0, 0)
+    if estilo == "tintado":
+        if oscuro:   # placa casi negra con un toque del tinte; el dibujo, en el tinte
+            placa = [a_hex(mezcla((.13, .13, .16), tinte, .10)), a_hex(mezcla((.06, .06, .08), tinte, .06))]
+            return placa, lambda c: con_brillo(tinte, .22 + .62 * lum(c)), 1
+        placa = [a_hex(mezcla(blanco, tinte, .10)), a_hex(mezcla(blanco, tinte, .20))]
+        # en claro se invierte: lo que era claro (dibujo blanco sobre placa de color) pasa a oscuro
+        return placa, lambda c: con_brillo(tinte, .80 - .60 * lum(c)), 1
+    # cristal: placa translúcida y dibujo monocromo
+    if oscuro:
+        return ["#FFFFFF", "#FFFFFF"], lambda c: mezcla((.55, .56, .62), blanco, lum(c)), .16
+    return ["#FFFFFF", "#FFFFFF"], lambda c: mezcla((.30, .31, .37), (.62, .63, .70), lum(c)), .50
+
+
+def convertir_svg(texto, estilo, oscuro, tinte):
+    placa, cambiar, opac = transformar(estilo, oscuro, tinte)
+    # 1) La placa (degradado «pf») y los brillos del cristal («pb», «pr») se tratan aparte
+    partes = re.split(r'(<linearGradient id="p[fbr]".*?</linearGradient>)', texto, flags=re.S)
+    salida = []
+    for p in partes:
+        if p.startswith('<linearGradient id="pf"'):
+            paradas = re.findall(r"<stop [^>]*>", p)
+            nuevas = []
+            for i, s in enumerate(paradas):
+                col = placa[0] if i == 0 else placa[-1]
+                s = re.sub(r'stop-color="[^"]*"', f'stop-color="{col}"', s)
+                s = re.sub(r'\s*stop-opacity="[^"]*"', "", s)
+                if opac < 1:
+                    s = s.replace("<stop ", f'<stop stop-opacity="{opac if i == 0 else opac * .7:.2f}" ')
+                nuevas.append(s)
+            cab = p[:p.index("<stop")]
+            salida.append(cab + "".join(nuevas) + "</linearGradient>")
+        elif p.startswith(('<linearGradient id="pb"', '<linearGradient id="pr"')):
+            salida.append(p)
+        else:
+            # 2) El dibujo: cada color se pasa a la paleta del estilo. El negro (sombras) se respeta.
+            def sustituir(m):
+                rgb = a_rgb(m.group(0))
+                if max(rgb) < 0.04:
+                    return m.group(0)
+                return a_hex(cambiar(rgb))
+            salida.append(HEX.sub(sustituir, p))
+    out = "".join(salida)
+    if estilo == "cristal":
+        # las sombras de la placa, más suaves (si no, el cristal se ve sucio)
+        out = re.sub(r'(fill="#000" fill-opacity=")0\.(\d+)"', lambda m: f'{m.group(1)}{float("0." + m.group(2)) * .5:.2f}"', out)
+    return out
+
+
+def generar(estilo, tinte, oscuro):
+    claro_n, oscuro_n = TEMAS[estilo]
+    nombre = oscuro_n if oscuro else claro_n
+    origen = base("AuroraOscuro" if oscuro else "Aurora")
+    if origen is None:
+        sys.exit("No encuentro los iconos de Aurora. Instala la interfaz: ./instalar.sh --solo interfaz")
+    dest = DESTINO / nombre
+    tmp = DESTINO / f".{nombre}.nuevo"
+    shutil.rmtree(tmp, ignore_errors=True)
+    (tmp / "scalable/apps").mkdir(parents=True)
+    n = 0
+    for f in sorted((origen / "scalable/apps").glob("*.svg")):
+        if f.is_symlink():
+            dst = tmp / "scalable/apps" / f.name
+            dst.symlink_to(os.readlink(f))
+            continue
+        texto = f.read_text()
+        if "-symbolic" in f.name or 'id="pf"' not in texto:
+            shutil.copy2(f, tmp / "scalable/apps" / f.name)
+            continue
+        (tmp / "scalable/apps" / f.name).write_text(convertir_svg(texto, estilo, oscuro, tinte))
+        n += 1
+    titulo = {"tintado": "tintados", "cristal": "de cristal"}[estilo]
+    (tmp / "index.theme").write_text(
+        f"[Icon Theme]\nName={nombre}\nComment=Iconos de Aurora {titulo} ({'oscuro' if oscuro else 'claro'})\n"
+        f"Inherits={origen.name},Papirus{'-Dark' if oscuro else ''},breeze{'-dark' if oscuro else ''},hicolor\n"
+        "Directories=scalable/apps\n\n[scalable/apps]\nSize=128\nMinSize=8\nMaxSize=1024\nType=Scalable\nContext=Applications\n")
+    shutil.rmtree(dest, ignore_errors=True)
+    tmp.rename(dest)
+    return n
+
+
+def modo_oscuro():
+    try:
+        r = subprocess.run(["aurora-tema", "estado"], capture_output=True, text=True, timeout=5).stdout
+        return "Ahora: oscuro" in r
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def aplicar_tema_actual():
+    """aurora-tema ya sabe qué tema de iconos toca (lee iconos.conf); se le pide que lo revise."""
+    try:
+        subprocess.run(["aurora-tema", "iconos"], timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def main():
+    args = sys.argv[1:]
+    orden = args[0] if args else "estado"
+    c = leer_conf()
+    if orden == "estado":
+        extra = f" ({c['COLOR']})" if c["ESTILO"] == "tintado" else ""
+        print(f"Estilo de iconos: {c['ESTILO']}{extra}")
+        return
+    if orden in ("generar",):     # lo usa el instalador: rehace el estilo guardado
+        if c["ESTILO"] != "normal":
+            tinte = a_rgb(c["COLOR"])
+            for o in (False, True):
+                generar(c["ESTILO"], tinte, o)
+        return
+    if orden not in TEMAS:
+        print(__doc__.strip().split("\n\n")[1])
+        sys.exit(1)
+    c["ESTILO"] = orden
+    if orden == "tintado":
+        if len(args) > 1:
+            pedido = args[1].lower()
+            if pedido in COLORES:
+                c["COLOR"] = COLORES[pedido]
+            elif re.fullmatch(r"#?[0-9a-f]{6}", pedido):
+                c["COLOR"] = "#" + pedido.lstrip("#").upper()
+            else:
+                sys.exit(f"No conozco el color «{args[1]}». Usa uno de: {', '.join(COLORES)} o #RRGGBB")
+    if orden != "normal":
+        tinte = a_rgb(c["COLOR"])
+        n = sum(generar(orden, tinte, o) for o in (False, True))
+        print(f"Creados {n // 2} iconos en estilo {orden}.")
+    guardar_conf(c)
+    aplicar_tema_actual()
+    print({"normal": "Iconos a color.", "tintado": f"Iconos tintados ({c['COLOR']}).",
+           "cristal": "Iconos de cristal."}[orden] + " Para volver: aurora-iconos normal")
+
+
+if __name__ == "__main__":
+    main()

@@ -68,6 +68,19 @@ horario_plasma() {
     kwriteconfig6 --file kdeglobals --group KDE --key DefaultDarkLookAndFeel "org.aurora.oscuro"
 }
 
+# Tema de iconos que toca según el estilo elegido con aurora-iconos (normal, tintado o cristal)
+tema_iconos() {
+    local estilo=normal base="Aurora" datos="${XDG_DATA_HOME:-$HOME/.local/share}/icons"
+    [[ -f "$CONF_DIR/iconos.conf" ]] && estilo="$(sed -n 's/^ESTILO=//p' "$CONF_DIR/iconos.conf")"
+    case "$estilo" in tintado) base=AuroraTintado ;; cristal) base=AuroraCristal ;; esac
+    [[ "$1" == "oscuro" ]] && base="${base}Oscuro"
+    # si el estilo no está creado (p. ej. se borró), se usan los normales
+    if [[ "$base" != Aurora && "$base" != AuroraOscuro && ! -d "$datos/$base" ]]; then
+        base=Aurora; [[ "$1" == "oscuro" ]] && base=AuroraOscuro
+    fi
+    echo "$base"
+}
+
 # Aplica el modo claro u oscuro entero. $2 = «mantener» para no quitar el automático.
 aplicar() {
     local m="$1" mantener="${2:-}" esquema deco
@@ -86,7 +99,7 @@ aplicar() {
     # Lo de abajo solo cambia algo si no está ya bien (se puede repetir sin problema)
     # Iconos: los del modo oscuro tienen la placa oscura (si están instalados)
     if [[ -d /usr/local/share/icons/AuroraOscuro ]]; then
-        local iconos=Aurora; [[ "$m" == "oscuro" ]] && iconos=AuroraOscuro
+        local iconos; iconos="$(tema_iconos "$m")"
         if [[ "$(kreadconfig6 --file kdeglobals --group Icons --key Theme)" != "$iconos" ]]; then
             local cambiar
             for cambiar in /usr/lib/*/libexec/plasma-changeicons /usr/libexec/plasma-changeicons; do
@@ -128,6 +141,7 @@ case "${1:-estado}" in
                   aplicar "$(actual)"; exit 0
               fi
               [[ "$MODO" == "auto" ]] && { horario_plasma; aplicar "$(toca_ahora)" mantener; } ;;
+    iconos)   aplicar "$(actual)" ;;   # lo usa aurora-iconos al cambiar de estilo
     forzar)   FORZAR=1; if [[ "$MODO" == "auto" ]]; then automatico; else fijo "$MODO"; fi ;;
     estado)   echo "Ahora: $(actual) · modo: $MODO (claro desde las $CLARO_DESDE h, oscuro desde las $OSCURO_DESDE h)" ;;
     *)        sed -n '4,12p' "$0" | sed 's/^#  \{0,1\}//'; exit 1 ;;

@@ -584,6 +584,8 @@ FIN
     _aurora_arranque
 
     # 14) Colores según la hora + recargar ventanas
+    # (si el usuario eligió iconos tintados o de cristal, se rehacen con los iconos nuevos)
+    ejecutar /usr/local/bin/aurora-iconos generar || true
     ejecutar /usr/local/bin/aurora-tema forzar || true
     ejecutar qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
 
