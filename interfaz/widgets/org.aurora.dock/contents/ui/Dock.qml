@@ -137,8 +137,13 @@ Item {
                 readonly property bool lanzando: model.IsStartup === true
                 property bool apretado: false
 
-                Component.onCompleted: dock.publicar(index, elem)
-                onAbiertaChanged: if (abierta) dock.publicar(index, elem)
+                // dónde está el icono en pantalla (la animación de minimizar va hacia él). Se vuelve a
+                // mandar cuando el dock se recoloca y la lupa está en reposo.
+                Timer { id: publicarLuego; interval: 300; onTriggered: if (dock.h < 0.01) dock.publicar(index, dibujo) }
+                Component.onCompleted: publicarLuego.restart()
+                onAbiertaChanged: if (abierta) publicarLuego.restart()
+                onXChanged: publicarLuego.restart()
+                Connections { target: dock; function onHChanged() { if (dock.h < 0.01) publicarLuego.restart() } }
 
                 // rebote al abrir (como el Mac) y mientras pide atención
                 SequentialAnimation {

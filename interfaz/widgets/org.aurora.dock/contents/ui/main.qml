@@ -189,10 +189,12 @@ PlasmoidItem {
             onPublicar: (i, item) => {
                 if (!item) return
                 if (root.gemelo[i] !== undefined) i = root.gemelo[i]
-                try { modeloTareas.requestPublishDelegateGeometry(root.indice(i), item) }
+                // Plasma 6.6 pide (índice, rectángulo en pantalla, delegado); versiones nuevas, (índice, delegado)
+                var p = item.mapToGlobal(0, 0)
+                var rect = Qt.rect(Math.round(p.x), Math.round(p.y), Math.round(item.width), Math.round(item.height))
+                try { modeloTareas.requestPublishDelegateGeometry(root.indice(i), rect, item) }
                 catch (e) {
-                    var p = item.mapToGlobal(0, 0)
-                    try { modeloTareas.requestPublishDelegateGeometry(root.indice(i), Qt.rect(p.x, p.y, item.width, item.height), item) } catch (e2) {}
+                    try { modeloTareas.requestPublishDelegateGeometry(root.indice(i), item) } catch (e2) {}
                 }
             }
         }
