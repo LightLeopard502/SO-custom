@@ -27,7 +27,7 @@ mkdir -p "$R"; mount "${LOOP}p2" "$R"
 echo "== Copiando el sistema de la ISO al disco"
 mkdir -p /mnt/aurora-iso; mount -o loop,ro "$ISO" /mnt/aurora-iso
 unsquashfs -q -f -d "$R" /mnt/aurora-iso/casper/filesystem.squashfs
-NUCLEO="$(ls "$R/lib/modules" | sort -V | tail -1)"
+NUCLEO="$(ls "$R"/boot/vmlinuz-* | sed "s|.*/vmlinuz-||" | sort -V | tail -1)"
 cp /mnt/aurora-iso/casper/vmlinuz "$R/boot/vmlinuz-$NUCLEO"     # igual que el paso «kerncopy» de Calamares
 umount /mnt/aurora-iso
 

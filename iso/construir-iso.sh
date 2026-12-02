@@ -129,7 +129,8 @@ desmontar
 rm -f "$CHROOT/run/aurora-ca-extra.crt"
 mkdir -p "$TRABAJO/nuevo/casper" "$TRABAJO/nuevo/boot/grub"
 # Núcleo e initrd nuevos para arrancar la ISO (los mismos que lleva el sistema por dentro)
-NUCLEO="$(ls "$CHROOT/lib/modules" | sort -V | tail -1)"
+NUCLEO="$(ls "$CHROOT"/boot/vmlinuz-* | sed "s|.*/vmlinuz-||" | sort -V | tail -1)"   # por /boot: en /lib/modules hay también una carpeta «kernel»
+[[ -d "$CHROOT/lib/modules/$NUCLEO" ]] || fallo "No encuentro el núcleo del sistema ($NUCLEO)"
 info "Núcleo: $NUCLEO"
 cp "$CHROOT/boot/vmlinuz-$NUCLEO" "$TRABAJO/nuevo/casper/vmlinuz"
 cp "$CHROOT/boot/initrd.img-$NUCLEO" "$TRABAJO/nuevo/casper/initrd"

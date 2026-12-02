@@ -42,12 +42,12 @@ apt-get update -q
 # --- 1) Sistema al día (núcleo incluido) y NVIDIA -------------------------------------------
 paso "Actualizando Kubuntu (también el núcleo) y driver de NVIDIA (RTX 4060)"
 apt-get -y -q -o Dpkg::Options::=--force-confold full-upgrade
-NUCLEO="$(ls /lib/modules | sort -V | tail -1)"
+NUCLEO="$(ls /boot/vmlinuz-* | sed "s|.*/vmlinuz-||" | sort -V | tail -1)"   # por /boot: en /lib/modules puede haber otras carpetas (p. ej. «kernel»)
 echo "Núcleo del sistema: $NUCLEO"
 # Núcleos viejos fuera (el de la ISO original): solo queda el nuevo.
 # Solo se quitan los paquetes linux-* cuyo nombre acaba en «-<versión vieja>», nada más
 # (en la versión anterior un patrón demasiado amplio se llevó por delante el driver de NVIDIA).
-for k in /lib/modules/*; do
+for k in /lib/modules/[0-9]*; do
     k="$(basename "$k")"; [[ "$k" == "$NUCLEO" ]] && continue
     viejos="$(dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' 'linux-*' 2>/dev/null \
               | awk -v k="-$k" '$1 ~ /^.i/ && substr($2, length($2)-length(k)+1) == k {print $2}')"
