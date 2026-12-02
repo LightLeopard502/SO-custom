@@ -9,7 +9,12 @@ Item {
 
     property var tareas                    // modelo con: decoration, display, AppName, IsLauncher, IsWindow, IsActive, IsStartup, IsDemandingAttention, IsMinimized
     property Component icono               // cómo se dibuja un icono: recibe «fuente»
-    property var extras: []                // tras la raya: [{ nombre, fuente, id }]
+    property var extras: []
+    // apps abiertas que Plasma no sabe unir a su icono fijado (Claude, Spotify...): la ventana se
+    // esconde y su icono fijado hace de ella. oculto[fila] = true; gemelo[fila del fijado] = fila de la ventana
+    property var oculto: []
+    property var gemelo: ({})
+    function vis(i) { return i >= n || !oculto[i] }                // tras la raya: [{ nombre, fuente, id }]
     property bool oscuro: false
     property real base: 52                 // tamaño normal de los iconos
     property real aumento: 1.9             // cuánto crece el icono bajo el ratón (1 = sin lupa). Medido en el vídeo: ~1,9
@@ -29,8 +34,10 @@ Item {
         onTriggered: console.warn("aurora-dock: iconos=" + repe.count + " modelo=" + (dock.tareas ? dock.tareas.count : "nulo")) }
     readonly property int nExtras: extras.length
     readonly property int nTotal: n + (nExtras > 0 ? nExtras + 1 : 0)
-    readonly property real anchoBase: relleno * 2 + n * base + (nExtras > 0 ? anchoRaya + nExtras * base : 0)
-                                      + Math.max(0, nTotal - 1) * hueco
+    readonly property int nVis: { var c = 0; for (var i = 0; i < n; ++i) if (!oculto[i]) c++; return c }
+    readonly property int nTotalVis: nVis + (nExtras > 0 ? nExtras + 1 : 0)
+    readonly property real anchoBase: relleno * 2 + nVis * base + (nExtras > 0 ? anchoRaya + nExtras * base : 0)
+                                      + Math.max(0, nTotalVis - 1) * hueco
     readonly property real alturaCristal: base + relleno * 2
     readonly property real maximo: base * aumento
     // ancho que pide a la barra: el normal + lo que puede crecer con la lupa (así la barra no cambia de tamaño)
@@ -52,7 +59,7 @@ Item {
     function centroBase(k) {
         var x = relleno
         for (var i = 0; i < k; ++i)
-            x += (i === n ? anchoRaya : base) + hueco
+            if (vis(i)) x += (i === n ? anchoRaya : base) + hueco
         return x + (k === n ? anchoRaya : base) / 2
     }
     function tam(k) {
@@ -68,15 +75,16 @@ Item {
         if (!dentro) return -1
         var mejor = -1, md = 1e9
         for (var k = 0; k < nTotal; ++k) {
-            if (k === n && nExtras > 0) continue
+            if ((k === n && nExtras > 0) || !vis(k)) continue
             var d = Math.abs(ratonBase - centroBase(k))
             if (d < md) { md = d; mejor = k }
         }
         return md < base * 0.75 ? mejor : -1
     }
 
-    readonly property color cCristal: oscuro ? Qt.rgba(0.14, 0.14, 0.20, 0.58) : Qt.rgba(1, 1, 1, 0.42)
-    readonly property color cBorde: oscuro ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.70)
+    // en oscuro, un cristal algo más claro y con borde visible: así no se pierde sobre un fondo negro
+    readonly property color cCristal: oscuro ? Qt.rgba(0.22, 0.22, 0.30, 0.62) : Qt.rgba(1, 1, 1, 0.42)
+    readonly property color cBorde: oscuro ? Qt.rgba(1, 1, 1, 0.26) : Qt.rgba(1, 1, 1, 0.70)
     readonly property color cPunto: oscuro ? Qt.rgba(1, 1, 1, 0.85) : Qt.rgba(0, 0, 0, 0.62)
 
     // --- cristal ---
@@ -93,7 +101,7 @@ Item {
         Rectangle {
             anchors.fill: parent; anchors.margins: 1; radius: parent.radius - 1
             gradient: Gradient {
-                GradientStop { position: 0; color: Qt.rgba(1, 1, 1, dock.oscuro ? 0.10 : 0.35) }
+                GradientStop { position: 0; color: Qt.rgba(1, 1, 1, dock.oscuro ? 0.16 : 0.35) }
                 GradientStop { position: 0.45; color: Qt.rgba(1, 1, 1, 0) }
             }
         }
@@ -119,8 +127,9 @@ Item {
                 id: elem
                 readonly property int k: index
                 width: dock.tam(k); height: fila.height
+                visible: !dock.oculto[index]
                 property real salto: 0
-                readonly property bool abierta: model.IsWindow === true
+                readonly property bool abierta: model.IsWindow === true || dock.gemelo[index] !== undefined
                 readonly property bool lanzando: model.IsStartup === true
                 property bool apretado: false
 
@@ -231,8 +240,8 @@ Item {
         Rectangle {
             id: caja
             width: t.implicitWidth + 22; height: 24; radius: 12
-            color: dock.oscuro ? Qt.rgba(0.20, 0.20, 0.28, 0.92) : Qt.rgba(0.93, 0.93, 0.98, 0.92)
-            border.color: dock.oscuro ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0, 0, 0, 0.06)
+            color: dock.oscuro ? Qt.rgba(0.30, 0.30, 0.40, 0.96) : Qt.rgba(0.93, 0.93, 0.98, 0.92)
+            border.color: dock.oscuro ? Qt.rgba(1, 1, 1, 0.28) : Qt.rgba(0, 0, 0, 0.06)
             Text {
                 id: t; anchors.centerIn: parent
                 text: et.texto
@@ -265,7 +274,7 @@ Item {
         function quien(x) {
             var xb = x - dock.izquierdaBase
             for (var k = 0; k < dock.nTotal; ++k) {
-                if (k === dock.n && dock.nExtras > 0) continue
+                if ((k === dock.n && dock.nExtras > 0) || !dock.vis(k)) continue
                 var c = dock.centroBase(k)
                 if (Math.abs(xb - c) <= (dock.base + dock.hueco) / 2) return k
             }

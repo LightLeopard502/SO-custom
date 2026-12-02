@@ -74,6 +74,39 @@ PlasmoidItem {
             }
         }
     }
+    // --- apps dobles: ventana que Plasma no une a su icono fijado ---
+    property var oculto: []
+    property var gemelo: ({})
+    function normal(t) { return (t || "").toString().toLowerCase().replace(/[^a-z0-9]/g, "") }
+    function calcularGemelos() {
+        var A = TaskManager.AbstractTasksModel
+        var n = modeloTareas.count, fijados = {}, oc = [], ge = {}
+        for (var i = 0; i < n; ++i) {
+            oc.push(false)
+            if (dato(i, A.IsLauncher) === true) {
+                var nombre = normal(dato(i, A.AppName) || dato(i, Qt.DisplayRole))
+                if (nombre && fijados[nombre] === undefined) fijados[nombre] = i
+            }
+        }
+        for (var j = 0; j < n; ++j) {
+            if (dato(j, A.IsWindow) !== true || dato(j, A.HasLauncher) === true) continue
+            var f = fijados[normal(dato(j, A.AppName) || dato(j, Qt.DisplayRole))]
+            if (f !== undefined && ge[f] === undefined) { oc[j] = true; ge[f] = j }
+        }
+        oculto = oc; gemelo = ge
+    }
+    Timer { id: rehacerGemelos; interval: 120; onTriggered: root.calcularGemelos() }
+    Connections {
+        target: modeloTareas
+        function onRowsInserted() { rehacerGemelos.restart() }
+        function onRowsRemoved() { rehacerGemelos.restart() }
+        function onRowsMoved() { rehacerGemelos.restart() }
+        function onModelReset() { rehacerGemelos.restart() }
+        function onDataChanged() { rehacerGemelos.restart() }
+    }
+    // índice que de verdad se usa: si el icono fijado tiene una ventana «gemela», la ventana
+    function real(i) { return gemelo[i] !== undefined ? gemelo[i] : i }
+
     P5Support.DataSource { id: exe; engine: "executable"; connectedSources: []
         onNewData: (f, d) => {
             if (f.indexOf("aurora-papelera-llena") >= 0) root.papeleraLlena = (d["stdout"] || "").trim() === "si"
@@ -88,6 +121,7 @@ PlasmoidItem {
     function dato(i, rol) { return modeloTareas.data(indice(i), rol) }
 
     function activar(i, item) {
+        i = real(i)
         var idx = indice(i)
         var A = TaskManager.AbstractTasksModel
         if (dato(i, A.IsLauncher) === true) {         // no está abierta: abrirla (y rebotar)
@@ -124,6 +158,8 @@ PlasmoidItem {
             anchors.fill: parent
             tareas: root.modeloApps
             oscuro: root.oscuro
+            oculto: root.oculto
+            gemelo: root.gemelo
             base: Plasmoid.configuration.tamano
             aumento: Plasmoid.configuration.lupa ? Plasmoid.configuration.aumento : 1.0
             extras: Plasmoid.configuration.finales ? [
@@ -151,6 +187,7 @@ PlasmoidItem {
             // (Plasma 6 cambió esta función: se prueba la forma nueva y, si no, la antigua)
             onPublicar: (i, item) => {
                 if (!item) return
+                if (root.gemelo[i] !== undefined) i = root.gemelo[i]
                 try { modeloTareas.requestPublishDelegateGeometry(root.indice(i), item) }
                 catch (e) {
                     var p = item.mapToGlobal(0, 0)
@@ -164,12 +201,14 @@ PlasmoidItem {
     PlasmaExtras.Menu {
         id: menu
         property int i: -1
+        property int orig: -1
         placement: PlasmaExtras.Menu.TopPosedLeftAlignedPopup
         function abrir(i, item) {
-            menu.i = i
+            menu.orig = i
+            menu.i = root.real(i)
             var A = TaskManager.AbstractTasksModel
-            var lanzador = root.dato(i, A.IsLauncher) === true
-            var fijada = root.dato(i, A.HasLauncher) === true
+            var lanzador = root.dato(menu.i, A.IsLauncher) === true
+            var fijada = root.dato(i, A.IsLauncher) === true || root.dato(i, A.HasLauncher) === true
             nueva.visible = !lanzador
             cerrar.visible = !lanzador
             fijar.text = fijada ? "Quitar del Dock" : "Mantener en el Dock"
@@ -181,10 +220,11 @@ PlasmoidItem {
         PlasmaExtras.MenuItem { id: fijar; text: "Mantener en el Dock"; icon: "window-pin"
             onClicked: {
                 var A = TaskManager.AbstractTasksModel
-                if (root.dato(menu.i, A.HasLauncher) === true)
-                    modeloTareas.requestRemoveLauncher(root.dato(menu.i, A.LauncherUrlWithoutIcon))
+                var o = menu.orig
+                if (root.dato(o, A.IsLauncher) === true || root.dato(o, A.HasLauncher) === true)
+                    modeloTareas.requestRemoveLauncher(root.dato(o, A.LauncherUrlWithoutIcon))
                 else
-                    modeloTareas.requestAddLauncher(root.dato(menu.i, A.LauncherUrl))
+                    modeloTareas.requestAddLauncher(root.dato(o, A.LauncherUrl))
             } }
         PlasmaExtras.MenuItem { separator: true }
         PlasmaExtras.MenuItem { id: cerrar; text: "Salir"; icon: "application-exit"
