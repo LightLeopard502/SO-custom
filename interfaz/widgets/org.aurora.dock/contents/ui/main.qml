@@ -94,6 +94,12 @@ PlasmoidItem {
             if (f !== undefined && ge[f] === undefined) { oc[j] = true; ge[f] = j }
         }
         oculto = oc; gemelo = ge
+        var info = []
+        for (var r = 0; r < n; ++r)
+            info.push(r + ":" + (dato(r, A.IsLauncher) === true ? "L" : "") + (dato(r, A.IsWindow) === true ? "V" : "")
+                      + (dato(r, A.HasLauncher) === true ? "h" : "") + ":" + dato(r, A.AppName) + "/" + dato(r, A.AppId)
+                      + (oc[r] ? ":oculta" : ""))
+        console.warn("aurora-dock: " + info.join(" | "))
     }
     Timer { id: rehacerGemelos; interval: 120; onTriggered: root.calcularGemelos() }
     Connections {
