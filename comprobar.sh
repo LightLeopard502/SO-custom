@@ -66,7 +66,7 @@ revisar "Auraxia instalada"             test -f /usr/local/share/aurora/auraxia/
 # normal cuando coinciden, así que se mira en los dos sitios.
 ajuste_aurora() { grep -qs "$2" "$HOME/.config/$1" "$HOME/.config/kdedefaults/$1"; }
 revisar "Iconos Aurora activos"         ajuste_aurora kdeglobals '^Theme=Aurora'
-revisar "Ventanas estilo Mac"           sh -c "grep -q 'AuroraClaro\|AuroraOscuro' ~/.config/kwinrc"
+revisar "Ventanas estilo Mac"           ajuste_aurora kwinrc 'AuroraClaro\|AuroraOscuro'
 revisar "Esquinas redondeadas"          paquete_instalado kwin-effect-roundcorners
 revisar "Dock estilo Mac"               ajuste_aurora plasmarc '^name=Aurora'
 revisar "Isla dinámica en marcha"        pgrep -f aurora/isla/isla.py
