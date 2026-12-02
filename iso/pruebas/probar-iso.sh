@@ -36,6 +36,28 @@ arrancar() {   # arrancar <nombre> [opciones extra de qemu]
 foto() { $VM shot "$OUT/$1.png" >/dev/null 2>&1 && echo "captura: $1"; }
 parar() { kill "$QEMU_PID" 2>/dev/null; wait "$QEMU_PID" 2>/dev/null; }
 
+echo "=== 0. Diagnóstico del arranque live (núcleo e initrd de la ISO, con consola serie)"
+mkdir -p /mnt/aurora-iso-diag && mount -o loop,ro "$ISO" /mnt/aurora-iso-diag
+ls -la /mnt/aurora-iso-diag/casper/ /mnt/aurora-iso-diag/.disk/ | tee "$OUT/diag-iso.txt"
+grep -A3 "menuentry" /mnt/aurora-iso-diag/boot/grub/grub.cfg | head -20 | tee -a "$OUT/diag-iso.txt"
+cp /mnt/aurora-iso-diag/casper/vmlinuz /mnt/aurora-iso-diag/casper/initrd "$OUT/"
+umount /mnt/aurora-iso-diag
+lsinitramfs "$OUT/initrd" > "$OUT/diag-initrd-lista.txt" 2>&1 || true
+echo "Archivos en el initrd: $(wc -l < "$OUT/diag-initrd-lista.txt")"
+grep -E "scripts/casper|conf/uuid|casper-helpers|bin/casper|squashfs.ko|overlay.ko|isofs.ko|sr_mod|ahci" "$OUT/diag-initrd-lista.txt" | head -30
+rm -f "$QMP" "$OUT/serie.sock"
+qemu-system-x86_64 -machine q35,accel=kvm -cpu host -smp 4 -m 8192 -display none \
+  -kernel "$OUT/vmlinuz" -initrd "$OUT/initrd" -append "boot=casper console=ttyS0,115200 debug --- " \
+  -drive "file=$ISO,media=cdrom,if=none,id=cd,readonly=on" -device ide-cd,drive=cd \
+  -serial "unix:$OUT/serie.sock,server,nowait" -qmp "unix:$QMP,server,nowait" >"$OUT/qemu-diag.log" 2>&1 &
+QEMU_PID=$!
+python3 "$DIR/leer-serie.py" "$OUT/serie.sock" "$OUT/diag-serie-live.log" 150
+parar
+echo "--- consola serie del arranque live (lo último) ---"
+sed 's/\x1b\[[0-9;]*[a-zA-Z]//g' "$OUT/diag-serie-live.log" | grep -aiE "casper|squash|cdrom|mount|panic|error|fail|unable|not found|initramfs|sr0|overlay|Reached target|login" | tail -60
+echo "--- últimas 50 líneas tal cual ---"; tail -50 "$OUT/diag-serie-live.log" | tr -d "\r" | cut -c1-200
+rm -f "$OUT/vmlinuz" "$OUT/initrd"
+
 echo "=== 1. Modo live"
 arrancar live -drive "file=$ISO,media=cdrom,if=none,id=cd,readonly=on" -device ide-cd,drive=cd,bootindex=0
 sleep 8;   foto 01-menu-arranque
@@ -68,8 +90,13 @@ timeout 1200 python3 "$DIR/serie.py" "$OUT/serie.sock" prueba aurora2026 "$OUT/c
   "cat /var/lib/aurora-flatpak-pendientes 2>/dev/null || echo 'sin flatpaks pendientes'" \
   "pgrep -af 'aurora|plasmashell|kwin' | head" \
   "/opt/so-custom/comprobar.sh 2>&1" \
+  "ls -la ~/.config/autostart/ ~/.local/share/aurora/ | head -30; grep -c . ~/.config/plasma-org.kde.plasma.desktop-appletsrc; grep -E 'plugin=' ~/.config/plasma-org.kde.plasma.desktop-appletsrc | sort | uniq -c | head -30" \
+  "journalctl --user -b --no-pager 2>/dev/null | grep -iE 'disposicion|evaluateScript|aurora|js:|TypeError|ReferenceError' | head -40" \
+  "ls ~/Desktop ~/Escritorio 2>/dev/null; ls /etc/skel/Desktop /etc/skel/Escritorio 2>/dev/null" \
+  "systemctl status ollama --no-pager 2>&1 | head -12; systemctl is-enabled ollama 2>&1" \
+  "qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \"\$(cat ~/.local/share/aurora/disposicion.js)\" 2>&1 | tail -5; echo evaluado; sleep 25" \
   "uname -r; nvidia-smi 2>&1 | head -3; dpkg -l | grep -E 'nvidia-driver|linux-modules-nvidia' | awk '{print \$2, \$3}'"
 cat "$OUT/comprobaciones.txt" 2>/dev/null
-foto 08-instalado-final
+foto 08-instalado-final-tras-aplicar-disposicion
 parar
 echo "=== Pruebas terminadas"
