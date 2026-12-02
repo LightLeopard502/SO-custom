@@ -39,7 +39,8 @@ PlasmoidItem {
         hideActivatedLaunchers: false
         groupMode: TaskManager.TasksModel.GroupApplications
         groupInline: false
-        onLauncherListChanged: Plasmoid.configuration.launchers = launcherList
+        property bool recargando: false
+        onLauncherListChanged: if (!recargando) Plasmoid.configuration.launchers = launcherList
         Component.onCompleted: launcherList = Plasmoid.configuration.launchers
     }
     // Las apps fijadas pueden llegar después de crearse el dock (las escribe el instalador justo
@@ -49,6 +50,27 @@ PlasmoidItem {
         function onLaunchersChanged() {
             if (tareas.launcherList.join("|") !== Plasmoid.configuration.launchers.join("|"))
                 tareas.launcherList = Plasmoid.configuration.launchers
+        }
+    }
+    // Comprobación al arrancar: si hay apps fijadas guardadas pero el modelo sale vacío, se le vuelven
+    // a pasar (y se deja una línea en el registro para poder ver qué pasa: journalctl --user | grep aurora-dock)
+    Timer {
+        id: revision
+        interval: 2500; running: true
+        property int intentos: 0
+        onTriggered: {
+            var guardadas = Plasmoid.configuration.launchers || []
+            console.warn("aurora-dock: filas=" + tareas.count + " lanzadores=" + tareas.launcherCount
+                         + " lista=" + tareas.launcherList.length + " guardadas=" + guardadas.length
+                         + " actividad=" + actividades.currentActivity)
+            if (tareas.count === 0 && guardadas.length > 0 && intentos < 3) {
+                intentos++
+                tareas.recargando = true
+                tareas.launcherList = []
+                tareas.launcherList = guardadas
+                tareas.recargando = false
+                restart()
+            }
         }
     }
     P5Support.DataSource { id: exe; engine: "executable"; connectedSources: []
