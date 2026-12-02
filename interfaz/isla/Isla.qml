@@ -35,24 +35,25 @@ Item {
     }
     Timer { id: cierre; interval: 450; onTriggered: raiz.abierta = false }
 
-    // Pequeña (24 px) cabe dentro de la barra de arriba, en el centro, como la isla del Mac;
-    // al abrirse crece hacia abajo por encima de todo.
+    // Muesca colgada del borde de arriba (como la de un portátil): arriba recta y pegada a la
+    // pantalla, abajo redondeada. Pequeña (30 px) asoma un poco bajo la barra; al abrirse cuelga
+    // hacia abajo como una tarjeta.
     readonly property var tam: ({
-        "reposo":        [168, 24, 12],
-        "reposoEncima":  [290, 24, 12],
-        "musica":        [300, 24, 12],
+        "reposo":        [190, 30, 15],
+        "reposoEncima":  [290, 30, 15],
+        "musica":        [300, 30, 15],
         "musicaGrande":  [470, 170, 36],
         "aviso":         [440, 76, 30],
-        "volumen":       [310, 24, 12],
-        "descarga":      [340, 24, 12],
-        "descargaLista": [280, 24, 12],
-        "ia":            [310, 24, 12],
+        "volumen":       [310, 30, 15],
+        "descarga":      [340, 30, 15],
+        "descargaLista": [280, 30, 15],
+        "ia":            [310, 30, 15],
         "iaLista":       [460, 80, 30],
         "avisoBotones":  [470, 124, 32],
-        "copiado":       [330, 24, 12],
-        "llamada":       [250, 24, 12],
-        "progreso":      [350, 24, 12],
-        "foco":          [220, 24, 12],
+        "copiado":       [330, 30, 15],
+        "llamada":       [250, 30, 15],
+        "progreso":      [350, 30, 15],
+        "foco":          [220, 30, 15],
         "oculta":        [50, 10, 5]
     })
     // con el ratón encima en reposo: Auraxia + tiempo y hora de otras ciudades (si están)
@@ -65,7 +66,7 @@ Item {
     readonly property var t: oculta ? tam["oculta"]
                            : vista === "menu" ? [300, 22 + opciones.length * 32, 22]
                            : vista === "reposoEncima" && hayEntorno ? [420, 70, 26]
-                           : vista === "reposo" && nPuntos ? [112 + nPuntos * 12, 24, 12]
+                           : vista === "reposo" && nPuntos ? [112 + nPuntos * 12, 30, 15]
                            : (tam[vista] || tam["reposo"])
 
     // muelle con un rebote muy ligero (cambia de forma rápido y se asienta sin bailar)
@@ -81,7 +82,7 @@ Item {
     RectangularShadow {
         anchors.fill: pastilla
         radius: pastilla.radius
-        offset.y: 4
+        offset.y: 3
         blur: 18
         spread: 0
         color: Qt.rgba(0, 0, 0, 0.32)
@@ -90,17 +91,37 @@ Item {
         scale: pastilla.scale
     }
 
+    // «orejas»: dos curvas hacia dentro que unen la muesca con el borde de la pantalla
+    component Oreja: Shape {
+        property bool derecha: false
+        width: 8; height: 8
+        y: 0
+        opacity: pastilla.opacity
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            fillColor: "#000000"; strokeWidth: -1
+            startX: derecha ? 0 : 8; startY: 0
+            PathLine { x: derecha ? 0 : 8; y: 8 }
+            PathQuad { x: derecha ? 8 : 0; y: 0; controlX: derecha ? 0 : 8; controlY: 0 }
+        }
+    }
+    Oreja { x: pastilla.x - 8 + (1 - pastilla.scale) * pastilla.width / 2 }
+    Oreja { derecha: true; x: pastilla.x + pastilla.width - (1 - pastilla.scale) * pastilla.width / 2 }
+
     Rectangle {
         id: pastilla
-        y: 2          // centrada en la barra de arriba (28 px)
+        y: 0          // pegada al borde de arriba de la pantalla
         x: (parent.width - width) / 2
         width: raiz.t[0]; height: raiz.t[1]; radius: raiz.t[2]
+        topLeftRadius: 0; topRightRadius: 0
         color: "#000000"
-        border.width: vista === "ia" ? 1.5 : 1
-        border.color: vista === "ia" ? Qt.rgba(0.66, 0.55, 1, 0.45 + 0.5 * brillo.v) : Qt.rgba(1, 1, 1, 0.14)
+        // sin borde (es una muesca); solo el brillo violeta mientras Auraxia piensa
+        border.width: vista === "ia" ? 1.5 : 0
+        border.color: Qt.rgba(0.66, 0.55, 1, 0.45 + 0.5 * brillo.v)
+        transformOrigin: Item.Top     // al crecer con el ratón sigue pegada arriba
         clip: true
         opacity: raiz.oculta ? 0 : 1
-        scale: zonaRaton.hovered && vista !== "musicaGrande" ? 1.04 : 1
+        scale: zonaRaton.hovered && vista !== "musicaGrande" ? 1.03 : 1
         Behavior on width { Muelle {} }
         Behavior on height { Muelle {} }
         Behavior on radius { NumberAnimation { duration: 360; easing.type: Easing.OutCubic } }
@@ -247,8 +268,9 @@ Item {
             }
         }
 
-        // brillo de cristal arriba (da volumen a la cápsula, como el iPhone)
+        // (sin brillo arriba: es una muesca y se funde con el borde negro de la pantalla)
         Rectangle {
+            visible: false
             anchors.fill: parent
             radius: parent.radius
             gradient: Gradient {
@@ -278,7 +300,7 @@ Item {
                 source: raiz.mariposa; width: 15; height: 15; sourceSize: Qt.size(60, 60); smooth: true; mipmap: true
                 opacity: 0.9
             }
-            Puntos { anchors.right: parent.right; anchors.rightMargin: 11; anchors.verticalCenter: parent.verticalCenter }
+            Puntos { anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter }
         }
         // reposo con el ratón encima: acceso rápido a Auraxia (+ tiempo y hora de otras ciudades)
         Capa { nombre: "reposoEncima"
@@ -286,8 +308,8 @@ Item {
                 anchors.fill: parent
                 Row {
                     id: filaAuraxia
-                    x: 12; width: parent.width - 28; height: 24
-                    y: raiz.hayEntorno ? 9 : 0
+                    x: 16; width: parent.width - 32; height: 30
+                    y: raiz.hayEntorno ? 6 : 0
                     spacing: 8
                     Image { source: raiz.mariposa; width: 16; height: 16; sourceSize: Qt.size(64, 64); smooth: true; anchors.verticalCenter: parent.verticalCenter; mipmap: true }
                     Texto { id: preg; anchors.verticalCenter: parent.verticalCenter; text: "Pregúntale a Auraxia" }
@@ -313,7 +335,7 @@ Item {
 
         Capa { nombre: "musica"
             Row {
-                anchors.fill: parent; anchors.leftMargin: 5; anchors.rightMargin: 12; spacing: 9
+                anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 9
                 Portada { lado: 17; anchors.verticalCenter: parent.verticalCenter }
                 Texto { width: parent.width - 17 - ondasP.width - 18; anchors.verticalCenter: parent.verticalCenter
                     text: isla.musica.titulo || ""; opacity: 0.88 }
@@ -433,7 +455,7 @@ Item {
         // «Copiado: ...» un momento
         Capa { nombre: "copiado"
             Row {
-                anchors.fill: parent; anchors.leftMargin: 11; anchors.rightMargin: 12; spacing: 8
+                anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 8
                 Icono { que: "copiar"; lado: 14; grosor: 2; tinta: "#c9b8ff"; anchors.verticalCenter: parent.verticalCenter }
                 Texto { width: parent.width - 22; anchors.verticalCenter: parent.verticalCenter
                     text: "Copiado: " + (isla.aviso.texto || "") }
@@ -443,7 +465,7 @@ Item {
         // llamada de WhatsApp en curso: tiempo y, al tocar, vuelve a la llamada
         Capa { nombre: "llamada"
             Row {
-                anchors.fill: parent; anchors.leftMargin: 4; anchors.rightMargin: 12; spacing: 8
+                anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 8
                 Rectangle { width: 18; height: 18; radius: 9; color: "#25d366"; anchors.verticalCenter: parent.verticalCenter
                     Icono { anchors.centerIn: parent; que: "telefono"; lado: 11; grosor: 2.2; tinta: "white" } }
                 Texto { id: llamadaT; anchors.verticalCenter: parent.verticalCenter; text: "WhatsApp"; color: "#7ef0a8" }
@@ -460,7 +482,7 @@ Item {
         // tareas largas: git, instalaciones, Docker, GPU...
         Capa { nombre: "progreso"
             Row {
-                anchors.fill: parent; anchors.leftMargin: 11; anchors.rightMargin: 9; spacing: 9
+                anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 9
                 Icono { que: isla.progreso.icono || "rayo"; lado: 14; grosor: 2; tinta: isla.progreso.icono === "gpu" ? "#76e39b" : "#7dd3fc"
                     anchors.verticalCenter: parent.verticalCenter }
                 Texto { width: parent.width - 14 - derecha.width - 18; anchors.verticalCenter: parent.verticalCenter
@@ -499,7 +521,7 @@ Item {
         Capa { nombre: "foco"
             Row {
                 id: filaFoco
-                anchors.fill: parent; anchors.leftMargin: 5; anchors.rightMargin: 12; spacing: 8
+                anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 8
                 property int quedan: 0
                 Timer { interval: 500; repeat: true; triggeredOnStart: true; running: raiz.vista === "foco"
                     onTriggered: parent.quedan = Math.max(0, Math.round((isla.foco.fin || 0) - Date.now() / 1000)) }
@@ -521,7 +543,7 @@ Item {
 
         Capa { nombre: "volumen"
             Row {
-                anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; spacing: 10
+                anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 10
                 Item { width: 15; height: 15; anchors.verticalCenter: parent.verticalCenter
                     opacity: isla.volumen.silencio ? 0.4 : 1
                     Icono { que: "volumen"; lado: 15 }
@@ -540,7 +562,7 @@ Item {
 
         Capa { nombre: "descarga"
             Row {
-                anchors.fill: parent; anchors.leftMargin: 11; anchors.rightMargin: 6; spacing: 9
+                anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 9
                 Icono { que: "bajar"; lado: 14; tinta: "#7dd3fc"; anchors.verticalCenter: parent.verticalCenter }
                 Texto { width: parent.width - 14 - 18 - 18 - tamD.width - 9
                     anchors.verticalCenter: parent.verticalCenter
@@ -561,7 +583,7 @@ Item {
 
         Capa { nombre: "descargaLista"
             Row {
-                anchors.fill: parent; anchors.leftMargin: 11; anchors.rightMargin: 12; spacing: 9
+                anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 9
                 Rectangle { width: 16; height: 16; radius: 8; color: "#34d399"; anchors.verticalCenter: parent.verticalCenter
                     Icono { anchors.centerIn: parent; que: "ok"; lado: 11; tinta: "#04120c" } }
                 Texto { width: parent.width - 16 - 9 - 9 - abrirT.width; anchors.verticalCenter: parent.verticalCenter
@@ -572,7 +594,7 @@ Item {
 
         Capa { nombre: "ia"
             Row {
-                anchors.fill: parent; anchors.leftMargin: 7; anchors.rightMargin: 12; spacing: 9
+                anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 9
                 Image { source: raiz.mariposa; width: 17; height: 17; sourceSize: Qt.size(68, 68); smooth: true; mipmap: true
                     anchors.verticalCenter: parent.verticalCenter; fillMode: Image.PreserveAspectFit }
                 Item {
