@@ -1,4 +1,6 @@
 #!/bin/bash
+# Siempre como ventana normal (nunca como «capa» de la isla o del lanzador)
+unset QT_WAYLAND_SHELL_INTEGRATION
 # Dropbox de Aurora: arranca la app OFICIAL de Dropbox (con su icono en la barra de arriba).
 # La primera vez descarga la app de dropbox.com (unos 100 MB) en ~/.dropbox-dist;
 # después se actualiza sola, como en Windows o Mac.

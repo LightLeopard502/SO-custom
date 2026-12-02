@@ -289,7 +289,9 @@ modulo_interfaz() {
     _aurora_copiar_dir "$AURORA_SRC/isla" "$AURORA_DST/isla"
     _aurora_copiar_dir "$AURORA_SRC/movil" "$AURORA_DST/movil"
     _aurora_copiar_dir "$AURORA_SRC/apps" "$AURORA_DST/apps"
+    # Iconos vectoriales (SVG): nítidos a cualquier tamaño. «AuroraOscuro» = placas oscuras para el modo oscuro
     _aurora_copiar_dir "$AURORA_SRC/iconos/Aurora" /usr/local/share/icons/Aurora
+    _aurora_copiar_dir "$AURORA_SRC/iconos/AuroraOscuro" /usr/local/share/icons/AuroraOscuro
     # Cursor del ratón de Aurora (estilo Mac, nítido en 2K/4K). Va en /usr/share/icons porque es
     # donde lo buscan todos (también la pantalla de inicio de sesión y las apps GTK/Flatpak)
     _aurora_copiar_dir "$AURORA_SRC/cursores/AuroraCursor" /usr/share/icons/AuroraCursor
@@ -306,6 +308,9 @@ modulo_interfaz() {
     ejecutar sudo install -m 0755 "$AURORA_SRC"/bin/* /usr/local/bin/
     _aurora_iconos_barra
     ejecutar sudo gtk-update-icon-cache -f -q /usr/local/share/icons/Aurora || true
+    ejecutar sudo gtk-update-icon-cache -f -q /usr/local/share/icons/AuroraOscuro || true
+    # Plasma guarda los iconos ya dibujados: se borra esa copia para que salgan los nuevos (vectoriales)
+    ejecutar rm -rf "$HOME/.cache/icon-cache.kcache" "$HOME/.cache/plasmashell/qmlcache" 2>/dev/null || true
 
     # 3) Librería de Claude para el modo «Nube» de Auraxia (entorno aparte, no toca el Python del sistema)
     if [[ -x "$AURORA_DST/venv/bin/python3" ]] && "$AURORA_DST/venv/bin/python3" -c "import anthropic" 2>/dev/null; then
@@ -512,7 +517,12 @@ FIN
             poner_widgets=false
             info "Widgets: se respetan los que tienes ahora (no se vuelven a colocar)."
         fi
+        # Dock dinámico (se esconde si una ventana lo tapa); se respeta lo que elegiste con aurora-dock
+        local modo_dock=inteligente hiding_dock=dodgewindows
+        [[ -f "$HOME/.config/aurora/dock.conf" ]] && modo_dock="$(sed -n 's/^MODO=//p' "$HOME/.config/aurora/dock.conf")"
+        case "$modo_dock" in ocultar) hiding_dock=autohide ;; fijo) hiding_dock=none ;; esac
         sed -e "s|__LANZADORES__|$lista_js|" \
+            -e "s|__DOCK__|$hiding_dock|" \
             -e "s|__FINALES__|$finales_js|" \
             -e "s|__FONDO__|file:///usr/local/share/wallpapers/Aurora|" \
             -e "s|__WIDGETS__|$poner_widgets|" \

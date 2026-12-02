@@ -1,3 +1,5 @@
 #!/bin/sh
+# Siempre como ventana normal (nunca como «capa» de la isla o del lanzador)
+unset QT_WAYLAND_SHELL_INTEGRATION
 # Mi móvil: ve y maneja tu móvil Android en el PC (ver: aurora-movil ayuda)
 exec /usr/bin/python3 /usr/local/share/aurora/movil/movil.py "$@"

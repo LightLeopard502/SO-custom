@@ -7,9 +7,21 @@ Item {
     id: raiz
 
     // estado visible: el que manda la isla, salvo la música, que se abre al pasar el ratón
+    // la mariposa en vectorial (nítida a cualquier tamaño)
+    readonly property string mariposa: "mariposa.svg"
     property bool encima: zonaRaton.hovered
     property bool abierta: false
-    readonly property string vista: (isla.estado === "musica" && abierta) ? "musicaGrande"
+    // menú del clic derecho (acciones según lo que enseña la isla en ese momento)
+    property bool menuAbierto: false
+    property var opciones: []
+    function abrirMenu() {
+        opciones = isla.menu(vistaBase)
+        menuAbierto = opciones.length > 0
+        cierreMenu.stop()
+    }
+    Timer { id: cierreMenu; interval: 700; onTriggered: raiz.menuAbierto = false }
+    readonly property string vista: menuAbierto ? "menu" : vistaBase
+    readonly property string vistaBase: (isla.estado === "musica" && abierta) ? "musicaGrande"
                                   : (isla.estado === "reposo" && encima && isla.mostrarEnReposo) ? "reposoEncima"
                                   : isla.estado
     // el contenido nuevo aparece cuando la pastilla ya ha empezado a cambiar de forma
@@ -18,8 +30,8 @@ Item {
     Timer { id: capaTimer; interval: 190; onTriggered: raiz.capa = raiz.vista }
 
     onEncimaChanged: {
-        if (encima) { cierre.stop(); if (isla.estado === "musica") abierta = true }
-        else cierre.restart()
+        if (encima) { cierre.stop(); cierreMenu.stop(); if (isla.estado === "musica" && !menuAbierto) abierta = true }
+        else { cierre.restart(); if (menuAbierto) cierreMenu.restart() }   // sin el ratón, el menú se cierra solo
     }
     Timer { id: cierre; interval: 450; onTriggered: raiz.abierta = false }
 
@@ -48,8 +60,10 @@ Item {
     // puntitos de privacidad (micro, cámara, pantalla), como en el Mac
     readonly property int nPuntos: (isla.privacidad.micro ? 1 : 0) + (isla.privacidad.camara ? 1 : 0) + (isla.privacidad.pantalla ? 1 : 0)
     // sin nada que enseñar, la isla se encoge y desaparece (y nace de ese punto al volver)
-    readonly property bool oculta: vista === "reposo" && !isla.mostrarEnReposo && nPuntos === 0
+    readonly property bool oculta: (vista === "reposo" && !isla.mostrarEnReposo && nPuntos === 0)
+                                   || (isla.escondida && !menuAbierto)
     readonly property var t: oculta ? tam["oculta"]
+                           : vista === "menu" ? [300, 22 + opciones.length * 32, 22]
                            : vista === "reposoEncima" && hayEntorno ? [420, 70, 26]
                            : vista === "reposo" && nPuntos ? [112 + nPuntos * 12, 24, 12]
                            : (tam[vista] || tam["reposo"])
@@ -111,7 +125,12 @@ Item {
 
         HoverHandler { id: zonaRaton }
         TapHandler {
+            acceptedButtons: Qt.RightButton
+            onTapped: raiz.menuAbierto ? (raiz.menuAbierto = false) : raiz.abrirMenu()
+        }
+        TapHandler {
             onTapped: {
+                if (vista === "menu") return
                 if (vista === "reposo" || vista === "reposoEncima") isla.accion("abrir-auraxia")
                 else if (vista === "descargaLista") isla.accion("abrir-descarga")
                 else if (vista === "iaLista" || vista === "ia") isla.accion("abrir-auraxia")
@@ -211,7 +230,17 @@ Item {
                     "lluvia":  "M7 14.5 H17 A3.6 3.6 0 0 0 17 7.3 A5 5 0 0 0 7.4 8.7 A3 3 0 0 0 7 14.5 Z M9 17.5 L8 20 M13 17.5 L12 20 M17 17.5 L16 20",
                     "nieve":   "M7 14.5 H17 A3.6 3.6 0 0 0 17 7.3 A5 5 0 0 0 7.4 8.7 A3 3 0 0 0 7 14.5 Z M9 18.5 V18.6 M12 20.5 V20.6 M15 18.5 V18.6",
                     "tormenta": "M7 14.5 H17 A3.6 3.6 0 0 0 17 7.3 A5 5 0 0 0 7.4 8.7 A3 3 0 0 0 7 14.5 Z M12.5 15.5 L10.5 19 H13.5 L11.5 22.5",
-                    "niebla":  "M4 9 H20 M6 13 H18 M4 17 H20"
+                    "niebla":  "M4 9 H20 M6 13 H18 M4 17 H20",
+                    "musica":  "M9 17.5 V5.5 L19 3.5 V15.5 M9 17.5 A2.5 2.5 0 1 1 4 17.5 A2.5 2.5 0 1 1 9 17.5 Z M19 15.5 A2.5 2.5 0 1 1 14 15.5 A2.5 2.5 0 1 1 19 15.5 Z",
+                    "abrir":   "M13.5 4.5 H19.5 V10.5 M19.5 4.5 L11 13 M17.5 14 V19.5 H4.5 V6.5 H10",
+                    "carpeta": "M3.5 7 A1.5 1.5 0 0 1 5 5.5 H9.5 L11.5 7.5 H19 A1.5 1.5 0 0 1 20.5 9 V17.5 A1.5 1.5 0 0 1 19 19 H5 A1.5 1.5 0 0 1 3.5 17.5 Z",
+                    "cerrar":  "M7 7 L17 17 M17 7 L7 17",
+                    "micro":   "M9 6.5 A3 3 0 0 1 15 6.5 V11.5 A3 3 0 0 1 9 11.5 Z M5.5 11 A6.5 6.5 0 0 0 18.5 11 M12 17.5 V20.5",
+                    "mudo":    "M4 9.5 h3.5 L12 6 v12 L7.5 14.5 H4 Z M16 9.5 L21 14.5 M21 9.5 L16 14.5",
+                    "luna":    "M19.5 14.5 A8 8 0 1 1 9.5 4.5 A6.5 6.5 0 0 0 19.5 14.5 Z",
+                    "tema":    "M12 3.5 A8.5 8.5 0 1 0 12 20.5 Z M12 3.5 A8.5 8.5 0 1 1 12 20.5",
+                    "ojo":     "M2.5 12 C5 7 8.5 5 12 5 C15.5 5 19 7 21.5 12 C19 17 15.5 19 12 19 C8.5 19 5 17 2.5 12 Z M14.5 12 A2.5 2.5 0 1 1 9.5 12 A2.5 2.5 0 1 1 14.5 12 Z M4 20 L20 4",
+                    "ajustes": "M12 8.8 A3.2 3.2 0 1 1 12 15.2 A3.2 3.2 0 1 1 12 8.8 Z M12 3 V5.5 M12 18.5 V21 M3 12 H5.5 M18.5 12 H21 M5.6 5.6 L7.4 7.4 M16.6 16.6 L18.4 18.4 M5.6 18.4 L7.4 16.6 M16.6 7.4 L18.4 5.6"
                 })[que] || "" }
             }
         }
@@ -244,7 +273,7 @@ Item {
             Image {
                 anchors.centerIn: parent
                 anchors.horizontalCenterOffset: raiz.nPuntos ? -raiz.nPuntos * 5 : 0
-                source: "mariposa.png"; width: 15; height: 15; smooth: true; mipmap: true
+                source: raiz.mariposa; width: 15; height: 15; sourceSize: Qt.size(60, 60); smooth: true
                 opacity: 0.9
             }
             Puntos { anchors.right: parent.right; anchors.rightMargin: 11; anchors.verticalCenter: parent.verticalCenter }
@@ -258,7 +287,7 @@ Item {
                     x: 12; width: parent.width - 28; height: 24
                     y: raiz.hayEntorno ? 9 : 0
                     spacing: 8
-                    Image { source: "mariposa.png"; width: 16; height: 16; smooth: true; mipmap: true; anchors.verticalCenter: parent.verticalCenter }
+                    Image { source: raiz.mariposa; width: 16; height: 16; sourceSize: Qt.size(64, 64); smooth: true; anchors.verticalCenter: parent.verticalCenter }
                     Texto { id: preg; anchors.verticalCenter: parent.verticalCenter; text: "Pregúntale a Auraxia" }
                     Item { width: parent.width - 16 - preg.implicitWidth - atajo.implicitWidth - 16 - 1; height: 1 }
                     Texto { id: atajo; anchors.verticalCenter: parent.verticalCenter; text: "Super+Espacio"; color: "#a9a9c8"; font.pixelSize: 12 }
@@ -537,7 +566,7 @@ Item {
         Capa { nombre: "ia"
             Row {
                 anchors.fill: parent; anchors.leftMargin: 7; anchors.rightMargin: 12; spacing: 9
-                Image { source: "mariposa.png"; width: 17; height: 17; smooth: true; mipmap: true
+                Image { source: raiz.mariposa; width: 17; height: 17; sourceSize: Qt.size(68, 68); smooth: true
                     anchors.verticalCenter: parent.verticalCenter; fillMode: Image.PreserveAspectFit }
                 Item {
                     width: parent.width - 17 - 9 - 9 - puntos.width; height: parent.height
@@ -564,7 +593,7 @@ Item {
         Capa { nombre: "iaLista"
             Row {
                 anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 13
-                Image { source: "mariposa.png"; width: 36; height: 36; smooth: true; mipmap: true
+                Image { source: raiz.mariposa; width: 36; height: 36; sourceSize: Qt.size(144, 144); smooth: true
                     anchors.verticalCenter: parent.verticalCenter; fillMode: Image.PreserveAspectFit }
                 Column {
                     width: parent.width - 49 - copiarB.width - 13; anchors.verticalCenter: parent.verticalCenter; spacing: 3
@@ -574,6 +603,47 @@ Item {
                 }
                 BotonPastilla { id: copiarB; texto: "Copiar"; anchors.verticalCenter: parent.verticalCenter; width: 78
                     onPulsado: isla.accion("copiar-ia") }
+            }
+        }
+    
+        // ---------- menú del clic derecho: acciones según lo que enseña la isla
+        Capa { nombre: "menu"
+            Column {
+                anchors.fill: parent; anchors.margins: 11
+                spacing: 0
+                Repeater {
+                    model: raiz.opciones
+                    delegate: Rectangle {
+                        id: fila
+                        required property var modelData
+                        required property int index
+                        width: parent.width; height: 32; radius: 10
+                        color: sobreF.hovered ? Qt.rgba(1, 1, 1, 0.14) : "transparent"
+                        Behavior on color { ColorAnimation { duration: 110 } }
+                        // rayita fina antes de las opciones de siempre (sonido, no molestar...)
+                        Rectangle {
+                            visible: fila.modelData.id === "silencio" && fila.index > 0
+                            width: parent.width - 16; height: 1; x: 8; y: -0.5
+                            color: Qt.rgba(1, 1, 1, 0.10)
+                        }
+                        Row {
+                            anchors.fill: parent; anchors.leftMargin: 10; spacing: 11
+                            Item {
+                                width: 16; height: 16; anchors.verticalCenter: parent.verticalCenter
+                                Icono { anchors.centerIn: parent; visible: fila.modelData.icono !== "auraxia"
+                                    que: fila.modelData.icono; lado: 16; grosor: 1.7; tinta: "#e9e9f6" }
+                                Image { anchors.fill: parent; visible: fila.modelData.icono === "auraxia"
+                                    source: raiz.mariposa; sourceSize: Qt.size(48, 48); smooth: true }
+                            }
+                            Texto { anchors.verticalCenter: parent.verticalCenter; text: fila.modelData.texto
+                                font.pixelSize: 13; font.weight: Font.Normal; width: parent.width - 40 }
+                        }
+                        HoverHandler { id: sobreF; cursorShape: Qt.PointingHandCursor }
+                        TapHandler {
+                            onTapped: { raiz.menuAbierto = false; isla.accion(fila.modelData.id) }
+                        }
+                    }
+                }
             }
         }
     }

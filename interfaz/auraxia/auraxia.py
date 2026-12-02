@@ -6,7 +6,10 @@ Auraxia: el asistente de IA del sistema.
 - Modo LOCAL: usa Ollama en tu PC (gratis, privado, sin internet).
 - Modo NUBE: usa Claude a través de la API de Anthropic (necesita clave).
 
-Atajo: Super + Espacio. Esc la esconde. Solo hay una ventana a la vez.
+Atajo: Super + Espacio. Es una ventana normal: se mueve, cambia de tamaño, se minimiza,
+se maximiza y se coloca a media pantalla como cualquier otra. Esc o el botón rojo la
+esconden (sigue preparada para abrirse al momento). Solo hay una ventana a la vez.
+Sigue al modo claro/oscuro en directo y recuerda su tamaño y su sitio.
 """
 import json
 import re
@@ -17,7 +20,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from PyQt6.QtCore import Qt, QObject, pyqtSignal, QPoint, QPropertyAnimation, QEasingCurve, QTimer
+from PyQt6.QtCore import Qt, QObject, QEvent, QSettings, pyqtSignal, QPoint, QPropertyAnimation, QEasingCurve, QTimer
 from PyQt6.QtGui import QColor, QPainter, QPainterPath, QLinearGradient, QPixmap, QIcon, QGuiApplication, QPen, QBrush
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 from PyQt6.QtWidgets import (
@@ -76,6 +79,12 @@ def guardar_clave(clave):
     DIR_CONF.mkdir(parents=True, exist_ok=True)
     FICH_CLAVE.write_text(clave.strip() + "\n")
     os.chmod(FICH_CLAVE, 0o600)
+
+
+def logo_auraxia():
+    """La mariposa en vectorial (nítida a cualquier tamaño); si no está, la de siempre."""
+    svg = DIR_APP / "mariposa.svg"
+    return QIcon(str(svg)) if svg.exists() else QIcon(str(DIR_APP / "mariposa.png"))
 
 
 def tema_oscuro():
@@ -266,13 +275,21 @@ class Auraxia(QWidget):
         self.motor.fallo.connect(self._fallo)
         self._arrastre = None
 
+        # Ventana normal, con los botones de colores de Aurora: se mueve, cambia de tamaño,
+        # se minimiza, se maximiza y se coloca a media pantalla (Super+flechas o arrastrando al borde)
         self.setWindowTitle("Auraxia")
-        self.setWindowIcon(QIcon(str(DIR_APP / "mariposa.png")))
-        self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint)
-        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        self.resize(self.ANCHO, self.ALTO)
+        self.setWindowIcon(logo_auraxia())
+        self.setMinimumSize(520, 420)
+        self.ajustes_ventana = QSettings("aurora", "auraxia-ventana")
+        self._colocada = False
+        if not self.restoreGeometry(self.ajustes_ventana.value("geometria", b"") or b""):
+            self.resize(self.ANCHO, self.ALTO)
+        else:
+            self._colocada = True
         self._construir()
         self._estilo()
+        # modo claro/oscuro en directo (sin cerrar Auraxia)
+        QGuiApplication.styleHints().colorSchemeChanged.connect(lambda *_: QTimer.singleShot(150, self._revisar_tema))
 
     # ----- interfaz
     def _construir(self):
@@ -282,8 +299,7 @@ class Auraxia(QWidget):
 
         cab = QHBoxLayout()
         logo = QLabel()
-        logo.setPixmap(QPixmap(str(DIR_APP / "mariposa.png")).scaled(
-            34, 34, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+        logo.setPixmap(logo_auraxia().pixmap(34, 34))   # nítida también en pantallas 2K/4K
         titulo = QLabel("Auraxia")
         titulo.setObjectName("titulo")
         self.estado = QLabel("")
@@ -303,7 +319,7 @@ class Auraxia(QWidget):
             b.clicked.connect(lambda _=False, m=m: self._modo(m))
             cab.addWidget(b)
         cab.addSpacing(6)
-        for txt, fn, tip in (("⚙", self._ajustes, "Ajustes"), ("✕", self.esconder, "Cerrar (Esc)")):
+        for txt, fn, tip in (("⚙", self._ajustes, "Ajustes"), ("↺", self._nueva, "Nueva conversación")):
             b = QPushButton(txt)
             b.setObjectName("icono")
             b.setToolTip(tip)
@@ -374,24 +390,44 @@ class Auraxia(QWidget):
         """)
 
     def paintEvent(self, _):
-        """Fondo de cristal con borde de luz (cian → violeta → magenta)."""
+        """Fondo de Aurora con un velo de color muy suave (cian → magenta) y una línea de luz arriba.
+        Las esquinas redondeadas y la sombra las pone el sistema, como en cualquier ventana."""
         p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        r = self.rect().adjusted(1, 1, -1, -1)
-        camino = QPainterPath()
-        camino.addRoundedRect(r.x(), r.y(), r.width(), r.height(), 22, 22)
-        fondo = QColor(13, 13, 30, 250) if self.oscuro else QColor(250, 250, 255, 252)
-        p.fillPath(camino, QBrush(fondo))
+        fondo = QColor(22, 22, 38) if self.oscuro else QColor(250, 250, 253)
+        p.fillRect(self.rect(), fondo)
         brillo = QLinearGradient(0, 0, self.width(), self.height())
-        brillo.setColorAt(0, QColor(63, 224, 255, 26 if self.oscuro else 18))
-        brillo.setColorAt(1, QColor(224, 64, 251, 26 if self.oscuro else 18))
-        p.fillPath(camino, QBrush(brillo))
+        brillo.setColorAt(0, QColor(63, 224, 255, 20 if self.oscuro else 14))
+        brillo.setColorAt(1, QColor(224, 64, 251, 20 if self.oscuro else 14))
+        p.fillRect(self.rect(), QBrush(brillo))
         g = QLinearGradient(0, 0, self.width(), 0)
-        g.setColorAt(0, QColor("#3fe0ff"))
-        g.setColorAt(0.5, QColor("#8b5cff"))
-        g.setColorAt(1, QColor("#e040fb"))
-        p.setPen(QPen(QBrush(g), 1.6))
-        p.drawPath(camino)
+        g.setColorAt(0, QColor(63, 224, 255, 0))
+        g.setColorAt(0.5, QColor(139, 92, 255, 150))
+        g.setColorAt(1, QColor(224, 64, 251, 0))
+        p.fillRect(0, 0, self.width(), 2, QBrush(g))
+
+    def _revisar_tema(self):
+        o = tema_oscuro()
+        if o != self.oscuro:
+            self.oscuro = o
+            self._estilo()
+            self.update()
+
+    def changeEvent(self, e):
+        # Plasma avisa a las apps cuando cambia la paleta (modo claro/oscuro)
+        if e.type() in (QEvent.Type.PaletteChange, QEvent.Type.ApplicationPaletteChange):
+            QTimer.singleShot(150, self._revisar_tema)
+        super().changeEvent(e)
+
+    def _nueva(self):
+        if self.ocupado:
+            self.motor.cancelado = True
+            self.ocupado = False
+            self.b_enviar.setEnabled(True)
+            avisar_isla("fin")
+        self.historial = []
+        self.respuesta = ""
+        self._bienvenida()
+        self.entrada.setFocus()
 
     # ----- lógica
     def _bienvenida(self):
@@ -499,29 +535,48 @@ class Auraxia(QWidget):
         self.chat.setMarkdown("\n\n---\n\n".join(partes))
         self.chat.verticalScrollBar().setValue(self.chat.verticalScrollBar().maximum())
 
-    # ----- mostrar / esconder con animación suave
+    # ----- mostrar / esconder
     def mostrar(self):
-        pantalla = QGuiApplication.screenAt(QGuiApplication.primaryScreen().geometry().center()) or QGuiApplication.primaryScreen()
-        g = pantalla.availableGeometry()
-        self.move(g.x() + (g.width() - self.width()) // 2, g.y() + int(g.height() * 0.16))
-        self.setWindowOpacity(0.0)
-        self.show()
+        self._revisar_tema()
+        if not self._colocada:
+            # la primera vez, centrada un poco por encima de la mitad (luego, donde la dejes)
+            pantalla = QGuiApplication.primaryScreen()
+            g = pantalla.availableGeometry()
+            self.move(g.x() + (g.width() - self.width()) // 2, g.y() + int(g.height() * 0.14))
+            self._colocada = True
+        if self.isMinimized():
+            self.showNormal()
+        else:
+            self.show()
         self.raise_()
         self.activateWindow()
         self.entrada.setFocus()
-        self._anim = QPropertyAnimation(self, b"windowOpacity")
-        self._anim.setDuration(160)
-        self._anim.setStartValue(0.0)
-        self._anim.setEndValue(1.0)
-        self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
-        self._anim.start()
+
+    def _guardar_ventana(self):
+        self.ajustes_ventana.setValue("geometria", self.saveGeometry())
 
     def esconder(self):
-        self.motor.cancelado = True
+        # la respuesta que se esté escribiendo sigue (y se ve en la isla); solo se esconde la ventana
+        self._guardar_ventana()
         self.hide()
 
+    def closeEvent(self, e):
+        # el botón rojo la esconde: así vuelve a abrirse al instante y no pierdes la conversación
+        e.ignore()
+        self.esconder()
+
+    def moveEvent(self, e):
+        super().moveEvent(e)
+        if self.isVisible():
+            QTimer.singleShot(0, self._guardar_ventana)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        if self.isVisible():
+            QTimer.singleShot(0, self._guardar_ventana)
+
     def alternar(self):
-        if self.isVisible() and self.isActiveWindow():
+        if self.isVisible() and self.isActiveWindow() and not self.isMinimized():
             self.esconder()
         else:
             self.mostrar()
@@ -532,7 +587,7 @@ class Auraxia(QWidget):
         else:
             super().keyPressEvent(e)
 
-    # mover la ventana arrastrando desde cualquier zona vacía
+    # mover la ventana arrastrando desde cualquier zona vacía (además de la barra de título)
     def mousePressEvent(self, e):
         if e.button() == Qt.MouseButton.LeftButton:
             h = self.windowHandle()
@@ -569,6 +624,7 @@ def main():
     app = QApplication(sys.argv)
     app.setApplicationName("Auraxia")
     app.setDesktopFileName("auraxia")
+    app.setWindowIcon(logo_auraxia())
     app.setQuitOnLastWindowClosed(False)
     w = Auraxia()
 

@@ -147,7 +147,7 @@ def main_ventana(primera_pagina):
         @pyqtProperty(str, constant=True)
         def icono(self):
             for d in (AQUI.parent / "iconos" / "Aurora", Path("/usr/local/share/icons/Aurora")):
-                f = d / "256x256" / "apps" / "aurora-movil.png"
+                f = d / "scalable" / "apps" / "aurora-movil.svg"
                 if f.exists():
                     return QUrl.fromLocalFile(str(f)).toString()
             return ""

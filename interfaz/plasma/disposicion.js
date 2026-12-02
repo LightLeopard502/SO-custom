@@ -3,7 +3,7 @@
 //  - Barra superior estilo Mac: menú de apps, menú de la app activa, iconos y hora
 //  - Dock flotante abajo, centrado, solo iconos
 //  - Fondo aurora y widgets útiles a la derecha
-//  El instalador sustituye __LANZADORES__, __FINALES__, __FONDO__ y __WIDGETS__ antes de ejecutarlo.
+//  El instalador sustituye __LANZADORES__, __FINALES__, __FONDO__, __DOCK__ y __WIDGETS__ antes de ejecutarlo.
 // =============================================================================
 
 // 1) Quitar las barras que haya (se guardó copia antes)
@@ -77,7 +77,9 @@ var dock = new Panel;
 dock.location = "bottom";
 dock.height = 2 * Math.ceil(gridUnit * 3.9 / 2);   // iconos de unos 48 px
 dock.floating = true;
-dock.hiding = "none";
+// Dock dinámico: se esconde cuando una ventana lo tapa y vuelve al acercar el ratón abajo.
+// Se cambia con «aurora-dock inteligente | ocultar | fijo».
+dock.hiding = "__DOCK__";
 dock.alignment = "center";
 try { dock.opacity = "translucent"; } catch (e) {}   // cristal con desenfoque, como en Mac
 try { dock.lengthMode = "fit"; } catch (e) {}

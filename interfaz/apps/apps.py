@@ -75,6 +75,18 @@ def leer_apps():
     return apps
 
 
+def entorno_limpio():
+    """Entorno para las apps que se abren desde aquí: sin «layer-shell».
+
+    El lanzador es una capa de Wayland (QT_WAYLAND_SHELL_INTEGRATION=layer-shell). Si esa
+    variable pasara a las apps que abre, las apps Qt (Auraxia, Konsole, Dolphin...) saldrían
+    como otra capa a pantalla completa, sin poder moverse ni minimizarse.
+    """
+    e = dict(os.environ)
+    e.pop("QT_WAYLAND_SHELL_INTEGRATION", None)
+    return e
+
+
 def enviar(msg):
     from PyQt6.QtNetwork import QLocalSocket
     s = QLocalSocket()
@@ -93,7 +105,8 @@ def principal(oculto):
     if wayland:
         os.environ.setdefault("QT_WAYLAND_SHELL_INTEGRATION", "layer-shell")
 
-    from PyQt6.QtCore import QObject, QProcess, QSize, QTimer, pyqtClassInfo, pyqtProperty, pyqtSignal, pyqtSlot, QUrl
+    from PyQt6.QtCore import (QObject, QProcess, QProcessEnvironment, QSize, QTimer, pyqtClassInfo, pyqtProperty,
+                              pyqtSignal, pyqtSlot, QUrl)
     from PyQt6.QtDBus import QDBusConnection
     from PyQt6.QtGui import QGuiApplication, QIcon, QPixmap
     from PyQt6.QtNetwork import QLocalServer
@@ -101,6 +114,19 @@ def principal(oculto):
     from PyQt6.QtQuick import QQuickImageProvider
 
     app = QGuiApplication(sys.argv)
+    entorno_hijos = QProcessEnvironment()
+    for k, v in entorno_limpio().items():
+        entorno_hijos.insert(k, v)
+
+    def abrir_aparte(programa, argumentos):
+        """Abre un programa independiente, con el entorno limpio (ver entorno_limpio)."""
+        p = QProcess()
+        p.setProgram(programa)
+        p.setArguments(argumentos)
+        p.setProcessEnvironment(entorno_hijos)
+        ok, _pid = p.startDetached()
+        return ok
+
     app.setApplicationName("aurora-apps")
     app.setDesktopFileName("aurora-apps")
     app.setQuitOnLastWindowClosed(False)
@@ -181,20 +207,20 @@ def principal(oculto):
         def ejecutar(self, orden):
             partes = shlex.split(orden)
             if partes:
-                QProcess.startDetached(partes[0], partes[1:])
+                abrir_aparte(partes[0], partes[1:])
 
         @pyqtSlot(str)
         def lanzar(self, archivo):
             # kioclient (KDE) abre la app como si la pulsaras en el menú; si no, gio o el Exec tal cual
-            if QProcess.startDetached("kioclient", ["exec", archivo])[0]:
+            if abrir_aparte("kioclient", ["exec", archivo]):
                 return
-            if QProcess.startDetached("gio", ["launch", archivo])[0]:
+            if abrir_aparte("gio", ["launch", archivo]):
                 return
             cp = configparser.RawConfigParser(strict=False, interpolation=None)
             cp.read(archivo, encoding="utf-8")
             orden = [a for a in shlex.split(cp["Desktop Entry"]["Exec"]) if not (len(a) == 2 and a[0] == "%")]
             if orden:
-                QProcess.startDetached(orden[0], orden[1:])
+                abrir_aparte(orden[0], orden[1:])
 
     lanzador = Lanzador()
     motor = QQmlApplicationEngine()

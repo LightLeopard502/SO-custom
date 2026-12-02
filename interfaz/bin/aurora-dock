@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# =============================================================================
+#  aurora-dock — cómo se comporta el dock (la barra de abajo)
+# =============================================================================
+#   aurora-dock inteligente -> se esconde cuando una ventana lo tapa y vuelve al
+#                              acercar el ratón abajo (lo normal en Aurora)
+#   aurora-dock ocultar     -> siempre escondido; sale al llevar el ratón abajo (como el Mac)
+#   aurora-dock fijo        -> siempre a la vista
+#   aurora-dock estado      -> dice cómo está
+#
+#  Se guarda en ~/.config/aurora/dock.conf (MODO=...), así se respeta al reinstalar.
+# =============================================================================
+set -u
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/aurora/dock.conf"
+mkdir -p "$(dirname "$CONF")"
+MODO=inteligente
+# shellcheck disable=SC1090
+[[ -f "$CONF" ]] && source "$CONF"
+
+valor_plasma() {
+    case "$1" in
+        inteligente) echo dodgewindows ;;
+        ocultar)     echo autohide ;;
+        fijo)        echo none ;;
+        *)           return 1 ;;
+    esac
+}
+
+poner() {
+    local v; v="$(valor_plasma "$1")" || { echo "No conozco «$1». Usa: inteligente, ocultar o fijo."; exit 1; }
+    printf 'MODO=%s\n' "$1" >"$CONF"
+    local qd; qd="$(command -v qdbus6 || command -v qdbus)"
+    # el dock es la barra de abajo
+    "$qd" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
+        "var p = panels(); for (var i = 0; i < p.length; i++) if (p[i].location == 'bottom') p[i].hiding = '$v';" \
+        >/dev/null 2>&1 || echo "(se aplicará la próxima vez que entres en la sesión)"
+}
+
+case "${1:-estado}" in
+    inteligente|ocultar|fijo) poner "$1"; echo "Dock: $1" ;;
+    estado) echo "Dock: $MODO" ;;
+    *) sed -n '4,11p' "$0" | sed 's/^#  \{0,1\}//'; exit 1 ;;
+esac

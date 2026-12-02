@@ -72,7 +72,9 @@ revisar "Dock estilo Mac"               ajuste_aurora plasmarc '^name=Aurora'
 revisar "Isla dinámica en marcha"        pgrep -f aurora/isla/isla.py
 revisar "Lanzador de apps (tecla Super)"    pgrep -f aurora/apps/apps.py
 revisar "Temas Aurora en Preferencias"     test -d /usr/local/share/plasma/look-and-feel/org.aurora.claro
-revisar "Iconos de Aurora en todo el sistema" test -e /usr/local/share/icons/Aurora/48x48/apps/org.kde.dolphin.png
+revisar "Iconos de Aurora en todo el sistema (SVG nítidos)" test -e /usr/local/share/icons/Aurora/scalable/apps/org.kde.dolphin.svg
+revisar "Iconos de Aurora para el modo oscuro" test -e /usr/local/share/icons/AuroraOscuro/scalable/apps/aurora-files.svg
+revisar "Dock dinámico (aurora-dock)"   test -x /usr/local/bin/aurora-dock
 revisar "Cursor del ratón de Aurora" test -e /usr/share/icons/AuroraCursor/cursors/left_ptr
 revisar "WhatsApp (app de Aurora)" test -x /usr/local/bin/aurora-whatsapp
 revisar "Mi móvil (scrcpy)" sh -c "command -v scrcpy && command -v adb && test -x /usr/local/bin/aurora-movil"
