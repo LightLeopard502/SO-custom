@@ -275,8 +275,57 @@ Item {
         }
 
         Teja {
-            ident: "sonido"; columnas: 4; height: 62
-            Text { x: 14; y: 8; text: "Sonido"; color: panel.cTexto; font.family: "Inter"; font.pixelSize: 12; font.weight: Font.DemiBold }
+            id: tejaSonido
+            ident: "sonido"; columnas: 4
+            // al pulsar en «Sonido» se despliega la lista de salidas (monitor, altavoces, auriculares...)
+            property bool verSalidas: false
+            readonly property var salidas: panel.d.salidas || []
+            readonly property var activa: { for (var i = 0; i < salidas.length; ++i) if (salidas[i].activa) return salidas[i]; return null }
+            height: 62 + (verSalidas && salidas.length ? listaSalidas.height + 8 : 0)
+            Behavior on height { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            clip: true
+            Row {
+                x: 14; y: 8; spacing: 6
+                Text { text: "Sonido"; color: panel.cTexto; font.family: "Inter"; font.pixelSize: 12; font.weight: Font.DemiBold }
+                Text { visible: !!tejaSonido.activa; text: tejaSonido.activa ? "· " + tejaSonido.activa.nombre : ""
+                       color: panel.cSuave; font.family: "Inter"; font.pixelSize: 11; anchors.baseline: parent.children[0].baseline
+                       elide: Text.ElideRight; width: Math.min(implicitWidth, 190) }
+                Text { visible: tejaSonido.salidas.length > 1; text: "›"; color: panel.cSuave; font.pixelSize: 14
+                       rotation: tejaSonido.verSalidas ? 90 : 0; anchors.verticalCenter: parent.children[0].verticalCenter
+                       Behavior on rotation { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } } }
+            }
+            MouseArea {
+                x: 0; y: 0; width: parent.width - 90; height: 24
+                enabled: tejaSonido.salidas.length > 1
+                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onClicked: tejaSonido.verSalidas = !tejaSonido.verSalidas
+            }
+            Column {
+                id: listaSalidas
+                x: 8; y: 62; width: parent.width - 16
+                opacity: tejaSonido.verSalidas ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: 160 } }
+                Repeater {
+                    model: tejaSonido.salidas
+                    delegate: Rectangle {
+                        width: listaSalidas.width; height: 30; radius: 9
+                        color: zonaSalida.containsMouse ? panel.cApagado : "transparent"
+                        Rectangle {
+                            x: 8; anchors.verticalCenter: parent.verticalCenter
+                            width: 14; height: 14; radius: 7
+                            color: modelData.activa ? panel.acento : "transparent"
+                            border.color: modelData.activa ? panel.acento : panel.cSuave; border.width: 1.5
+                            Rectangle { anchors.centerIn: parent; width: 5; height: 5; radius: 2.5; color: "white"; visible: modelData.activa }
+                        }
+                        Text { x: 30; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 38
+                               text: modelData.nombre; elide: Text.ElideRight
+                               color: panel.cTexto; font.family: "Inter"; font.pixelSize: 12
+                               font.weight: modelData.activa ? Font.DemiBold : Font.Normal }
+                        MouseArea { id: zonaSalida; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                    onClicked: { panel.accion("salida", modelData.id); tejaSonido.verSalidas = false } }
+                    }
+                }
+            }
             Text { anchors.right: parent.right; anchors.rightMargin: 14; y: 8
                 text: panel.d.mudo ? "Silenciado" : Math.round(panel.d.vol || 0) + " %"
                 color: panel.cSuave; font.family: "Inter"; font.pixelSize: 11

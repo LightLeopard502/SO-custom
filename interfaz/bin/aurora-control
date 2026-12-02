@@ -4,6 +4,7 @@
   aurora-control estado          -> todo en JSON (volumen, brillo, red, Bluetooth, No molestar, música...)
   aurora-control volumen 0-100   -> pone el volumen
   aurora-control mudo            -> silencia / quita el silencio
+  aurora-control salida NOMBRE   -> por dónde sale el sonido (monitor, altavoces, auriculares...)
   aurora-control brillo 0-100    -> brillo de la pantalla (también monitores externos si lo permiten)
   aurora-control wifi            -> enciende / apaga el Wi-Fi
   aurora-control bluetooth       -> enciende / apaga el Bluetooth
@@ -62,6 +63,57 @@ def mudo():
         sh("wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle")
     else:
         sh("pactl", "set-sink-mute", "@DEFAULT_SINK@", "toggle")
+
+
+def nombre_salida(nombre, desc):
+    """Nombre corto y claro para cada salida de sonido."""
+    n, d = nombre.lower(), desc.lower()
+    if "bluez" in n or "bluetooth" in d:
+        return desc
+    if "hdmi" in n or "hdmi" in d or "displayport" in d:
+        return "Monitor (HDMI)"
+    if "iec958" in n or "s/pdif" in d or "spdif" in d or "digital" in d:
+        return "Salida digital (óptica)"
+    if "usb" in n:
+        return desc
+    if "headphone" in n or "auricular" in d:
+        return "Auriculares"
+    if "analog" in n or "analógic" in d or "analog" in d:
+        return "Altavoces / auriculares (placa base)"
+    return desc
+
+
+def salidas():
+    if not shutil.which("pactl"):
+        return []
+    por_defecto = sh("pactl", "get-default-sink")
+    lista, actual = [], {}
+    for linea in sh("env", "LC_ALL=C", "pactl", "list", "sinks", t=3).splitlines():
+        linea = linea.strip()
+        if linea.startswith(("Name:", "Nombre:")):
+            actual = {"id": linea.split(":", 1)[1].strip(), "desc": ""}
+            lista.append(actual)
+        elif linea.startswith(("Description:", "Descripción:")) and actual:
+            actual["desc"] = linea.split(":", 1)[1].strip()
+    vistos = {}
+    for s in lista:
+        s["nombre"] = nombre_salida(s["id"], s["desc"] or s["id"])
+        s["activa"] = s["id"] == por_defecto
+        vistos[s["nombre"]] = vistos.get(s["nombre"], 0) + 1
+    for s in lista:                      # dos con el mismo nombre: se distinguen con su descripción
+        if vistos[s["nombre"]] > 1:
+            s["nombre"] = s["desc"] or s["id"]
+        del s["desc"]
+    return lista
+
+
+def poner_salida(ident):
+    sh("pactl", "set-default-sink", ident, t=4)
+    # lo que ya está sonando se pasa también a la salida nueva
+    for linea in sh("pactl", "list", "short", "sink-inputs").splitlines():
+        num = linea.split("\t")[0].strip()
+        if num.isdigit():
+            sh("pactl", "move-sink-input", num, ident)
 
 
 # --- brillo (Plasma 6: org.kde.ScreenBrightness; vale para portátiles y monitores con DDC/CI) ---
@@ -144,7 +196,7 @@ def musica():
 
 def estado():
     v, m = volumen()
-    return {"vol": v, "mudo": m, "brillo": brillo(), "red": red(), "bt": bluetooth(),
+    return {"vol": v, "mudo": m, "salidas": salidas(), "brillo": brillo(), "red": red(), "bt": bluetooth(),
             "nm": no_molestar(), "oscuro": oscuro(), "musica": musica()}
 
 
@@ -157,6 +209,8 @@ def main():
         poner_volumen(a[1])
     elif orden == "mudo":
         mudo()
+    elif orden == "salida" and len(a) > 1:
+        poner_salida(a[1])
     elif orden == "brillo" and len(a) > 1:
         poner_brillo(a[1])
     elif orden == "wifi":

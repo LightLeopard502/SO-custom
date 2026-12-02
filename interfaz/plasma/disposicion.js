@@ -33,12 +33,11 @@ barra.addWidget("org.kde.plasma.panelspacer");
 // Iconos de estado: solo los útiles, monocromos y siempre a la vista (sin la flechita de Linux)
 var bandeja = barra.addWidget("org.kde.plasma.systemtray");
 bandeja.currentConfigGroup = ["General"];
-// (Red, Bluetooth y portapapeles ya están en el Centro de control y en el buscador: fuera de la barra.
-//  El sonido se queda porque también lleva las teclas de volumen del teclado.)
-var utiles = ["org.kde.plasma.notifications", "org.kde.plasma.volume", "org.kde.plasma.battery",
-              "org.kde.kdeconnect"];
+// (Red, Bluetooth, sonido y portapapeles ya están en el Centro de control y en el buscador: fuera de
+//  la barra. Las teclas de volumen siguen funcionando: en Plasma 6 las lleva un servicio aparte.)
+var utiles = ["org.kde.plasma.notifications", "org.kde.plasma.battery", "org.kde.kdeconnect"];
 // «conocidos»: así Plasma no vuelve a añadir los que hemos quitado (tiempo, teclado, cámara...)
-var conocidos = utiles.concat(["org.kde.plasma.clipboard", "org.kde.plasma.bluetooth",
+var conocidos = utiles.concat(["org.kde.plasma.volume", "org.kde.plasma.clipboard", "org.kde.plasma.bluetooth",
     "org.kde.plasma.networkmanagement", "org.kde.plasma.keyboardlayout", "org.kde.plasma.manage-inputmethod",
     "org.kde.plasma.weather", "org.kde.plasma.devicenotifier", "org.kde.plasma.keyboardindicator",
     "org.kde.plasma.cameraindicator", "org.kde.plasma.mediacontroller", "org.kde.kscreen",
