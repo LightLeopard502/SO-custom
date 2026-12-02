@@ -338,7 +338,7 @@ Item {
                                             anchors.horizontalCenter: parent.horizontalCenter
                                             y: 8
                                             source: raiz.icono(celda.modelData.icono)
-                                            sourceSize: Qt.size(vistaApps.lado * 2, vistaApps.lado * 2)
+                                            sourceSize: Qt.size(vistaApps.lado * 2, vistaApps.lado * 2); mipmap: true
                                             smooth: true; asynchronous: true
                                             scale: zonaCelda.pressed ? 0.88 : (zonaCelda.containsMouse ? 1.07 : 1)
                                             Behavior on scale { Muelle { duration: 260 } }
@@ -426,7 +426,7 @@ Item {
                             Behavior on scale { Suave { duration: 120 } }
                             Image {
                                 anchors.centerIn: parent; width: 22; height: 22
-                                source: raiz.icono(bot.modelData[1]); sourceSize: Qt.size(44, 44)
+                                source: raiz.icono(bot.modelData[1]); sourceSize: Qt.size(44, 44); mipmap: true
                             }
                         }
                         Text {
@@ -770,7 +770,7 @@ Item {
                                 Rectangle { anchors.fill: parent; radius: 14
                                     color: (zonaS.containsMouse || buscador.seleccion === sug.index) ? buscador.cSel : "transparent" }
                                 Image { anchors.horizontalCenter: parent.horizontalCenter; y: 8; width: 52; height: 52
-                                    source: raiz.icono(sug.modelData.icono); sourceSize: Qt.size(104, 104); asynchronous: true
+                                    source: raiz.icono(sug.modelData.icono); sourceSize: Qt.size(104, 104); asynchronous: true; mipmap: true
                                     scale: zonaS.pressed ? 0.9 : 1; Behavior on scale { Suave { duration: 120 } } }
                                 Text { anchors.horizontalCenter: parent.horizontalCenter; y: 66; width: parent.width - 8
                                     horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
@@ -828,7 +828,7 @@ Item {
                                         color: (zca.containsMouse || buscador.seleccion === ca.index) ? buscador.cSel : "transparent"
                                         Behavior on color { ColorAnimation { duration: 110 } } }
                                     Image { anchors.horizontalCenter: parent.horizontalCenter; y: 10; width: 56; height: 56
-                                        source: raiz.icono(ca.modelData.icono); sourceSize: Qt.size(112, 112); asynchronous: true
+                                        source: raiz.icono(ca.modelData.icono); sourceSize: Qt.size(112, 112); asynchronous: true; mipmap: true
                                         scale: zca.pressed ? 0.9 : 1; Behavior on scale { Suave { duration: 120 } } }
                                     Text { anchors.horizontalCenter: parent.horizontalCenter; y: 72; width: parent.width - 10
                                         horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
@@ -915,7 +915,7 @@ Item {
                                 width: 32; height: 32; anchors.verticalCenter: parent.verticalCenter
                                 Image { anchors.fill: parent; visible: !!fila.modelData.icono
                                     source: fila.modelData.icono ? raiz.icono(fila.modelData.icono) : ""
-                                    sourceSize: Qt.size(64, 64); asynchronous: true }
+                                    sourceSize: Qt.size(64, 64); asynchronous: true; mipmap: true }
                                 // portapapeles: insignia del tipo de contenido
                                 Rectangle { anchors.fill: parent; radius: 9; visible: fila.modelData.clase === "clip"
                                     color: buscador.cSel

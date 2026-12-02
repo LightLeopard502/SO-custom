@@ -41,7 +41,7 @@ Item {
         "reposo":        [112, 24, 12],
         "reposoEncima":  [290, 24, 12],
         "musica":        [300, 24, 12],
-        "musicaGrande":  [470, 152, 34],
+        "musicaGrande":  [470, 170, 36],
         "aviso":         [440, 76, 30],
         "volumen":       [310, 24, 12],
         "descarga":      [340, 24, 12],
@@ -166,7 +166,7 @@ Item {
             Image {
                 anchors.fill: parent; fillMode: Image.PreserveAspectCrop
                 source: isla.musica.arte || ""; asynchronous: true; smooth: true
-                sourceSize.width: 128; sourceSize.height: 128
+                sourceSize.width: 128; sourceSize.height: 128; mipmap: true
             }
         }
         component Ondas: Row {
@@ -273,7 +273,7 @@ Item {
             Image {
                 anchors.centerIn: parent
                 anchors.horizontalCenterOffset: raiz.nPuntos ? -raiz.nPuntos * 5 : 0
-                source: raiz.mariposa; width: 15; height: 15; sourceSize: Qt.size(60, 60); smooth: true
+                source: raiz.mariposa; width: 15; height: 15; sourceSize: Qt.size(60, 60); smooth: true; mipmap: true
                 opacity: 0.9
             }
             Puntos { anchors.right: parent.right; anchors.rightMargin: 11; anchors.verticalCenter: parent.verticalCenter }
@@ -287,7 +287,7 @@ Item {
                     x: 12; width: parent.width - 28; height: 24
                     y: raiz.hayEntorno ? 9 : 0
                     spacing: 8
-                    Image { source: raiz.mariposa; width: 16; height: 16; sourceSize: Qt.size(64, 64); smooth: true; anchors.verticalCenter: parent.verticalCenter }
+                    Image { source: raiz.mariposa; width: 16; height: 16; sourceSize: Qt.size(64, 64); smooth: true; anchors.verticalCenter: parent.verticalCenter; mipmap: true }
                     Texto { id: preg; anchors.verticalCenter: parent.verticalCenter; text: "Pregúntale a Auraxia" }
                     Item { width: parent.width - 16 - preg.implicitWidth - atajo.implicitWidth - 16 - 1; height: 1 }
                     Texto { id: atajo; anchors.verticalCenter: parent.verticalCenter; text: "Super+A"; color: "#a9a9c8"; font.pixelSize: 12 }
@@ -335,25 +335,30 @@ Item {
                 }
                 // progreso
                 Row {
-                    id: progreso; anchors.top: cabecera.bottom; anchors.topMargin: 14; width: parent.width; spacing: 10
+                    id: progreso; anchors.top: cabecera.bottom; anchors.topMargin: 13; width: parent.width; spacing: 10
                     property int pos: 0
                     property int dur: isla.musica.duracion || 0
                     function mmss(s) { s = Math.max(0, s); return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2) }
                     Timer { interval: 1000; repeat: true; triggeredOnStart: true
                         running: raiz.vista === "musicaGrande"
                         onTriggered: progreso.pos = isla.posicion() }
-                    Texto { text: progreso.mmss(progreso.pos); font.pixelSize: 11; color: "#8c8cab"; anchors.verticalCenter: parent.verticalCenter }
+                    // los dos tiempos con el mismo ancho fijo: así la barra queda centrada y alineada
+                    // con la portada (izquierda) y con las ondas (derecha)
+                    Texto { width: 36; horizontalAlignment: Text.AlignLeft; text: progreso.mmss(progreso.pos); font.pixelSize: 11; color: "#8c8cab"; anchors.verticalCenter: parent.verticalCenter
+                        font.features: { "tnum": 1 } }
                     Rectangle {
-                        width: parent.width - 80; height: 5; radius: 2.5; color: Qt.rgba(1, 1, 1, 0.18)
+                        width: parent.width - 2 * 36 - 2 * parent.spacing; height: 5; radius: 2.5; color: Qt.rgba(1, 1, 1, 0.18)
                         anchors.verticalCenter: parent.verticalCenter
                         Rectangle { height: parent.height; radius: 2.5; color: "white"
                             width: progreso.dur > 0 ? parent.width * Math.min(1, progreso.pos / progreso.dur) : 0
                             Behavior on width { NumberAnimation { duration: 900 } } }
                     }
-                    Texto { text: progreso.dur > 0 ? "-" + progreso.mmss(progreso.dur - progreso.pos) : ""; font.pixelSize: 11; color: "#8c8cab"; anchors.verticalCenter: parent.verticalCenter }
+                    Texto { width: 36; horizontalAlignment: Text.AlignRight; text: progreso.dur > 0 ? "-" + progreso.mmss(progreso.dur - progreso.pos) : ""; font.pixelSize: 11; color: "#8c8cab"; anchors.verticalCenter: parent.verticalCenter
+                        font.features: { "tnum": 1 } }
                 }
                 Row {
-                    anchors.top: progreso.bottom; anchors.topMargin: 8; anchors.horizontalCenter: parent.horizontalCenter; spacing: 38
+                    // botones pegados abajo con el mismo margen que arriba, centrados en la isla
+                    anchors.bottom: parent.bottom; anchors.bottomMargin: -6; anchors.horizontalCenter: parent.horizontalCenter; spacing: 38
                     component Boton: Item {
                         property string icono; property string orden; property real lado: 22
                         width: lado + 12; height: lado + 12
@@ -566,7 +571,7 @@ Item {
         Capa { nombre: "ia"
             Row {
                 anchors.fill: parent; anchors.leftMargin: 7; anchors.rightMargin: 12; spacing: 9
-                Image { source: raiz.mariposa; width: 17; height: 17; sourceSize: Qt.size(68, 68); smooth: true
+                Image { source: raiz.mariposa; width: 17; height: 17; sourceSize: Qt.size(68, 68); smooth: true; mipmap: true
                     anchors.verticalCenter: parent.verticalCenter; fillMode: Image.PreserveAspectFit }
                 Item {
                     width: parent.width - 17 - 9 - 9 - puntos.width; height: parent.height
@@ -593,7 +598,7 @@ Item {
         Capa { nombre: "iaLista"
             Row {
                 anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 13
-                Image { source: raiz.mariposa; width: 36; height: 36; sourceSize: Qt.size(144, 144); smooth: true
+                Image { source: raiz.mariposa; width: 36; height: 36; sourceSize: Qt.size(144, 144); smooth: true; mipmap: true
                     anchors.verticalCenter: parent.verticalCenter; fillMode: Image.PreserveAspectFit }
                 Column {
                     width: parent.width - 49 - copiarB.width - 13; anchors.verticalCenter: parent.verticalCenter; spacing: 3
@@ -633,7 +638,7 @@ Item {
                                 Icono { anchors.centerIn: parent; visible: fila.modelData.icono !== "auraxia"
                                     que: fila.modelData.icono; lado: 16; grosor: 1.7; tinta: "#e9e9f6" }
                                 Image { anchors.fill: parent; visible: fila.modelData.icono === "auraxia"
-                                    source: raiz.mariposa; sourceSize: Qt.size(48, 48); smooth: true }
+                                    source: raiz.mariposa; sourceSize: Qt.size(48, 48); smooth: true; mipmap: true }
                             }
                             Texto { anchors.verticalCenter: parent.verticalCenter; text: fila.modelData.texto
                                 font.pixelSize: 13; font.weight: Font.Normal; width: parent.width - 40 }

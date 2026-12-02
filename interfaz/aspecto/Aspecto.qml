@@ -129,7 +129,7 @@ Window {
             Row {
                 spacing: 14
                 Image {
-                    width: 48; height: 48; sourceSize: Qt.size(96, 96)
+                    width: 48; height: 48; sourceSize: Qt.size(96, 96); mipmap: true
                     source: (aspecto.previas["normal"] || [])[3] || ""
                 }
                 Column {
@@ -203,7 +203,7 @@ Window {
                                     model: aspecto.previas[modelData.id] || []
                                     Image {
                                         required property string modelData
-                                        width: 42; height: 42; sourceSize: Qt.size(84, 84)
+                                        width: 42; height: 42; sourceSize: Qt.size(84, 84); mipmap: true
                                         source: modelData; smooth: true
                                     }
                                 }

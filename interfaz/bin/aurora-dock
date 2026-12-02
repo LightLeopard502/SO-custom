@@ -7,13 +7,16 @@
 #   aurora-dock ocultar     -> siempre escondido; sale al llevar el ratón abajo (como el Mac)
 #   aurora-dock fijo        -> siempre a la vista
 #   aurora-dock estado      -> dice cómo está
+#   aurora-dock lupa        -> dock de Aurora: lupa, nombre al pasar el ratón y rebote (lo normal)
+#   aurora-dock clasico     -> el dock de Plasma de siempre (sin lupa), por si algo falla
 #
-#  Se guarda en ~/.config/aurora/dock.conf (MODO=...), así se respeta al reinstalar.
+#  Se guarda en ~/.config/aurora/dock.conf (MODO=... y ESTILO=...), así se respeta al reinstalar.
 # =============================================================================
 set -u
 CONF="${XDG_CONFIG_HOME:-$HOME/.config}/aurora/dock.conf"
 mkdir -p "$(dirname "$CONF")"
 MODO=inteligente
+ESTILO=aurora
 # shellcheck disable=SC1090
 [[ -f "$CONF" ]] && source "$CONF"
 
@@ -21,14 +24,16 @@ valor_plasma() {
     case "$1" in
         inteligente) echo dodgewindows ;;
         ocultar)     echo autohide ;;
-        fijo)        echo none ;;
+        # el dock de Aurora es una barra alta y transparente (para la lupa): si reservara su sitio
+        # quedaría un hueco enorme, así que en «fijo» las ventanas pueden pasar por debajo
+        fijo)        if [[ "$ESTILO" == clasico ]]; then echo none; else echo windowscover; fi ;;
         *)           return 1 ;;
     esac
 }
 
 poner() {
     local v; v="$(valor_plasma "$1")" || { echo "No conozco «$1». Usa: inteligente, ocultar o fijo."; exit 1; }
-    printf 'MODO=%s\n' "$1" >"$CONF"
+    printf 'MODO=%s\nESTILO=%s\n' "$1" "$ESTILO" >"$CONF"
     local qd; qd="$(command -v qdbus6 || command -v qdbus)"
     # el dock es la barra de abajo
     "$qd" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
@@ -38,6 +43,19 @@ poner() {
 
 case "${1:-estado}" in
     inteligente|ocultar|fijo) poner "$1"; echo "Dock: $1" ;;
+    lupa|clasico)
+        ESTILO=aurora; [[ "$1" == clasico ]] && ESTILO=clasico
+        printf 'MODO=%s\nESTILO=%s\n' "$MODO" "$ESTILO" >"$CONF"
+        js="$HOME/.local/share/aurora/disposicion.js"
+        if [[ -f "$js" ]]; then
+            sed -i -E "s/^var estiloDock = \"[a-z]*\";/var estiloDock = \"$ESTILO\";/" "$js"
+            sed -i -E "s/^dock.hiding = \"[a-z]*\";/dock.hiding = \"$(valor_plasma "$MODO")\";/" "$js"
+            qd="$(command -v qdbus6 || command -v qdbus)"
+            "$qd" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$(cat "$js")" >/dev/null 2>&1 \
+                && echo "Dock: $1" || echo "Se aplicará la próxima vez que entres en la sesión"
+        else
+            echo "Guardado. Se aplicará al instalar la interfaz: ./instalar.sh --solo interfaz"
+        fi ;;
     estado) echo "Dock: $MODO" ;;
     *) sed -n '4,11p' "$0" | sed 's/^#  \{0,1\}//'; exit 1 ;;
 esac

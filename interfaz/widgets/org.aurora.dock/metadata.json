@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Id": "org.aurora.dock",
+        "Name": "Dock de Aurora",
+        "Description": "Dock con efecto lupa, nombre al pasar el ratón, rebote al abrir y punto bajo las apps abiertas",
+        "Icon": "preferences-desktop-icons",
+        "Category": "Windows and Tasks",
+        "Authors": [{ "Name": "Aurora" }],
+        "License": "GPL-2.0-or-later",
+        "Version": "1.0",
+        "Website": ""
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

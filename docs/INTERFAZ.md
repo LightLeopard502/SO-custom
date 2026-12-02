@@ -102,6 +102,14 @@ interfaz/
 └── systemd/        ← temporizador del modo claro/oscuro automático
 ```
 
+## Novedades (2-dic, noche 2): dock con lupa y Centro de control
+
+- **Dock nuevo** (widget `org.aurora.dock`): lupa al pasar el ratón (el icono crece ~1,9 veces y los vecinos en curva suave), nombre en una etiqueta de cristal, rebote al abrir una app, punto bajo las abiertas, arrastrar para reordenar y clic derecho (nueva ventana, mantener/quitar del Dock, salir). Tiempos medidos fotograma a fotograma en un vídeo del Mac: la lupa entra en ~80 ms y sale en ~110 ms (curva ease-in-out); la etiqueta sale al instante y se va con un fundido de ~100 ms.
+  Si algo fallara: `aurora-dock clasico` vuelve al dock de Plasma (y `aurora-dock lupa` al nuevo).
+- **Centro de control** arriba a la derecha (dos interruptores): red, Bluetooth, música, No molestar, modo claro/oscuro, captura, brillo, sonido y atajos. «Editar controles…» para quitar o poner cada uno.
+- Iconos pequeños más nítidos en la isla, el buscador y el Centro de control (antes se dibujaban grandes y se encogían sin suavizar).
+- Isla: la vista grande de la música, con todo alineado y centrado.
+
 ## Novedades (2-dic, noche): estilos de iconos y cristal unificado
 
 - **Ventana «Aspecto»** (en Aplicaciones > Sistema, o escribe «asp» en el buscador): modo claro/oscuro/automático con sus horas, estilo y color de los iconos, y dock. Todo sin terminal.

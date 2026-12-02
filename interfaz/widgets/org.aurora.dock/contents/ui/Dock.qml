@@ -1,0 +1,318 @@
+import QtQuick
+
+// Dock de Aurora: lupa suave al pasar el ratón (como el del Mac), etiqueta de cristal con el nombre,
+// rebote al abrir una app, punto bajo las apps abiertas y raya antes de Descargas y Papelera.
+// Solo usa QtQuick (se puede probar fuera de Plasma). main.qml le da las apps (el TasksModel de
+// Plasma), el dibujo de cada icono y recoge los clics.
+Item {
+    id: dock
+
+    property var tareas                    // modelo con: decoration, display, AppName, IsLauncher, IsWindow, IsActive, IsStartup, IsDemandingAttention, IsMinimized
+    property Component icono               // cómo se dibuja un icono: recibe «fuente»
+    property var extras: []                // tras la raya: [{ nombre, fuente, id }]
+    property bool oscuro: false
+    property real base: 52                 // tamaño normal de los iconos
+    property real aumento: 1.9             // cuánto crece el icono bajo el ratón (1 = sin lupa). Medido en el vídeo: ~1,9
+    property real alcance: 3.6             // a cuántos iconos alrededor llega la lupa (medido: ~3,6)
+    readonly property real hueco: 6
+    readonly property real relleno: 9      // margen dentro del cristal
+    readonly property real abajo: 6        // separación del borde de la pantalla
+    readonly property real anchoRaya: 13
+
+    signal clic(int indice, int boton, var item)
+    signal clicExtra(string id)
+    signal mover(int desde, int hasta)
+    signal publicar(int indice, var item)  // para que la animación de minimizar vaya al icono
+
+    readonly property int n: repe.count
+    readonly property int nExtras: extras.length
+    readonly property int nTotal: n + (nExtras > 0 ? nExtras + 1 : 0)
+    readonly property real anchoBase: relleno * 2 + n * base + (nExtras > 0 ? anchoRaya + nExtras * base : 0)
+                                      + Math.max(0, nTotal - 1) * hueco
+    readonly property real alturaCristal: base + relleno * 2
+    readonly property real maximo: base * aumento
+    // ancho que pide a la barra: el normal + lo que puede crecer con la lupa (así la barra no cambia de tamaño)
+    implicitWidth: anchoBase + 2 * base * (aumento - 1) + 24
+    implicitHeight: alturaCristal + abajo + (maximo - base) + 42
+
+    // --- la lupa ---
+    property real ratonX: -1000
+    property real h: 0                       // 0 = sin lupa, 1 = lupa del todo (con muelle)
+    property bool dentro: false
+    // Medido fotograma a fotograma en el vídeo del Mac: la lupa entra en ~80 ms y sale en ~110 ms,
+    // las dos con curva «ease-in-out» (arranca suave, acelera y frena al final)
+    property bool sinAnimacion: false     // para las pruebas fotograma a fotograma
+    Behavior on h { enabled: !dock.sinAnimacion; NumberAnimation { duration: dock.dentro ? 80 : 110; easing.type: Easing.InOutQuad } }
+    readonly property real izquierdaBase: (width - anchoBase) / 2
+    readonly property real ratonBase: ratonX - izquierdaBase   // ratón medido sobre el dock sin lupa
+
+    // centro (sin lupa) del elemento k: 0..n-1 apps, n = raya, n+1.. = extras
+    function centroBase(k) {
+        var x = relleno
+        for (var i = 0; i < k; ++i)
+            x += (i === n ? anchoRaya : base) + hueco
+        return x + (k === n ? anchoRaya : base) / 2
+    }
+    function tam(k) {
+        if (h <= 0.001 || aumento <= 1.001) return base
+        var d = Math.abs(ratonBase - centroBase(k))
+        var r = base * alcance
+        if (d >= r) return base
+        var f = (Math.cos(Math.PI * d / r) + 1) / 2
+        return base * (1 + (aumento - 1) * f * h)
+    }
+    // el que está debajo del ratón (para la etiqueta)
+    readonly property int cercano: {
+        if (!dentro) return -1
+        var mejor = -1, md = 1e9
+        for (var k = 0; k < nTotal; ++k) {
+            if (k === n && nExtras > 0) continue
+            var d = Math.abs(ratonBase - centroBase(k))
+            if (d < md) { md = d; mejor = k }
+        }
+        return md < base * 0.75 ? mejor : -1
+    }
+
+    readonly property color cCristal: oscuro ? Qt.rgba(0.14, 0.14, 0.20, 0.58) : Qt.rgba(1, 1, 1, 0.42)
+    readonly property color cBorde: oscuro ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.70)
+    readonly property color cPunto: oscuro ? Qt.rgba(1, 1, 1, 0.85) : Qt.rgba(0, 0, 0, 0.62)
+
+    // --- cristal ---
+    Rectangle {
+        id: cristal
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom; anchors.bottomMargin: dock.abajo
+        width: fila.width + dock.relleno * 2
+        height: dock.alturaCristal
+        radius: 22
+        color: dock.cCristal
+        border.color: dock.cBorde; border.width: 1
+        // brillo de arriba (como el cristal líquido)
+        Rectangle {
+            anchors.fill: parent; anchors.margins: 1; radius: parent.radius - 1
+            gradient: Gradient {
+                GradientStop { position: 0; color: Qt.rgba(1, 1, 1, dock.oscuro ? 0.10 : 0.35) }
+                GradientStop { position: 0.45; color: Qt.rgba(1, 1, 1, 0) }
+            }
+        }
+        // sombra suave
+        Rectangle {
+            z: -1; anchors.fill: parent; anchors.topMargin: 6; anchors.leftMargin: 4; anchors.rightMargin: 4; anchors.bottomMargin: -6
+            radius: parent.radius; color: Qt.rgba(0, 0, 0, dock.oscuro ? 0.30 : 0.10)
+        }
+    }
+
+    // --- iconos ---
+    Row {
+        id: fila
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        spacing: dock.hueco
+        height: parent.height
+
+        Repeater {
+            id: repe
+            model: dock.tareas
+            delegate: Item {
+                id: elem
+                readonly property int k: index
+                width: dock.tam(k); height: fila.height
+                property real salto: 0
+                readonly property bool abierta: model.IsWindow === true
+                readonly property bool lanzando: model.IsStartup === true
+                property bool apretado: false
+
+                Component.onCompleted: dock.publicar(index, elem)
+                onAbiertaChanged: if (abierta) dock.publicar(index, elem)
+
+                // rebote al abrir (como el Mac) y mientras pide atención
+                SequentialAnimation {
+                    id: rebote
+                    loops: 2
+                    NumberAnimation { target: elem; property: "salto"; to: -dock.base * 0.42; duration: 260; easing.type: Easing.OutQuad }
+                    NumberAnimation { target: elem; property: "salto"; to: 0; duration: 300; easing.type: Easing.OutBounce }
+                }
+                SequentialAnimation {
+                    running: model.IsDemandingAttention === true
+                    loops: Animation.Infinite
+                    NumberAnimation { target: elem; property: "salto"; to: -dock.base * 0.42; duration: 260; easing.type: Easing.OutQuad }
+                    NumberAnimation { target: elem; property: "salto"; to: 0; duration: 300; easing.type: Easing.OutBounce }
+                    PauseAnimation { duration: 700 }
+                    onStopped: elem.salto = 0
+                }
+                onLanzandoChanged: if (lanzando && !rebote.running) rebote.start()
+                function rebotar() { if (!rebote.running) rebote.start() }
+
+                Loader {
+                    id: dibujo
+                    width: parent.width; height: width
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: dock.abajo + dock.relleno - elem.salto
+                    sourceComponent: dock.icono
+                    property var fuente: model.decoration
+                    opacity: elem.apretado ? 0.7 : 1
+                    Behavior on opacity { NumberAnimation { duration: 90 } }
+                }
+                // punto de app abierta
+                Rectangle {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom; anchors.bottomMargin: dock.abajo + 2.5
+                    width: 4.5; height: 4.5; radius: 2.25
+                    color: dock.cPunto
+                    opacity: elem.abierta ? 1 : 0
+                    scale: elem.abierta ? 1 : 0.2
+                    Behavior on opacity { NumberAnimation { duration: 200 } }
+                    Behavior on scale { NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
+                }
+                Etiqueta {
+                    texto: model.AppName || model.display || ""
+                    mostrar: dock.cercano === elem.k && !arrastre.activo
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: dibujo.y - height - 6
+                }
+            }
+        }
+
+        // raya antes de Descargas y Papelera
+        Item {
+            visible: dock.nExtras > 0
+            width: dock.anchoRaya; height: fila.height
+            Rectangle {
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom; anchors.bottomMargin: dock.abajo + dock.relleno + 4
+                width: 1; height: dock.base - 8
+                color: dock.oscuro ? Qt.rgba(1, 1, 1, 0.25) : Qt.rgba(0, 0, 0, 0.18)
+            }
+        }
+
+        Repeater {
+            model: dock.extras
+            delegate: Item {
+                id: ex
+                required property var modelData
+                required property int index
+                readonly property int k: dock.n + 1 + index
+                width: dock.tam(k); height: fila.height
+                property bool apretado: false
+                Loader {
+                    id: dibujoEx
+                    width: parent.width; height: width
+                    anchors.bottom: parent.bottom; anchors.bottomMargin: dock.abajo + dock.relleno
+                    sourceComponent: dock.icono
+                    property var fuente: ex.modelData.fuente
+                    opacity: ex.apretado ? 0.7 : 1
+                }
+                Etiqueta {
+                    texto: ex.modelData.nombre
+                    mostrar: dock.cercano === ex.k
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: dibujoEx.y - height - 6
+                }
+            }
+        }
+    }
+
+    // etiqueta de cristal con el nombre y su piquito. Medido en el vídeo: aparece de golpe al entrar
+    // y, al salir, espera ~90 ms (lo que tarda la lupa en bajar) y se desvanece en ~100 ms.
+    component Etiqueta: Item {
+        id: et
+        property string texto
+        property bool mostrar: false
+        width: caja.width; height: caja.height + 6
+        visible: opacity > 0
+        opacity: 0
+        states: State { name: "si"; when: et.mostrar; PropertyChanges { et.opacity: 1 } }
+        transitions: [
+            Transition { to: "si"; NumberAnimation { property: "opacity"; duration: 0 } },
+            Transition { from: "si"; SequentialAnimation { PauseAnimation { duration: 90 } NumberAnimation { property: "opacity"; duration: 100; easing.type: Easing.OutQuad } } }
+        ]
+        Rectangle {
+            id: caja
+            width: t.implicitWidth + 22; height: 24; radius: 12
+            color: dock.oscuro ? Qt.rgba(0.20, 0.20, 0.28, 0.92) : Qt.rgba(0.93, 0.93, 0.98, 0.92)
+            border.color: dock.oscuro ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0, 0, 0, 0.06)
+            Text {
+                id: t; anchors.centerIn: parent
+                text: et.texto
+                color: dock.oscuro ? "#F2F2FA" : "#2A2A3A"
+                font.family: "Inter"; font.pixelSize: 12; font.weight: Font.Medium
+            }
+        }
+        Rectangle {   // piquito hacia el icono
+            anchors.horizontalCenter: caja.horizontalCenter; y: caja.height - 5
+            width: 9; height: 9; rotation: 45
+            color: caja.color
+        }
+    }
+
+    // --- ratón: lupa, clics y arrastrar para reordenar ---
+    MouseArea {
+        id: raton
+        anchors.fill: parent
+        hoverEnabled: true
+        acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+        // la lupa funciona sobre el cristal y, ya crecida, sobre los iconos grandes
+        function encima(y) { return y >= cristal.y - (dock.maximo - dock.base) * dock.h - 4 }
+        onPositionChanged: (e) => {
+            dock.ratonX = e.x
+            dock.dentro = encima(e.y)
+            dock.h = dock.dentro ? 1 : 0
+            if (pressed && arrastre.indice >= 0) arrastre.seguir(e.x)
+        }
+        onExited: { dock.dentro = false; dock.h = 0; arrastre.soltar() }
+        function quien(x) {
+            var xb = x - dock.izquierdaBase
+            for (var k = 0; k < dock.nTotal; ++k) {
+                if (k === dock.n && dock.nExtras > 0) continue
+                var c = dock.centroBase(k)
+                if (Math.abs(xb - c) <= (dock.base + dock.hueco) / 2) return k
+            }
+            return -1
+        }
+        property int apretado: -1
+        property real xInicio: 0
+        onPressed: (e) => {
+            if (!encima(e.y)) { e.accepted = false; return }
+            apretado = quien(e.x); xInicio = e.x
+            var it = elemento(apretado); if (it) it.apretado = true
+            if (e.button === Qt.LeftButton && apretado >= 0 && apretado < dock.n) arrastre.indice = apretado
+        }
+        onReleased: (e) => {
+            var it = elemento(apretado); if (it) it.apretado = false
+            var fueArrastre = arrastre.activo
+            arrastre.soltar()
+            if (fueArrastre || apretado < 0 || quien(e.x) !== apretado) { apretado = -1; return }
+            if (apretado < dock.n) {
+                var el = repe.itemAt(apretado)
+                dock.clic(apretado, e.button, el)
+            } else if (apretado > dock.n) {
+                dock.clicExtra(dock.extras[apretado - dock.n - 1].id)
+            }
+            apretado = -1
+        }
+        function elemento(k) {
+            if (k < 0) return null
+            if (k < dock.n) return repe.itemAt(k)
+            return null
+        }
+    }
+
+    QtObject {
+        id: arrastre
+        property int indice: -1
+        property bool activo: false
+        function seguir(x) {
+            if (!activo && Math.abs(x - raton.xInicio) > 12) activo = true
+            if (!activo) return
+            var k = raton.quien(x)
+            if (k >= 0 && k < dock.n && k !== indice) {
+                dock.mover(indice, k)
+                indice = k
+                raton.apretado = k
+            }
+        }
+        function soltar() { indice = -1; activo = false }
+    }
+
+    function rebotar(i) { var el = repe.itemAt(i); if (el) el.rebotar() }
+}

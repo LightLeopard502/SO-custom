@@ -41,7 +41,7 @@ Item {
         property string nombre
         property bool blanco: panel.oscuro
         width: 18; height: 18
-        sourceSize: Qt.size(width * 2, height * 2)
+        sourceSize: Qt.size(width * 2, height * 2); mipmap: true
         source: Qt.resolvedUrl("../iconos/" + nombre + (blanco ? "" : "-n") + ".svg")
         smooth: true
     }

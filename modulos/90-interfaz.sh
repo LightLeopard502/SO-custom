@@ -525,9 +525,17 @@ FIN
         # Dock dinámico (se esconde si una ventana lo tapa); se respeta lo que elegiste con aurora-dock
         local modo_dock=inteligente hiding_dock=dodgewindows
         [[ -f "$HOME/.config/aurora/dock.conf" ]] && modo_dock="$(sed -n 's/^MODO=//p' "$HOME/.config/aurora/dock.conf")"
-        case "$modo_dock" in ocultar) hiding_dock=autohide ;; fijo) hiding_dock=none ;; esac
+        # Estilo: «aurora» = dock propio con lupa (lo normal); «clasico» = el de Plasma (aurora-dock clasico)
+        local estilo_dock=aurora
+        [[ -f "$HOME/.config/aurora/dock.conf" ]] && estilo_dock="$(sed -n 's/^ESTILO=//p' "$HOME/.config/aurora/dock.conf")"
+        [[ "$estilo_dock" == clasico ]] || estilo_dock=aurora
+        case "$modo_dock" in
+            ocultar) hiding_dock=autohide ;;
+            fijo) if [[ "$estilo_dock" == clasico ]]; then hiding_dock=none; else hiding_dock=windowscover; fi ;;
+        esac
         sed -e "s|__LANZADORES__|$lista_js|" \
             -e "s|__DOCK__|$hiding_dock|" \
+            -e "s|__ESTILODOCK__|$estilo_dock|" \
             -e "s|__FINALES__|$finales_js|" \
             -e "s|__FONDO__|file:///usr/local/share/wallpapers/Aurora|" \
             -e "s|__WIDGETS__|$poner_widgets|" \
