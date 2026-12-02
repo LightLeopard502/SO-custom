@@ -463,7 +463,7 @@ FIN
         "whatsapp|aurora-whatsapp.desktop"
         "movil|aurora-movil.desktop"
         "term|org.kde.konsole.desktop"
-        "code|code.desktop code_code.desktop com.visualstudio.code.desktop"
+        "code|code.desktop code_code.desktop com.visualstudio.code.desktop code-oss.desktop *vscode*.desktop *visual-studio-code*.desktop code*.desktop"
         "office|libreoffice-startcenter.desktop"
         "music|com.spotify.Client.desktop spotify.desktop vlc.desktop org.kde.elisa.desktop"
         "game|steam.desktop"

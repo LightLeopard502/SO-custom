@@ -115,13 +115,21 @@ chown -R root:root /opt/ia; chmod -R a+rX /opt/ia
 
 # --- 3) La configuración del usuario temporal pasa a ser la de todos los usuarios nuevos ----
 paso "Configuración de Aurora para todos los usuarios nuevos (/etc/skel)"
-( cd "$CASA" && tar --exclude=./.ssh --exclude=./.cache --exclude=./.local/state --exclude=./.bash_history \
+# Lo que el instalador dejó en marcha (isla, temporizadores...) se para antes de copiar
+pkill -u "$CONSTRUCTOR" 2>/dev/null || true; sleep 2; pkill -9 -u "$CONSTRUCTOR" 2>/dev/null || true
+echo "Apps de VS Code: $(ls /usr/share/applications | grep -i code | tr '\n' ' ')"
+# tar sale con 1 si algún archivo cambió mientras se copiaba: no es grave, solo >1 lo es
+set +e
+( cd "$CASA" && tar --warning=no-file-changed --warning=no-file-removed --ignore-failed-read --exclude=./.ssh --exclude=./.cache --exclude=./.local/state --exclude=./.bash_history \
       --exclude=./.sudo_as_admin_successful --exclude=./.wget-hsts --exclude=./.lesshst --exclude=./.pki \
       --exclude=./.gnupg --exclude=./.docker --exclude=./.npm --exclude=./.config/pulse \
-      --exclude=./.local/share/aurora/copias -cf - . ) | tar -C /etc/skel -xf -
+      --exclude=./.local/share/aurora/copias --exclude='*.sock' --exclude='*.socket' -cf - . ) | tar -C /etc/skel -xf -
+estado=("${PIPESTATUS[@]}"); set -e
+echo "Copia a /etc/skel: tar ${estado[*]}"
+(( estado[0] <= 1 && estado[1] == 0 )) || { echo "ERROR: falló la copia a /etc/skel"; exit 1; }
 chown -R root:root /etc/skel
 # Las rutas que apuntaban a la carpeta del usuario temporal pasan a ser «$HOME» (la de cada uno)
-grep -rlI "$CASA" /etc/skel 2>/dev/null | while read -r f; do sed -i "s|$CASA|\$HOME|g" "$f"; done
+{ grep -rlI "$CASA" /etc/skel 2>/dev/null || true; } | while read -r f; do sed -i "s|$CASA|\$HOME|g" "$f"; done
 # Enlaces que apuntaban a la carpeta del usuario temporal -> relativos
 find /etc/skel -type l | while read -r l; do
     destino="$(readlink "$l")"
