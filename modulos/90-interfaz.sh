@@ -357,9 +357,13 @@ modulo_interfaz() {
 FIN
     fi
     local cambiar_iconos
-    for cambiar_iconos in /usr/lib/*/libexec/plasma-changeicons /usr/libexec/plasma-changeicons; do
-        [[ -x "$cambiar_iconos" ]] && { ejecutar "$cambiar_iconos" Aurora >/dev/null 2>&1 || true; break; }
-    done
+    # (solo si hace falta: esta herramienta de Plasma a veces se cierra con un aviso de fallo, sin
+    # consecuencias, y aurora-tema ya pone los iconos que tocan al final)
+    if [[ "$(kreadconfig6 --file kdeglobals --group Icons --key Theme 2>/dev/null)" != Aurora* ]]; then
+        for cambiar_iconos in /usr/lib/*/libexec/plasma-changeicons /usr/libexec/plasma-changeicons; do
+            [[ -x "$cambiar_iconos" ]] && { ejecutar "$cambiar_iconos" Aurora >/dev/null 2>&1 || true; break; }
+        done
+    fi
     _kw --file kdeglobals --group KDE --key AnimationDurationFactor 0.7
     _kw --file kdeglobals --group KDE --key SingleClick false
 
