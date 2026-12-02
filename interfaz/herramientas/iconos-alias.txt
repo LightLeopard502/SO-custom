@@ -4,7 +4,7 @@ web google-chrome google-chrome-stable chrome
 term org.kde.konsole utilities-terminal konsole
 code code vscode visual-studio-code com.visualstudio.code
 office libreoffice-startcenter libreoffice-main libreoffice
-music vlc org.kde.elisa elisa multimedia-player
+music org.kde.elisa elisa
 game steam com.valvesoftware.Steam
 settings systemsettings preferences-system org.kde.systemsettings
 mail thunderbird org.mozilla.Thunderbird internet-mail org.kde.kmail2 kmail

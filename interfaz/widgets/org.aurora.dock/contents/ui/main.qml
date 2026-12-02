@@ -27,6 +27,7 @@ PlasmoidItem {
 
     TaskManager.TasksModel {
         id: tareas
+        virtualDesktop: escritorios.currentDesktop
         screenGeometry: Plasmoid.containment.screenGeometry
         activity: actividades.currentActivity
         filterByVirtualDesktop: false
@@ -40,6 +41,15 @@ PlasmoidItem {
         groupInline: false
         onLauncherListChanged: Plasmoid.configuration.launchers = launcherList
         Component.onCompleted: launcherList = Plasmoid.configuration.launchers
+    }
+    // Las apps fijadas pueden llegar después de crearse el dock (las escribe el instalador justo
+    // tras añadirlo): hay que volver a leerlas cuando cambien, o el dock sale vacío.
+    Connections {
+        target: Plasmoid.configuration
+        function onLaunchersChanged() {
+            if (tareas.launcherList.join("|") !== Plasmoid.configuration.launchers.join("|"))
+                tareas.launcherList = Plasmoid.configuration.launchers
+        }
     }
     P5Support.DataSource { id: exe; engine: "executable"; connectedSources: []
         onNewData: (f, d) => {

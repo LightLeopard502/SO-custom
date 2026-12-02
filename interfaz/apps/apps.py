@@ -97,6 +97,30 @@ FORZADAS = {
 }
 
 
+# Apps que no pintan nada en el lanzador (terminales antiguos, versiones «consola», ayudas técnicas)
+OCULTAS_NOMBRE = {"xterm", "uxterm", "scrcpy (console)", "texinfo", "how-to guides", "info"}
+OCULTAS_ID = ("debian-xterm", "debian-uxterm", "scrcpy-console", "info", "ubuntu-advantage")
+
+
+def icono_app(icono, ident):
+    """Nombre del icono con alternativas separadas por «|» (las prueba en orden el lanzador).
+    Las apps snap traen una ruta a un PNG suelto (/snap/firefox/123/default256.png): se prefiere
+    el icono del tema con el nombre de la app (vectorial y con el estilo de Aurora)."""
+    if not icono.startswith("/"):
+        return icono
+    alternativas = []
+    if "_" in ident:                                  # snap: «firefox_firefox» -> «firefox»
+        alternativas.append(ident.split("_", 1)[1])
+    alternativas.append(ident.split("_")[0])
+    alternativas.append(Path(icono).stem)
+    alternativas.append(icono)
+    vistas = []
+    for a in alternativas:
+        if a and a not in vistas and a not in ("default256", "icon"):
+            vistas.append(a)
+    return "|".join(vistas)
+
+
 def categoria(ident, cats):
     i = ident.lower()
     for clave, cat in FORZADAS.items():
@@ -141,7 +165,7 @@ def leer_apps():
     corto = idioma.split("_")[0]
     nombres = [f"Name[{idioma}]", f"Name[{corto}]", "Name"]
     escritorio = os.environ.get("XDG_CURRENT_DESKTOP", "KDE").split(":")
-    vistos, apps = set(), []
+    vistos, nombres_vistos, apps = set(), set(), []
     for carpeta in carpetas_apps():
         for f in sorted(carpeta.rglob("*.desktop")):
             ident = str(f.relative_to(carpeta)).replace("/", "-")
@@ -166,10 +190,15 @@ def leer_apps():
             nombre = next((e[k] for k in nombres if k in e), None)
             if not nombre or not e.get("Exec"):
                 continue
+            if nombre.strip().lower() in OCULTAS_NOMBRE or ident[:-8] in OCULTAS_ID:
+                continue
+            if sin_acentos(nombre) in nombres_vistos:     # la misma app instalada dos veces (snap y flatpak...)
+                continue
+            nombres_vistos.add(sin_acentos(nombre))
             extra = " ".join(e.get(k, "") for k in (f"GenericName[{corto}]", "GenericName",
                                                      f"Keywords[{corto}]", "Keywords"))
             cats = {c for c in e.get("Categories", "").split(";") if c}
-            apps.append({"nombre": nombre, "icono": e.get("Icon", "application-x-executable"),
+            apps.append({"nombre": nombre, "icono": icono_app(e.get("Icon", "") or "application-x-executable", ident[:-8]),
                          "archivo": str(f), "id": ident[:-8], "n": sin_acentos(nombre),
                          "cat": categoria(ident[:-8], cats),
                          "buscar": sin_acentos(nombre + " " + extra + " " + ident)})
@@ -307,7 +336,7 @@ ACCIONES_SERIE = [
     ("nota", "Nueva nota de texto", "document-new", "nota", True),
     ("cap", "Captura de una zona de la pantalla", "spectacle", "captura", False),
     ("tema", "Cambiar entre modo claro y oscuro", "preferences-desktop-theme", "tema", False),
-    ("asp", "Aspecto (modo, iconos y dock)", "aurora-settings", "aspecto", False),
+    ("asp", "Aspecto (modo, iconos y dock)", "preferences-desktop-color", "aspecto", False),
     ("des", "Abrir la carpeta Descargas", "folder-download", "descargas", False),
     ("vps", "Conectar con mi VPS (SSH)", "network-server", "vps", False),
     ("bl", "Bloquear la pantalla", "system-lock-screen", "bloquear", False),
@@ -423,15 +452,17 @@ def principal(oculto, primera=""):
         def requestPixmap(self, ident, pedido):
             nombre = QUrl.fromPercentEncoding(ident.encode())
             lado = max(pedido.width(), pedido.height(), 16) if pedido.width() > 0 else 128
-            if nombre.startswith("/"):
-                pm = QPixmap(nombre)
+            pm = QPixmap()
+            # «a|b|c»: alternativas en orden (la primera que exista gana)
+            for opcion in [x for x in nombre.split("|") if x] + ["application-x-executable"]:
+                if opcion.startswith("/"):
+                    pm = QPixmap(opcion)
+                    if not pm.isNull():
+                        pm = pm.scaled(lado, lado, aspectRatioMode=1, transformMode=1)
+                elif QIcon.hasThemeIcon(opcion):
+                    pm = QIcon.fromTheme(opcion).pixmap(QSize(lado, lado))
                 if not pm.isNull():
-                    pm = pm.scaled(lado, lado, aspectRatioMode=1, transformMode=1)
-            else:
-                ic = QIcon.fromTheme(nombre)
-                if ic.isNull():
-                    ic = QIcon.fromTheme("application-x-executable")
-                pm = ic.pixmap(QSize(lado, lado))
+                    break
             if pm.isNull():
                 pm = QPixmap(lado, lado)
                 pm.fill()

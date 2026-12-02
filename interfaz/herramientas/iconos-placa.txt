@@ -210,3 +210,5 @@ firefox
 org.mozilla.firefox
 aurora-whatsapp=whatsapp
 aurora-dropbox=dropbox
+vlc
+org.videolan.VLC=vlc
