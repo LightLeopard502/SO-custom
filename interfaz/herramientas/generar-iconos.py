@@ -513,9 +513,10 @@ def main():
         dst = tema / "scalable/apps"
         dst.mkdir(parents=True)
         (tema / "index.theme").write_text(index)
-        if not oscuro:
-            for n, t in conservar.items():
-                (dst / n).write_text(t)
+        # el logo y los símbolos van en los dos temas: si faltan en el oscuro, Plasma coge el icono
+        # de color «aurora-auraxia» (quita el «-symbolic») y lo pinta entero de blanco (un cuadrado)
+        for n, t in conservar.items():
+            (dst / n).write_text(t)
         hechos = 0
         for clave, svg in propios(oscuro).items():
             for n in ALIAS.get(clave, [f"aurora-{clave}"]):
