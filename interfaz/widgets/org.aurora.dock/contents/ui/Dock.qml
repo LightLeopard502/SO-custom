@@ -41,8 +41,12 @@ Item {
     readonly property real alturaCristal: base + relleno * 2
     readonly property real maximo: base * aumento
     // ancho que pide a la barra: el normal + lo que puede crecer con la lupa (así la barra no cambia de tamaño)
-    implicitWidth: anchoBase + 2 * base * (aumento - 1) + 24
-    implicitHeight: alturaCristal + abajo + (maximo - base) + 42
+    // (con la lupa el dock crece unos (aumento-1)·base·alcance·base/(base+hueco) px en total; se deja ese
+    //  sitio más margen para la etiqueta del primer y el último icono, que sobresale por los lados)
+    readonly property real crecimiento: (aumento - 1) * base * alcance * base / (base + hueco)
+    implicitWidth: Math.ceil(anchoBase + crecimiento + 2 * 60)
+    // alto: cristal + lo que sube el icono con la lupa + la etiqueta (30) + el salto del rebote
+    implicitHeight: Math.ceil(alturaCristal + abajo + (maximo - base) + 30 + 6 + base * 0.42 + 8)
 
     // --- la lupa ---
     property real ratonX: -1000

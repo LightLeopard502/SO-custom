@@ -91,7 +91,7 @@ var finales = [__FINALES__];
 if (estiloDock == "aurora") {
     // alto de sobra para que los iconos crezcan con la lupa sin cortarse (el fondo de la barra es
     // transparente: el cristal lo pinta el propio dock)
-    dock.height = 2 * Math.ceil(gridUnit * 9 / 2);
+    dock.height = 2 * Math.ceil(gridUnit * 11 / 2);
     dock.floating = false;
     var nuestro = dock.addWidget("org.aurora.dock");
     nuestro.currentConfigGroup = ["General"];
