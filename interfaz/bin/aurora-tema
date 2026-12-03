@@ -115,12 +115,11 @@ aplicar() {
     if [[ -d /usr/local/share/icons/AuroraOscuro ]]; then
         local iconos; iconos="$(tema_iconos "$m")"
         if [[ "$(kreadconfig6 --file kdeglobals --group Icons --key Theme)" != "$iconos" ]]; then
-            local cambiar
-            for cambiar in /usr/lib/*/libexec/plasma-changeicons /usr/libexec/plasma-changeicons; do
-                [[ -x "$cambiar" ]] && { "$cambiar" "$iconos" >/dev/null 2>&1 && break; }
-            done
-            [[ "$(kreadconfig6 --file kdeglobals --group Icons --key Theme)" == "$iconos" ]] || \
-                kwriteconfig6 --file kdeglobals --group Icons --key Theme "$iconos"
+            # Sin plasma-changeicons: en Plasma 6.6 a veces se cierra con error y sale un aviso de
+            # fallo. Hace lo mismo: guardar el tema y avisar a las apps (KIconLoader y KGlobalSettings).
+            kwriteconfig6 --file kdeglobals --group Icons --key Theme "$iconos"
+            dbus-send --session --type=signal /KIconLoader org.kde.KIconLoader.iconChanged int32:0 2>/dev/null || true
+            dbus-send --session --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange int32:4 int32:0 2>/dev/null || true
         fi
     fi
     # Estilo de ventanas (menús, botones...): con Kvantum, «kvantum» = Aurora claro y

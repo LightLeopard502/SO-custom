@@ -42,6 +42,30 @@ GLIFOS = {
     "obs": '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="8" r="2"/><circle cx="8.6" cy="14" r="2"/><circle cx="15.4" cy="14" r="2"/>',
     "whatsapp": '<path d="M4 20l1.3-4A8.5 8.5 0 1 1 8.4 19z"/><path d="M9.3 8.6c.2-.4.6-.4.9-.2l.8 1.5c.1.3 0 .6-.3.8l-.4.4c.5 1.1 1.4 2 2.5 2.5l.4-.4c.2-.3.5-.4.8-.3l1.5.8c.3.2.3.6-.1.9-.9.9-2.4.9-4.2-.6-1.8-1.5-2.8-3.6-1.9-5.4z"/>',
     "telegram": '<path d="m21 4-18 7 6 2.3M21 4l-3.2 16-8.8-6.7M21 4 9 13.3V19l3-3.2"/>',
+    # acciones de los menús (clic derecho, menús de las apps)
+    "nuevo": '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9 14h6"/>',
+    "carpeta-nueva": '<path d="M3 7.5a2 2 0 0 1 2-2h3.6l2 2H19a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10.5v5M9.5 13h5"/>',
+    "pegar": '<rect x="5" y="4.5" width="14" height="17" rx="2"/><path d="M9 4.5v-1a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1M9 4.5h6"/>',
+    "copiar": '<rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5V5.5a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/>',
+    "cortar": '<circle cx="6" cy="6.5" r="2.5"/><circle cx="6" cy="17.5" r="2.5"/><path d="M20 4.5 8 15.5M14.5 13.5 20 19.5M8 8.5l3.5 3.2"/>',
+    "deshacer": '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+    "rehacer": '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
+    "ordenar": '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
+    "orden": '<path d="M7 4v16M3.5 16.5 7 20l3.5-3.5M17 20V4M13.5 7.5 17 4l3.5 3.5"/>',
+    "lapiz": '<path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z"/><path d="m14.5 5.5 3 3"/>',
+    "fondo": '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-9 8.5"/>',
+    "pantalla": '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+    "info": '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+    "buscar": '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/>',
+    "recargar": '<path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4.5h-4.5"/>',
+    "mas": '<path d="M12 5v14M5 12h14"/>',
+    "menos": '<path d="M5 12h14"/>',
+    "cerrar": '<path d="M6 6l12 12M18 6 6 18"/>',
+    "estrella": '<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
+    "guardar": '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
+    "abrir": '<path d="M3 7.5a2 2 0 0 1 2-2h3.6l2 2H17a2 2 0 0 1 2 2V11"/><path d="M3 18 5.5 11h16L19 18.5H4.5A1.5 1.5 0 0 1 3 17z"/>',
+    "ajustes": '<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>',
+    "seleccionar": '<rect x="4" y="4" width="16" height="16" rx="2.5" stroke-dasharray="3 2.4"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
     "avisos": '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/>',
 }
 
@@ -82,6 +106,24 @@ BANDEJA = {
     "kdeconnect": "movil", "kdeconnectindicator": "movil", "kdeconnectindicatordark": "movil", "kdeconnect-tray": "movil",
     "whatsapp": "whatsapp", "whatsapp-tray": "whatsapp", "zapzap": "whatsapp", "com.rtosta.zapzap": "whatsapp",
     "telegram": "telegram", "telegram-panel": "telegram", "org.telegram.desktop": "telegram",
+}
+
+# acciones de los menús: el mismo trazo fino que la barra lateral (en vez de los iconos rellenos de KDE)
+ACCIONES = {
+    "document-new": "nuevo", "folder-new": "carpeta-nueva", "edit-paste": "pegar", "edit-copy": "copiar",
+    "edit-cut": "cortar", "edit-undo": "deshacer", "edit-redo": "rehacer",
+    "view-list-icons": "ordenar", "view-grid": "ordenar", "view-grid-symbolic": "ordenar",
+    "view-sort": "orden", "view-sort-ascending": "orden", "view-sort-descending": "orden",
+    "document-edit": "lapiz", "edit-entry": "lapiz", "edit-rename": "lapiz", "entry-edit": "lapiz",
+    "preferences-desktop-wallpaper": "fondo", "preferences-desktop-display": "pantalla",
+    "preferences-desktop-display-randr": "pantalla", "video-display": "pantalla",
+    "document-properties": "info", "help-about": "info", "dialog-information": "info",
+    "edit-find": "buscar", "system-search": "buscar", "view-refresh": "recargar",
+    "list-add": "mas", "list-remove": "menos", "window-close": "cerrar", "edit-delete": "papelera",
+    "edit-delete-shred": "papelera", "trash-empty": "papelera", "bookmark-new": "estrella",
+    "emblem-favorite": "estrella", "document-save": "guardar", "document-save-as": "guardar",
+    "document-open": "abrir", "document-open-folder": "abrir", "configure": "ajustes",
+    "settings-configure": "ajustes", "edit-select-all": "seleccionar",
 }
 
 
@@ -151,6 +193,14 @@ def main():
             (d2 / f"{nombre}.svg").write_text(linea(glifo, color), encoding="utf-8")
         asegurar_directorio(tema, "lineas@2x/places",
                             "[lineas@2x/places]\nSize=16\nScale=2\nMinSize=16\nMaxSize=24\nContext=Places\nType=Scalable\n")
+        # acciones de los menús (16-32 px)
+        for sub, escala in (("lineas/actions", ""), ("lineas@2x/actions", "Scale=2\n")):
+            da = ICONOS / tema / sub
+            da.mkdir(parents=True, exist_ok=True)
+            for nombre, glifo in ACCIONES.items():
+                (da / f"{nombre}.svg").write_text(linea(glifo, color), encoding="utf-8")
+            asegurar_directorio(tema, sub,
+                                f"[{sub}]\nSize=16\n{escala}MinSize=16\nMaxSize=32\nContext=Actions\nType=Scalable\n")
         # bandeja: solo a tamaño de barra (16-24 px); en el dock y el lanzador siguen los iconos de color.
         # Va la primera de la lista para ganar a scalable/apps en esos tamaños.
         for sub, escala in (("bandeja", ""), ("bandeja@2x", "Scale=2\n")):
@@ -161,7 +211,7 @@ def main():
             asegurar_directorio(tema, f"{sub}/status",
                                 f"[{sub}/status]\nSize=22\n{escala}MinSize=16\nMaxSize=24\nContext=Status\nType=Scalable\n",
                                 primero=True)
-    print("carpetas:", len(CARPETAS), "· iconos de línea:", len(LINEAS), "· bandeja:", len(BANDEJA))
+    print("carpetas:", len(CARPETAS), "· iconos de línea:", len(LINEAS), "· bandeja:", len(BANDEJA), "· acciones:", len(ACCIONES))
 
 
 if __name__ == "__main__":

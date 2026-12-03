@@ -5,7 +5,7 @@ Inherits=Papirus,breeze,hicolor
 # los iconos finos de la barra (de Brisa) se pintan del color del texto: oscuros en claro, claros en oscuro
 FollowsColorScheme=true
 Example=aurora-files
-Directories=bandeja@2x/status,bandeja/status,scalable/apps,scalable/places,lineas/places,lineas@2x/places
+Directories=bandeja@2x/status,bandeja/status,scalable/apps,scalable/places,lineas/places,lineas@2x/places,lineas/actions,lineas@2x/actions
 
 [scalable/apps]
 Size=64
@@ -49,4 +49,19 @@ Scale=2
 MinSize=16
 MaxSize=24
 Context=Status
+Type=Scalable
+
+[lineas/actions]
+Size=16
+MinSize=16
+MaxSize=32
+Context=Actions
+Type=Scalable
+
+[lineas@2x/actions]
+Size=16
+Scale=2
+MinSize=16
+MaxSize=32
+Context=Actions
 Type=Scalable
