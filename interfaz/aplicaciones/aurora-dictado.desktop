@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Dictado por voz
+GenericName=Escribir hablando
+Comment=Habla y el texto se escribe donde esté el cursor (Super+D)
+Exec=aurora-dictado
+Icon=aurora-dictado
+Terminal=false
+Categories=Utility;Accessibility;
+Keywords=dictado;voz;hablar;micro;whisper;transcribir;
+NoDisplay=false
+X-KDE-Shortcuts=Meta+D

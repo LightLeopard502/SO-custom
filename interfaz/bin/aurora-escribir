@@ -1,0 +1,3 @@
+#!/bin/sh
+# Escribe texto o pulsa teclas en la ventana activa (lo usan el dictado y Auraxia)
+exec /usr/bin/python3 /usr/local/share/aurora/dictado/escribir.py "$@"

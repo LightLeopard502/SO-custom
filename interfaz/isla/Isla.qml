@@ -54,6 +54,9 @@ Item {
         "llamada":       [250, 30, 15],
         "progreso":      [350, 30, 15],
         "foco":          [220, 30, 15],
+        "dictado":       [400, 36, 18],
+        "dictadoHecho":  [300, 30, 15],
+        "control":       [400, 30, 15],
         "oculta":        [50, 10, 5]
     })
     // con el ratón encima en reposo: Auraxia + tiempo y hora de otras ciudades (si están)
@@ -158,6 +161,7 @@ Item {
                 else if (vista === "iaLista" || vista === "ia") isla.accion("abrir-auraxia")
                 else if (vista === "aviso" || vista === "avisoBotones" || vista === "copiado") isla.accion("cerrar")
                 else if (vista === "llamada") isla.accion("volver-llamada")
+                else if (vista === "dictado") isla.accion("parar-dictado")
                 else if (vista === "musica") raiz.abierta = true
             }
         }
@@ -513,6 +517,97 @@ Item {
                         ShapePath { strokeColor: "#7dd3fc"; strokeWidth: 2.4; fillColor: "transparent"; capStyle: ShapePath.RoundCap
                             PathAngleArc { centerX: 8; centerY: 8; radiusX: 6.5; radiusY: 6.5; startAngle: -90; sweepAngle: 110 } }
                     }
+                }
+            }
+        }
+
+        // dictado por voz (Super+D): micro rojo + onda con la voz real + tiempo
+        Capa { nombre: "dictado"
+            Row {
+                id: filaDict
+                anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 16; spacing: 10
+                readonly property bool escucha: isla.dictado.estado === "escuchando"
+                Rectangle {
+                    width: 24; height: 24; radius: 12; anchors.verticalCenter: parent.verticalCenter
+                    color: filaDict.escucha ? "#FF453A" : "transparent"
+                    Icono { anchors.centerIn: parent; visible: filaDict.escucha; que: "micro"; lado: 14; grosor: 2.2 }
+                    // escribiendo: anillo que gira
+                    Shape {
+                        visible: !filaDict.escucha
+                        anchors.centerIn: parent; width: 18; height: 18
+                        preferredRendererType: Shape.CurveRenderer
+                        RotationAnimation on rotation { running: raiz.vista === "dictado"; from: 0; to: 360; duration: 1000; loops: Animation.Infinite }
+                        ShapePath { strokeColor: Qt.rgba(1, 1, 1, 0.2); strokeWidth: 2.4; fillColor: "transparent"
+                            PathAngleArc { centerX: 9; centerY: 9; radiusX: 7.5; radiusY: 7.5; startAngle: 0; sweepAngle: 360 } }
+                        ShapePath { strokeColor: "#A58BFF"; strokeWidth: 2.4; fillColor: "transparent"; capStyle: ShapePath.RoundCap
+                            PathAngleArc { centerX: 9; centerY: 9; radiusX: 7.5; radiusY: 7.5; startAngle: -90; sweepAngle: 110 } }
+                    }
+                    SequentialAnimation on scale { running: raiz.vista === "dictado" && filaDict.escucha; loops: Animation.Infinite
+                        NumberAnimation { to: 1.08; duration: 700; easing.type: Easing.InOutSine }
+                        NumberAnimation { to: 1.0; duration: 700; easing.type: Easing.InOutSine } }
+                }
+                Texto { id: dictT; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 14; font.weight: Font.DemiBold
+                    text: filaDict.escucha ? "Escuchando…" : "Escribiendo…" }
+                // onda: cada barra es el volumen real del micro (cian → violeta → magenta)
+                Item {
+                    width: parent.width - 24 - dictT.implicitWidth - dictS.implicitWidth - 30; height: 24
+                    anchors.verticalCenter: parent.verticalCenter
+                    opacity: filaDict.escucha ? 1 : 0.25
+                    Row {
+                        anchors.centerIn: parent; spacing: 3
+                        Repeater {
+                            model: 16
+                            Rectangle {
+                                required property int index
+                                readonly property var nv: isla.dictado.niveles || []
+                                width: 3.5; radius: 1.75; anchors.verticalCenter: parent.verticalCenter
+                                height: 4 + 20 * Math.min(1, nv.length ? (nv[index % nv.length] || 0) : 0)
+                                Behavior on height { NumberAnimation { duration: 90; easing.type: Easing.OutQuad } }
+                                gradient: Gradient {
+                                    GradientStop { position: 0; color: "#3FE0FF" }
+                                    GradientStop { position: 0.55; color: "#8B5CFF" }
+                                    GradientStop { position: 1; color: "#E040FB" }
+                                }
+                            }
+                        }
+                    }
+                }
+                Texto { id: dictS; anchors.verticalCenter: parent.verticalCenter; color: "#9a9ab5"; font.pixelSize: 12
+                    font.features: { "tnum": 1 }
+                    text: { const s = isla.dictado.seg || 0; return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2) } }
+            }
+        }
+        Capa { nombre: "dictadoHecho"
+            Row {
+                anchors.centerIn: parent; spacing: 9
+                Rectangle { width: 18; height: 18; radius: 9; anchors.verticalCenter: parent.verticalCenter
+                    gradient: Gradient { orientation: Gradient.Horizontal
+                        GradientStop { position: 0; color: "#3FE0FF" } GradientStop { position: 1; color: "#8B5CFF" } }
+                    Icono { anchors.centerIn: parent; que: "ok"; lado: 12; grosor: 2.6 } }
+                Texto { anchors.verticalCenter: parent.verticalCenter
+                    text: (isla.dictado.palabras || 0) === 0 ? "No he oído nada"
+                          : "Escrito · " + isla.dictado.palabras + (isla.dictado.palabras === 1 ? " palabra" : " palabras") }
+            }
+        }
+
+        // Auraxia usando el PC: mariposa que late + «Parar»
+        Capa { nombre: "control"
+            Row {
+                anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 14; spacing: 9
+                Image { source: raiz.mariposa; width: 16; height: 16; sourceSize: Qt.size(64, 64); smooth: true; mipmap: true
+                    anchors.verticalCenter: parent.verticalCenter
+                    SequentialAnimation on opacity { running: raiz.vista === "control"; loops: Animation.Infinite
+                        NumberAnimation { to: 0.45; duration: 650; easing.type: Easing.InOutSine }
+                        NumberAnimation { to: 1; duration: 650; easing.type: Easing.InOutSine } } }
+                Texto { width: parent.width - 16 - parar.width - 18; anchors.verticalCenter: parent.verticalCenter
+                    text: isla.control.texto || "Auraxia está usando el PC" }
+                Rectangle {
+                    id: parar; width: pararT.implicitWidth + 20; height: 22; radius: 11
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: pulsaParar.pressed ? "#5b3fc4" : (hoverParar.hovered ? "#4a3596" : Qt.rgba(165/255, 139/255, 1, 0.22))
+                    Texto { id: pararT; anchors.centerIn: parent; text: "Parar"; color: "#d6caff"; font.pixelSize: 12; font.weight: Font.DemiBold }
+                    HoverHandler { id: hoverParar }
+                    TapHandler { id: pulsaParar; onTapped: isla.accion("parar-control") }
                 }
             }
         }

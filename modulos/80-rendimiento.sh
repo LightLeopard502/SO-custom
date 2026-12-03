@@ -10,7 +10,7 @@
 modulo_rendimiento() {
     titulo "Rendimiento y fluidez"
     local cmd="$RAIZ/interfaz/bin/aurora-rendimiento"
-    info "Memoria comprimida (zram), arranque más rápido, menos procesos en segundo plano,"
+    info "Memoria comprimida (zram), vigilante para que no se congele, arranque más rápido, menos procesos,"
     info "procesador en modo rendimiento y juegos con la menor latencia."
     if ! preguntar "¿Aplicar los ajustes de rendimiento? (se pueden quitar luego con: aurora-rendimiento quitar)" s; then
         saltado "Ajustes de rendimiento"

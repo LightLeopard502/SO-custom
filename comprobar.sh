@@ -93,6 +93,14 @@ revisar "Fondo dinámico (cambia con la hora)" systemctl --user is-enabled --qui
 revisar "Indicador de volumen y brillo"  test -f /usr/local/share/aurora/isla/indicador.py
 revisar "Estilo común de Aurora (cristal)" test -f /usr/local/share/aurora/comun/Aurora/qmldir
 revisar "Reloj de Aurora al bloquear"   test -f /usr/local/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen/RelojAurora.qml
+revisar "Dictado por voz (Super+D)"      sh -c "test -x /usr/local/bin/aurora-dictado && /usr/local/share/aurora/venv/bin/python3 -c 'import faster_whisper'"
+revisar "Teclado virtual (dictado y control)" systemctl is-active --quiet aurora-ydotoold.service
+revisar "Captura inteligente (Super+Shift+S)" sh -c "test -x /usr/local/bin/aurora-captura && command -v tesseract"
+revisar "Auraxia: control del PC"       test -f /usr/local/share/aurora/auraxia/control.py
+revisar "Modelo de IA de Auraxia (Qwen 3.5)" sh -c "ollama list 2>/dev/null | grep -q '^qwen3.5'"
+revisar "Vigilante de memoria (no se congela)" systemctl is-active --quiet earlyoom
+revisar "Modo juego (GameMode + MangoHud)" sh -c "command -v gamemoderun && command -v mangohud && test -x /usr/local/bin/aurora-juego"
+revisar "OBS Studio (graba con la gráfica)" sh -c "flatpak info com.obsproject.Studio >/dev/null 2>&1"
 revisar "Abrir .exe con doble clic"     sh -c "xdg-mime query default application/x-ms-dos-executable | grep -q aurora-exe"
 
 titulo "VPS"

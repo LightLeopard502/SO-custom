@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Captura inteligente
+GenericName=Captura de pantalla
+Comment=Elige una zona de la pantalla para copiar su texto, traducirlo o preguntarle a Auraxia (Super+Shift+S)
+Exec=aurora-captura
+Icon=aurora-captura
+Terminal=false
+Categories=Utility;Graphics;
+Keywords=captura;pantallazo;ocr;texto;traducir;screenshot;
+X-KDE-Shortcuts=Meta+Shift+S

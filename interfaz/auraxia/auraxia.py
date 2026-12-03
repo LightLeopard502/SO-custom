@@ -6,6 +6,10 @@ Auraxia: el asistente de IA del sistema.
 - Modo LOCAL: usa Ollama en tu PC (gratis, privado, sin internet).
 - Modo NUBE: usa Claude a través de la API de Anthropic (necesita clave).
 
+Control del PC: con el interruptor «Control del PC» Auraxia hace lo que le pides en el ordenador
+(abrir apps, cambiar ajustes, buscar archivos...). Lo que borra, instala o usa la contraseña
+siempre te lo pregunta antes. Ver control.py.
+
 Atajo: Super + A (o desde el Buscador, Super + Espacio). Es una ventana normal: se mueve, cambia de tamaño, se minimiza,
 se maximiza y se coloca a media pantalla como cualquier otra. Esc o el botón rojo la
 esconden (sigue preparada para abrirse al momento). Solo hay una ventana a la vez.
@@ -20,8 +24,8 @@ import time
 import urllib.request
 from pathlib import Path
 
-from PyQt6.QtCore import Qt, QObject, QEvent, QSettings, pyqtSignal, QPoint, QPropertyAnimation, QEasingCurve, QTimer
-from PyQt6.QtGui import QColor, QPainter, QPainterPath, QLinearGradient, QPixmap, QIcon, QGuiApplication, QPen, QBrush
+from PyQt6.QtCore import QUrl, Qt, QObject, QEvent, QSettings, pyqtSignal, QPoint, QPropertyAnimation, QEasingCurve, QTimer
+from PyQt6.QtGui import QTextDocument, QDesktopServices, QColor, QPainter, QPainterPath, QLinearGradient, QPixmap, QIcon, QGuiApplication, QPen, QBrush
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 from PyQt6.QtWidgets import (
     QApplication, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
@@ -39,7 +43,8 @@ if not OLLAMA.startswith("http"):
 
 CONF_DEFECTO = {
     "modo": "local",
-    "modelo_local": "qwen3:8b",
+    "modelo_local": "qwen3.5:9b",
+    "control": False,
     "modelo_nube": "claude-opus-5-5",
 }
 
@@ -58,7 +63,19 @@ def leer_conf():
         c.update(json.loads(FICH_CONF.read_text()))
     except Exception:
         pass
+    # Si el modelo elegido no está descargado, se usa el mejor que haya (primero Qwen 3.5)
+    hay = modelos_ollama()
+    if hay and c["modelo_local"] not in hay and c["modelo_local"] + ":latest" not in hay:
+        c["modelo_local"] = mejor_modelo(hay)
     return c
+
+
+def mejor_modelo(hay):
+    for prefijo in ("qwen3.5:9b", "qwen3.5", "qwen3:8b", "qwen3", "gemma4", "llama3.1"):
+        for m in hay:
+            if m.startswith(prefijo):
+                return m
+    return hay[0]
 
 
 def guardar_conf(c):
@@ -123,6 +140,37 @@ def avisar_isla(estado, texto="", completa=None):
             s.disconnectFromServer()
     except Exception:
         pass
+
+
+class PuenteControl(QObject):
+    """Lleva los avisos del agente (que trabaja en otro hilo) a la ventana."""
+    evento = pyqtSignal(dict)
+
+
+def avisar_isla_control(estado, texto=""):
+    try:
+        s = QLocalSocket()
+        s.connectToServer(f"aurora-isla-{os.getuid()}")
+        if s.waitForConnected(150):
+            s.write((json.dumps({"tipo": "control", "estado": estado, "texto": texto}, ensure_ascii=False) + "\n").encode())
+            s.flush()
+            s.waitForBytesWritten(150)
+            s.disconnectFromServer()
+    except Exception:
+        pass
+
+
+def md_a_html(texto):
+    """Markdown → HTML para mezclarlo con los pasos y las tarjetas del control del PC."""
+    d = QTextDocument()
+    d.setMarkdown(texto)
+    h = d.toHtml()
+    m = re.search(r"<body[^>]*>(.*)</body>", h, re.S)
+    return m.group(1) if m else h
+
+
+def esc(t):
+    return (t or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
 class Motor(QObject):
@@ -274,6 +322,11 @@ class Auraxia(QWidget):
         self.motor.fin.connect(self._fin)
         self.motor.fallo.connect(self._fallo)
         self._arrastre = None
+        # control del PC
+        self.agente = None
+        self.bloques = []           # lo que se ve en modo control: yo / pasos / permiso / texto
+        self.puente = PuenteControl()
+        self.puente.evento.connect(self._evento_control)
 
         # Ventana normal, con los botones de colores de Aurora: se mueve, cambia de tamaño,
         # se minimiza, se maximiza y se coloca a media pantalla (Super+flechas o arrastrando al borde)
@@ -310,6 +363,15 @@ class Auraxia(QWidget):
         cab.addSpacing(10)
         cab.addWidget(self.estado)
         cab.addStretch(1)
+        self.b_control = QPushButton("  Control del PC")
+        self.b_control.setObjectName("control")
+        self.b_control.setCheckable(True)
+        self.b_control.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.b_control.setToolTip("Auraxia hace lo que le pides en el PC.\n"
+                                  "Lo que borra, instala o usa la contraseña siempre te lo pregunta antes.")
+        self.b_control.clicked.connect(self._alternar_control)
+        cab.addWidget(self.b_control)
+        cab.addSpacing(8)
         self.b_local = QPushButton("Local")
         self.b_nube = QPushButton("Nube")
         for b, m in ((self.b_local, "local"), (self.b_nube, "nube")):
@@ -329,12 +391,14 @@ class Auraxia(QWidget):
         v.addLayout(cab)
 
         self.chat = QTextBrowser()
-        self.chat.setOpenExternalLinks(True)
+        self.chat.setOpenLinks(False)
+        self.chat.anchorClicked.connect(self._enlace)
         self.chat.setObjectName("chat")
         v.addWidget(self.chat, 1)
 
         sug = QHBoxLayout()
         sug.setSpacing(8)
+        self.b_sugerencias = []
         for txt, prompt in (
             ("📋 Explicar lo copiado", "__PORTAPAPELES__"),
             ("🐧 Comando de Linux", "Necesito un comando de Linux para: "),
@@ -346,6 +410,7 @@ class Auraxia(QWidget):
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             b.clicked.connect(lambda _=False, p=prompt: self._sugerencia(p))
             sug.addWidget(b)
+            self.b_sugerencias.append(b)
         sug.addStretch(1)
         v.addLayout(sug)
 
@@ -363,6 +428,7 @@ class Auraxia(QWidget):
         v.addLayout(fila)
 
         self._modo(self.conf["modo"], guardar=False)
+        self.b_control.setChecked(bool(self.conf.get("control")))
         self._bienvenida()
 
     def _estilo(self):
@@ -379,6 +445,8 @@ class Auraxia(QWidget):
             QTextBrowser#chat {{ background:transparent; border:none; font-size:14.5px; selection-background-color:{acento}; }}
             QPushButton#pildora {{ background:{caja}; border:1px solid {borde}; border-radius:13px; padding:4px 14px; font-weight:600; }}
             QPushButton#pildora:checked {{ background:{acento}; color:white; border-color:{acento}; }}
+            QPushButton#control {{ background:{caja}; border:1px solid {borde}; border-radius:13px; padding:4px 14px 4px 10px; font-weight:600; color:{suave}; }}
+            QPushButton#control:checked {{ background:rgba(165,139,255,0.22); color:{texto}; border-color:{acento}; }}
             QPushButton#icono {{ background:transparent; border:none; font-size:16px; padding:4px 8px; color:{suave}; }}
             QPushButton#icono:hover {{ color:{texto}; }}
             QPushButton#sugerencia {{ background:{caja}; border:1px solid {borde}; border-radius:12px; padding:6px 12px; font-size:12.5px; }}
@@ -410,6 +478,8 @@ class Auraxia(QWidget):
         if o != self.oscuro:
             self.oscuro = o
             self._estilo()
+            if self.bloques:
+                self._pintar_control()
             self.update()
 
     def changeEvent(self, e):
@@ -424,13 +494,32 @@ class Auraxia(QWidget):
             self.ocupado = False
             self.b_enviar.setEnabled(True)
             avisar_isla("fin")
+        if self.agente:
+            self.agente.parar.set()
         self.historial = []
+        self.bloques = []
         self.respuesta = ""
         self._bienvenida()
         self.entrada.setFocus()
 
     # ----- lógica
     def _bienvenida(self):
+        for b in getattr(self, "b_sugerencias", []):
+            b.setVisible(not self.conf.get("control"))
+        if self.conf.get("control"):
+            self.chat.setMarkdown(
+                "### Control del PC 🦋\n\n"
+                "Dime qué hago en tu ordenador y lo hago yo. Por ejemplo:\n\n"
+                "- *Pon el modo oscuro y baja el volumen a 30*\n"
+                "- *Abre VS Code con el proyecto de la panadería*\n"
+                "- *¿Qué es lo que más espacio ocupa en Descargas?*\n"
+                "- *Recuérdame en 20 minutos que llame a Marta*\n\n"
+                "Lo que solo mira, abre o ajusta lo hago al momento. **Lo que borra, instala o usa tu "
+                "contraseña siempre te lo pregunto antes.** Funciona con la IA de tu PC (gratis y sin internet)."
+            )
+            self.entrada.setPlaceholderText("Dile a Auraxia qué hacer en el PC…")
+            return
+        self.entrada.setPlaceholderText("Pregúntale a Auraxia…")
         self.chat.setMarkdown(
             "### Hola, soy Auraxia 🦋\n\n"
             "Pregúntame lo que quieras: un comando de Linux, un error que no entiendes, "
@@ -471,6 +560,9 @@ class Auraxia(QWidget):
     def enviar(self):
         texto = self.entrada.text().strip()
         if not texto or self.ocupado:
+            return
+        if self.conf.get("control"):
+            self._enviar_control(texto)
             return
         if not self.historial:
             self.chat.clear()
@@ -533,6 +625,126 @@ class Auraxia(QWidget):
             partes.append(f"**Tú:** {fallida}")
         partes.append("⚠️ " + msg)
         self.chat.setMarkdown("\n\n---\n\n".join(partes))
+        self.chat.verticalScrollBar().setValue(self.chat.verticalScrollBar().maximum())
+
+    # ----- control del PC
+    def _alternar_control(self):
+        self.conf["control"] = self.b_control.isChecked()
+        guardar_conf(self.conf)
+        if not self.ocupado:
+            self.historial, self.bloques = [], []
+            self._bienvenida()
+        self.entrada.setFocus()
+
+    def _enviar_control(self, texto):
+        import control
+        if not self.bloques:
+            self.chat.clear()
+        self.entrada.clear()
+        self.bloques.append({"tipo": "yo", "texto": texto})
+        self.bloques.append({"tipo": "pasos", "lista": {}})
+        self.ocupado = True
+        self.b_enviar.setEnabled(False)
+        self._pintar_control()
+        avisar_isla_control("marcha", "Auraxia está usando el PC")
+        self.agente = control.Agente(self.conf["modelo_local"], self.puente.evento.emit)
+        previo = list(self.historial)
+        self.historial.append({"role": "user", "content": texto})
+        threading.Thread(target=self.agente.hacer, args=(texto, previo), daemon=True).start()
+
+    def parar_control(self):
+        if self.agente:
+            self.agente.parar.set()
+
+    def _evento_control(self, e):
+        t = e.get("tipo")
+        pasos = next((b for b in reversed(self.bloques) if b["tipo"] == "pasos"), None)
+        if t == "paso" and pasos is not None:
+            pasos["lista"][e["id"]] = e
+        elif t == "permiso":
+            self.bloques.append({"tipo": "permiso", **e, "respondido": None})
+            # si no la estás mirando, que se vea: la pregunta no puede esperar escondida
+            self.mostrar()
+            QApplication.alert(self)
+        elif t == "texto":
+            self.bloques.append({"tipo": "texto", "texto": e.get("texto", "")})
+            self.historial.append({"role": "assistant", "content": e.get("texto", "")})
+        elif t == "fin":
+            self.ocupado = False
+            self.b_enviar.setEnabled(True)
+            avisar_isla_control("fin")
+            if not (self.isVisible() and self.isActiveWindow()):
+                ultimo = next((b["texto"] for b in reversed(self.bloques) if b["tipo"] == "texto"), "Hecho")
+                avisar_isla("lista", re.sub(r"[*_#`>\[\]]", "", ultimo).split("\n")[0][:140], ultimo)
+            self.entrada.setFocus()
+        self._pintar_control()
+
+    def _enlace(self, url):
+        u = url.toString()
+        if u.startswith("auraxia:permiso:"):
+            _, _, ident, si = u.split(":")
+            for b in self.bloques:
+                if b["tipo"] == "permiso" and str(b["id"]) == ident and b["respondido"] is None:
+                    b["respondido"] = si == "si"
+                    if self.agente:
+                        self.agente.responder(int(ident), si == "si")
+            self._pintar_control()
+        elif u.startswith("auraxia:ver:"):
+            ident = u.split(":")[2]
+            for b in self.bloques:
+                if b["tipo"] == "permiso" and str(b["id"]) == ident:
+                    b["ver"] = not b.get("ver")
+            self._pintar_control()
+        else:
+            QDesktopServices.openUrl(url)
+
+    def _pintar_control(self):
+        o = self.oscuro
+        acento = "#a58bff" if o else "#7b4dff"
+        suave = "#9a9ac0" if o else "#6a6a88"
+        texto_c = "#F2F2FA" if o else "#1D1D2B"
+        burbuja = "#3a3360" if o else "#e9e3ff"
+        html = [f"<div style='color:{texto_c}'>"]
+        for b in self.bloques:
+            if b["tipo"] == "yo":
+                html.append(f"<table width='100%' cellspacing='0' cellpadding='0' style='margin-top:6px; margin-bottom:10px'><tr><td width='18%'></td>"
+                            f"<td bgcolor='{burbuja}' style='padding:10px 14px'>{esc(b['texto'])}</td></tr></table>")
+            elif b["tipo"] == "pasos" and b["lista"]:
+                html.append(f"<p style='color:{suave}; font-size:12px; margin-bottom:2px'>Auraxia</p>")
+                html.append("<table width='100%' cellspacing='0' cellpadding='5'>")
+                for p in b["lista"].values():
+                    marca = {"hecho": f"<span style='color:{acento}; font-weight:700'>✓</span>",
+                             "marcha": f"<span style='color:{suave}'>◌</span>",
+                             "error": "<span style='color:#ff453a; font-weight:700'>✕</span>",
+                             "no": f"<span style='color:{suave}'>–</span>"}.get(p["estado"], "")
+                    detalle = esc(p.get("detalle", ""))
+                    if len(detalle) > 48:
+                        detalle = detalle[:46] + "…"
+                    html.append(f"<tr><td width='22' align='center'>{marca}</td><td>{esc(p['texto'])}</td>"
+                                f"<td align='right' style='color:{suave}; font-family:JetBrains Mono,monospace; font-size:11px'>{detalle}</td></tr>")
+                html.append("</table>")
+            elif b["tipo"] == "permiso":
+                fondo = "#3b2c1c" if o else "#fff3e0"
+                if b["respondido"] is None:
+                    botones = (f"<a href='auraxia:permiso:{b['id']}:si' style='text-decoration:none'>"
+                               f"<span style='background-color:{acento}; color:#16152a; font-weight:700'>&nbsp;&nbsp;Sí, hazlo&nbsp;&nbsp;</span></a>"
+                               f"&nbsp;&nbsp;&nbsp;<a href='auraxia:permiso:{b['id']}:no' style='text-decoration:none'>"
+                               f"<span style='background-color:{burbuja}; color:{texto_c}; font-weight:600'>&nbsp;&nbsp;No&nbsp;&nbsp;</span></a>")
+                else:
+                    botones = (f"<span style='color:{acento}; font-weight:600'>Permitido</span>" if b["respondido"]
+                               else f"<span style='color:{suave}'>No lo he hecho</span>")
+                html.append(f"<table width='100%' cellspacing='0' cellpadding='12' style='margin-top:8px; margin-bottom:8px'>"
+                            f"<tr><td bgcolor='{fondo}' style='border:1px solid #ff9f0a'>"
+                            f"<b style='color:#ff9f0a'>⚠</b>&nbsp; <b>{esc(b.get('titulo') or '¿Hago esto?')}</b><br>"
+                            f"<span style='color:{suave}; font-size:12.5px'>Para seguir necesito hacer esto (puede borrar, instalar o cambiar algo importante):</span><br>"
+                            f"<code style='font-family:JetBrains Mono,monospace; font-size:12.5px'>{esc(b.get('comando', ''))}</code><br><br>"
+                            f"{botones}</td></tr></table>")
+            elif b["tipo"] == "texto":
+                html.append(md_a_html(b["texto"]))
+        if self.ocupado and not any(b["tipo"] == "permiso" and b["respondido"] is None for b in self.bloques):
+            html.append(f"<p style='color:{suave}'><i>Trabajando…</i></p>")
+        html.append("</div>")
+        self.chat.setHtml("".join(html))
         self.chat.verticalScrollBar().setValue(self.chat.verticalScrollBar().maximum())
 
     # ----- mostrar / esconder
@@ -645,6 +857,8 @@ def main():
             w.entrada.setFocus()
             if orden.startswith(b"preguntar:"):
                 w.enviar()
+        elif orden == b"parar":
+            w.parar_control()
         elif orden == b"mostrar":
             w.mostrar()
         else:

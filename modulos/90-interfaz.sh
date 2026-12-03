@@ -231,6 +231,7 @@ systemctl --user disable --now aurora-tema.timer 2>/dev/null
 systemctl --user disable --now aurora-fondo.timer 2>/dev/null
 sudo rm -f /etc/apt/apt.conf.d/99-aurora-bloqueo; sudo /usr/local/bin/aurora-bloqueo quitar 2>/dev/null
 kwriteconfig6 --file plasmarc --group OSD --key Enabled true
+sudo systemctl disable --now aurora-ydotoold.service 2>/dev/null; aurora-dictado salir 2>/dev/null
 rm -f "$HOME/.config/autostart/aurora-isla.desktop"; aurora-isla salir 2>/dev/null
 rm -f "$HOME/.config/autostart/aurora-apps-inicio.desktop"; aurora-apps salir 2>/dev/null
 rm -f "$HOME/.config/autostart/aurora-whatsapp.desktop"
@@ -282,7 +283,8 @@ modulo_interfaz() {
                  python3-pyqt6.qtqml python3-pyqt6.qtquick qml6-module-org-kde-layershell \
                  qml6-module-qtquick-shapes playerctl pulseaudio-utils xdg-user-dirs \
                  pipewire-bin upower wl-clipboard python3-icalendar python3-dateutil \
-                 python3-pil dbus-bin qml6-module-qtcore qml6-module-qtquick-effects
+                 python3-pil dbus-bin qml6-module-qtcore qml6-module-qtquick-effects \
+                 python3-pyqt6.qtdbus ydotool tesseract-ocr tesseract-ocr-spa tesseract-ocr-eng
 
     # 2) Archivos de Aurora en el sistema (para todos los usuarios del PC)
     info "Copiando temas, iconos, fondo, widgets y Auraxia..."
@@ -294,6 +296,8 @@ modulo_interfaz() {
     _aurora_copiar_dir "$AURORA_SRC/movil" "$AURORA_DST/movil"
     _aurora_copiar_dir "$AURORA_SRC/apps" "$AURORA_DST/apps"
     _aurora_copiar_dir "$AURORA_SRC/aspecto" "$AURORA_DST/aspecto"
+    _aurora_copiar_dir "$AURORA_SRC/dictado" "$AURORA_DST/dictado"
+    _aurora_copiar_dir "$AURORA_SRC/captura" "$AURORA_DST/captura"
     # estilo común (cristal, colores, interruptores, deslizadores) que usan todas las ventanas de Aurora
     _aurora_copiar_dir "$AURORA_SRC/comun" "$AURORA_DST/comun"
     # letra Sora (títulos y reloj; licencia libre OFL) para todo el sistema
@@ -334,6 +338,9 @@ modulo_interfaz() {
             && ejecutar sudo "$AURORA_DST/venv/bin/pip" install --quiet --upgrade anthropic \
             || aviso "No se pudo instalar la librería de Claude. Auraxia funcionará en modo local."
     fi
+
+    # 3b) Dictado por voz (Whisper en la gráfica) y teclado virtual (dictado y control del PC)
+    _aurora_voz_y_teclado
 
     # 4) Copia de seguridad de tu escritorio actual
     _aurora_copia_seguridad
@@ -474,7 +481,12 @@ FIN
     # (Aplicaciones ya se abre con la tecla Super sola; se quita su antiguo Super+A)
     _kw --file kglobalshortcutsrc --group services --group aurora-apps.desktop --key _launch "none"
     _kw --file kglobalshortcutsrc --group services --group org.kde.plasma-systemmonitor.desktop --key _launch "Ctrl+Shift+Esc"
-    _kw --file kglobalshortcutsrc --group services --group org.kde.spectacle.desktop --key RectangularRegionScreenShot $'Meta+Shift+S\tMeta+Shift+Print'
+    # Super+Shift+S: captura inteligente de Aurora (la de Spectacle sigue en Super+Mayús+Impr)
+    _kw --file kglobalshortcutsrc --group services --group org.kde.spectacle.desktop --key RectangularRegionScreenShot "Meta+Shift+Print"
+    _kw --file kglobalshortcutsrc --group services --group aurora-captura.desktop --key _launch "Meta+Shift+S"
+    # Super+D: dictado por voz (Plasma lo usaba para «Mostrar el escritorio»: pasa a Super+Ctrl+D)
+    _kw --file kglobalshortcutsrc --group kwin --key "Show Desktop" "Meta+Ctrl+D,Meta+D,Mostrar el escritorio"
+    _kw --file kglobalshortcutsrc --group services --group aurora-dictado.desktop --key _launch "Meta+D"
     _kw --file kglobalshortcutsrc --group services --group org.kde.krunner.desktop --key _launch $'Alt+Space\tAlt+F2\tSearch'
     # Portapapeles con historial (Super+V, como en Windows)
     _kw --file kglobalshortcutsrc --group plasmashell --key "show-on-mouse-pos" "Meta+V,Meta+V,Mostrar elementos del portapapeles en la posición del ratón"
@@ -683,8 +695,60 @@ FIN
     aviso "Cierra sesión y vuelve a entrar para que los atajos y las fuentes queden perfectos."
     info "Isla dinámica: música, volumen, descargas y Auraxia. Prueba: aurora-isla aviso \"Hola\" \"Soy la isla\""
     info "Atajos: Super aplicaciones · Super+Espacio buscador · Super+A Auraxia · Super+E archivos · Super+V portapapeles"
-    info "        Super+flechas colocar ventanas · Ctrl+Shift+Esc tareas · Super+Shift+S captura"
+    info "        Super+flechas colocar ventanas · Ctrl+Shift+Esc tareas · Super+Shift+S captura inteligente"
+    info "        Super+D dictado por voz (hablas y se escribe donde esté el cursor)"
     info "Modo claro/oscuro: automático (8:00-20:00). Para cambiarlo: aurora-tema claro | oscuro | auto"
+}
+
+# Dictado por voz: Whisper (faster-whisper) en el entorno de Aurora, con las librerías de CUDA si
+# hay gráfica NVIDIA, y el modelo ya descargado. Teclado virtual: ydotoold como servicio del sistema
+# (solo tu usuario puede usarlo), para que el dictado y Auraxia escriban en cualquier ventana.
+_aurora_voz_y_teclado() {
+    local py="$AURORA_DST/venv/bin/python3"
+    if [[ ! -x "$py" && "${MODO_SIMULAR:-0}" == "0" ]]; then
+        ejecutar sudo python3 -m venv --system-site-packages "$AURORA_DST/venv" || true
+    fi
+    if [[ "${MODO_SIMULAR:-0}" == "0" ]] && "$py" -c "import faster_whisper" 2>/dev/null; then
+        ok "Dictado: reconocimiento de voz ya instalado"
+    else
+        info "Dictado: instalando el reconocimiento de voz (Whisper, sin internet una vez instalado)..."
+        ejecutar sudo "$AURORA_DST/venv/bin/pip" install --quiet --upgrade faster-whisper \
+            || aviso "No se pudo instalar el reconocimiento de voz (el dictado avisará)."
+    fi
+    local modelo="small"
+    if hay_gpu_nvidia; then
+        modelo="large-v3-turbo"
+        if [[ "${MODO_SIMULAR:-0}" == "1" ]] || ! "$py" -c "import nvidia.cudnn.lib, nvidia.cublas.lib" 2>/dev/null; then
+            info "Dictado: librerías para usar la RTX (cuBLAS y cuDNN, ~1 GB)..."
+            ejecutar sudo "$AURORA_DST/venv/bin/pip" install --quiet nvidia-cublas-cu12 "nvidia-cudnn-cu12==9.*" \
+                || aviso "Sin librerías de CUDA: el dictado irá con el procesador."
+        fi
+    fi
+    # el modelo se descarga ahora (unos 1,6 GB con gráfica; 0,5 GB sin ella) para que el primer dictado sea al momento
+    if [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
+        ejecutar "descargar el modelo de voz $modelo"
+    elif "$py" -c "import faster_whisper" 2>/dev/null; then
+        info "Dictado: descargando el modelo de voz ($modelo)..."
+        "$py" -c "from faster_whisper.utils import download_model; download_model('$modelo')" >/dev/null 2>&1 \
+            && ok "Dictado listo: Super+D" || aviso "El modelo de voz se descargará la primera vez que dictes."
+    fi
+
+    # teclado virtual (ydotoold), solo para tu usuario
+    if existe_comando ydotoold || [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
+        local yd; yd="$(command -v ydotoold || echo /usr/bin/ydotoold)"
+        if [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
+            ejecutar "crear /etc/systemd/system/aurora-ydotoold.service"
+        else
+            printf '%s\n' '[Unit]' 'Description=Teclado virtual de Aurora (dictado y control del PC)' '' \
+                '[Service]' "ExecStart=$yd --socket-path=/run/aurora-ydotool.sock --socket-own=$(id -u):$(id -g) --socket-perm=0600" \
+                'Restart=on-failure' '' '[Install]' 'WantedBy=multi-user.target' \
+                | sudo tee /etc/systemd/system/aurora-ydotoold.service >/dev/null
+        fi
+        ejecutar sudo systemctl daemon-reload
+        ejecutar sudo systemctl enable --now aurora-ydotoold.service || aviso "No se pudo arrancar el teclado virtual."
+    else
+        aviso "Falta ydotool: el dictado dejará el texto copiado para pegarlo con Ctrl+V."
+    fi
 }
 
 # Deja preparado que la disposición se aplique sola la próxima vez que entres

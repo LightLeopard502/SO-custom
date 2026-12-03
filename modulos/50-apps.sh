@@ -87,4 +87,37 @@ modulo_apps() {
     else
         saltado "Steam"
     fi
+
+    # --- Modo juego: GameMode + MangoHud al abrir Steam ---
+    if paquete_instalado steam-installer || paquete_instalado steam-launcher || existe_comando steam \
+        || [[ "$MODO_SIMULAR" == "1" ]]; then
+        if preguntar "¿Activar el modo juego (máximo rendimiento al abrir Steam y FPS con Mayús dcha + F12)?" s; then
+            instalar_apt gamemode mangohud
+            ejecutar sudo install -m 0755 "$RAIZ/interfaz/bin/aurora-juego" /usr/local/bin/aurora-juego
+            ejecutar /usr/local/bin/aurora-juego preparar
+            # El icono de Steam abre Steam a través de aurora-juego (copia en /usr/local, que se lee antes)
+            if [[ -f /usr/share/applications/steam.desktop || "$MODO_SIMULAR" == "1" ]]; then
+                ejecutar sudo install -d -m 0755 /usr/local/share/applications
+                ejecutar sudo sh -c "sed -E 's#^Exec=(/usr/games/)?steam#Exec=/usr/local/bin/aurora-juego#' \
+                    /usr/share/applications/steam.desktop > /usr/local/share/applications/steam.desktop"
+            fi
+            ok "Modo juego listo: se activa solo al abrir Steam"
+        else
+            saltado "Modo juego"
+        fi
+    fi
+
+    # --- OBS Studio: grabar la pantalla con la gráfica (NVENC) ---
+    if flatpak_instalado com.obsproject.Studio || existe_comando obs; then
+        ok "OBS Studio ya instalado"
+    elif preguntar "¿Instalar OBS Studio (grabar la pantalla con la gráfica, para vídeos de demo)?" s; then
+        # El de Flathub trae NVENC y la captura de pantalla de Wayland listas
+        asegurar_flathub
+        instalar_flatpak com.obsproject.Studio
+    else
+        saltado "OBS Studio"
+    fi
+    if flatpak_instalado com.obsproject.Studio || [[ "$MODO_SIMULAR" == "1" ]]; then
+        ejecutar "$RAIZ/interfaz/bin/aurora-obs" preparar
+    fi
 }

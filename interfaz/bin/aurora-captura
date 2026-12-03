@@ -1,0 +1,3 @@
+#!/bin/sh
+# Captura inteligente de Aurora (Super+Shift+S). Ver: aurora-captura ayuda
+exec /usr/bin/python3 /usr/local/share/aurora/captura/captura.py "$@"

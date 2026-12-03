@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""aurora-obs — deja OBS Studio listo para grabar la pantalla con la gráfica
+
+  aurora-obs preparar    crea el perfil «Aurora» (lo hace el instalador; no toca nada tuyo)
+
+Perfil «Aurora»: 1080p a 60 fps, grabación con la gráfica NVIDIA (NVENC, el procesador ni
+se entera), archivos .mp4 en tu carpeta Vídeos, sonido del PC + micrófono, y una escena
+«Pantalla» con tu pantalla completa (la primera vez Plasma te pregunta qué pantalla).
+Si no hay gráfica NVIDIA (p. ej. en una máquina virtual) graba con el procesador.
+"""
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+BASE = Path.home() / ".var/app/com.obsproject.Studio/config/obs-studio"
+
+
+def hay_nvidia():
+    try:
+        out = subprocess.run(["lspci"], capture_output=True, text=True).stdout
+    except OSError:
+        return False
+    return any("nvidia" in l.lower() for l in out.splitlines()
+               if any(k in l.lower() for k in ("vga", "3d", "display")))
+
+
+def carpeta_videos():
+    try:
+        r = subprocess.run(["xdg-user-dir", "VIDEOS"], capture_output=True, text=True).stdout.strip()
+        if r and r != str(Path.home()):
+            return r
+    except OSError:
+        pass
+    return str(Path.home() / "Vídeos")
+
+
+def preparar():
+    if (BASE / "basic/profiles/Aurora").exists():
+        print("OBS: el perfil Aurora ya existe (no se toca).")
+        return 0
+    perfil = BASE / "basic/profiles/Aurora"
+    escenas = BASE / "basic/scenes"
+    perfil.mkdir(parents=True, exist_ok=True)
+    escenas.mkdir(parents=True, exist_ok=True)
+    videos = carpeta_videos()
+    Path(videos).mkdir(parents=True, exist_ok=True)
+    codificador = "nvenc" if hay_nvidia() else "x264"
+    (perfil / "basic.ini").write_text(f"""[General]
+Name=Aurora
+
+[Output]
+Mode=Simple
+
+[SimpleOutput]
+FilePath={videos}
+RecFormat2=mp4
+RecQuality=Small
+RecEncoder={codificador}
+StreamEncoder={codificador}
+VBitrate=8000
+ABitrate=160
+FileNameWithoutSpace=true
+
+[Video]
+BaseCX=1920
+BaseCY=1080
+OutputCX=1920
+OutputCY=1080
+FPSType=0
+FPSCommon=60
+
+[Audio]
+SampleRate=48000
+ChannelSetup=Stereo
+""")
+    coleccion = {
+        "name": "Aurora",
+        "current_scene": "Pantalla",
+        "current_program_scene": "Pantalla",
+        "scene_order": [{"name": "Pantalla"}],
+        "DesktopAudioDevice1": {"id": "pulse_output_capture", "versioned_id": "pulse_output_capture",
+                                "name": "Sonido del PC", "settings": {"device_id": "default"}},
+        "AuxAudioDevice1": {"id": "pulse_input_capture", "versioned_id": "pulse_input_capture",
+                            "name": "Micrófono", "settings": {"device_id": "default"}},
+        "sources": [
+            {"id": "scene", "versioned_id": "scene", "name": "Pantalla",
+             "settings": {"id_counter": 1, "custom_size": False, "items": [{
+                 "name": "Pantalla completa", "id": 1, "visible": True, "locked": False,
+                 "pos": {"x": 0.0, "y": 0.0}, "scale": {"x": 1.0, "y": 1.0}, "rot": 0.0, "align": 5,
+                 "bounds_type": 2, "bounds_align": 0, "bounds": {"x": 1920.0, "y": 1080.0}}]}},
+            {"id": "pipewire-screen-capture-source", "versioned_id": "pipewire-screen-capture-source",
+             "name": "Pantalla completa", "settings": {"ShowCursor": True}},
+        ],
+    }
+    (escenas / "Aurora.json").write_text(json.dumps(coleccion, indent=2, ensure_ascii=False))
+    # que OBS abra con este perfil y sin el asistente de la primera vez
+    for nombre in ("user.ini", "global.ini"):
+        ini = BASE / nombre
+        if not ini.exists():
+            ini.write_text("[General]\nFirstRun=false\nLanguage=es-ES\n\n"
+                           "[Basic]\nProfile=Aurora\nProfileDir=Aurora\n"
+                           "SceneCollection=Aurora\nSceneCollectionFile=Aurora\n")
+    print(f"OBS: perfil Aurora listo (grabación con {'la gráfica NVIDIA' if codificador == 'nvenc' else 'el procesador'}, en {videos}).")
+    return 0
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    if a and a[0] == "preparar":
+        sys.exit(preparar())
+    print(__doc__)
+    sys.exit(0)
