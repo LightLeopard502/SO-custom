@@ -23,7 +23,7 @@ Item {
     Timer { id: cierreMenu; interval: 700; onTriggered: raiz.menuAbierto = false }
     readonly property string vista: menuAbierto ? "menu" : vistaBase
     readonly property string vistaBase: (isla.estado === "musica" && abierta) ? "musicaGrande"
-                                  : (isla.estado === "reposo" && encima && isla.mostrarEnReposo && !menuTapa) ? "reposoEncima"
+                                  : (isla.estado === "reposo" && encima && isla.mostrarEnReposo) ? "reposoEncima"
                                   : isla.estado
     // el contenido nuevo aparece cuando la pastilla ya ha empezado a cambiar de forma
     property string capa: vista
@@ -65,14 +65,16 @@ Item {
     // puntitos de privacidad (micro, cámara, pantalla), como en el Mac
     readonly property int nPuntos: (isla.privacidad.micro ? 1 : 0) + (isla.privacidad.camara ? 1 : 0) + (isla.privacidad.pantalla ? 1 : 0)
     // sin nada que enseñar, la isla se encoge y desaparece (y nace de ese punto al volver)
-    // el menú de la app (Archivo, Editar...) llega hasta la isla: en reposo se aparta para no taparlo
+    // el menú de la app (Archivo, Editar...) llega hasta la isla: en reposo se estrecha (solo la
+    // mariposa) para dejarle sitio
     readonly property bool menuTapa: isla.menuFin * Screen.width > (Screen.width - tam["reposo"][0]) / 2 - 8
-    readonly property bool oculta: (vista === "reposo" && (!isla.mostrarEnReposo || menuTapa) && nPuntos === 0)
+    readonly property bool oculta: (vista === "reposo" && !isla.mostrarEnReposo && nPuntos === 0)
                                    || (isla.escondida && !menuAbierto)
     readonly property var t: oculta ? tam["oculta"]
                            : vista === "menu" ? [300, 22 + opciones.length * 32, 22]
                            : vista === "reposoEncima" && hayEntorno ? [420, 70, 26]
-                           : vista === "reposo" && nPuntos ? [112 + nPuntos * 12, 30, 15]
+                           : vista === "reposo" && nPuntos ? [(menuTapa ? 56 : 112) + nPuntos * 12, 30, 15]
+                           : vista === "reposo" && menuTapa ? [64, 30, 15]
                            : (tam[vista] || tam["reposo"])
 
     // muelle con un rebote muy ligero (cambia de forma rápido y se asienta sin bailar)
