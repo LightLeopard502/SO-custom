@@ -284,7 +284,7 @@ modulo_interfaz() {
                  qml6-module-qtquick-shapes playerctl pulseaudio-utils xdg-user-dirs \
                  pipewire-bin upower wl-clipboard python3-icalendar python3-dateutil \
                  python3-pil dbus-bin qml6-module-qtcore qml6-module-qtquick-effects \
-                 python3-pyqt6.qtdbus ydotool tesseract-ocr tesseract-ocr-spa tesseract-ocr-eng
+                 ydotool tesseract-ocr tesseract-ocr-spa tesseract-ocr-eng
 
     # 2) Archivos de Aurora en el sistema (para todos los usuarios del PC)
     info "Copiando temas, iconos, fondo, widgets y Auraxia..."
