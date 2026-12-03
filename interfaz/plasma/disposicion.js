@@ -28,6 +28,8 @@ barra.addWidget("org.aurora.menu");
 barra.addWidget("org.aurora.appactiva");
 // Sus menús: Archivo, Edición, Ver...
 barra.addWidget("org.kde.plasma.appmenu");
+// Marca invisible: avisa a la isla de dónde acaba el menú para que no lo tape
+barra.addWidget("org.aurora.finmenu");
 barra.addWidget("org.kde.plasma.panelspacer");
 
 // Iconos de estado: solo los útiles, monocromos y siempre a la vista (sin la flechita de Linux)

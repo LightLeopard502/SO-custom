@@ -67,6 +67,17 @@ def leer_conf_defecto():
             "CIUDADES": "Nueva York=America/New_York,Tokio=Asia/Tokyo", "CALENDARIO_URL": ""}
 
 
+FIN_MENU = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/tmp/aurora-{os.getuid()}", "aurora-fin-menu")
+
+
+def leer_fin_menu():
+    try:
+        with open(FIN_MENU) as f:
+            return max(0.0, min(1.0, float(f.read().strip() or 0)))
+    except (OSError, ValueError):
+        return 0.0
+
+
 def enviar(msg):
     """Manda un mensaje a la isla que ya está en marcha. Devuelve True si había isla."""
     from PyQt6.QtNetwork import QLocalSocket
@@ -188,6 +199,7 @@ def main_isla():
             self.temporal = None
             self.escondida_hasta = 0      # «Esconder la isla 10 minutos» (menú del clic derecho)
             self.no_molestar = None       # permiso de «No molestar» (mientras la isla siga abierta)
+            self._menu_fin = leer_fin_menu()  # dónde acaba el menú de la app (0..1 del ancho de la barra)
             self.reloj = QTimer(self, interval=250, timeout=self._tic)
             self.reloj.start()
 
@@ -243,6 +255,10 @@ def main_isla():
         @pyqtProperty("QVariantMap", notify=cambio)
         def control(self):
             return self._control
+
+        @pyqtProperty(float, notify=cambio)
+        def menuFin(self):
+            return self._menu_fin
 
         @pyqtProperty(bool, constant=True)
         def mostrarEnReposo(self):
@@ -487,7 +503,15 @@ def main_isla():
         # --- mensajes de otros programas (Auraxia, aurora-isla aviso...)
         def mensaje(self, m):
             tipo = m.get("tipo")
-            if tipo == "accion":     # lo usa el Centro de control (aurora-control): no molestar, etc.
+            if tipo == "menu":       # lo manda el widget «Fin del menú» de la barra
+                try:
+                    fin = float(m.get("fin", 0))
+                except (TypeError, ValueError):
+                    fin = 0.0
+                if abs(fin - self._menu_fin) > 0.0005:
+                    self._menu_fin = fin
+                    self.cambio.emit()
+            elif tipo == "accion":     # lo usa el Centro de control (aurora-control): no molestar, etc.
                 self.accion(str(m.get("que", "")))
             elif tipo == "aviso":
                 self.avisar(m.get("titulo", ""), m.get("texto", ""), m.get("icono", "bolt"),
@@ -867,6 +891,20 @@ def main():
     if a and a[0] in ("ajustes", "calendario"):
         import ajustes
         return ajustes.main(a[0])
+    if a and a[0] == "menu" and len(a) > 2:
+        # lo usa el widget «Fin del menú»: aurora-isla menu X_DONDE_ACABA ANCHO_BARRA
+        try:
+            fin = max(0.0, min(1.0, float(a[1]) / max(1.0, float(a[2]))))
+        except ValueError:
+            return 1
+        try:
+            os.makedirs(os.path.dirname(FIN_MENU), exist_ok=True)
+            with open(FIN_MENU, "w") as f:
+                f.write(f"{fin:.4f}")
+        except OSError:
+            pass
+        enviar({"tipo": "menu", "fin": fin})
+        return 0
     if a and a[0] == "accion" and len(a) > 1:
         return 0 if enviar({"tipo": "accion", "que": a[1]}) else 1
     if a and a[0] == "ia":

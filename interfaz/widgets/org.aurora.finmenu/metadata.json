@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Id": "org.aurora.finmenu",
+        "Name": "Fin del menú",
+        "Description": "Invisible. Va justo detrás del menú de la app y avisa a la isla de dónde acaba, para que no lo tape",
+        "Icon": "view-split-left-right",
+        "Category": "Utilities",
+        "Authors": [{ "Name": "Aurora" }],
+        "License": "GPL-2.0-or-later",
+        "Version": "1.0",
+        "Website": ""
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}
