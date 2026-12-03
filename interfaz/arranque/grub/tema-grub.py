@@ -228,6 +228,13 @@ def main():
     t, n, pie = nombre_pf2(a.texto), nombre_pf2(a.negrita), nombre_pf2(a.pie)
     menu_x = round(tarjeta.left() + relleno * s)
     menu_y = round(tarjeta.top() + relleno * s)
+    # Posición relativa al centro de la pantalla («50%-N»): si GRUB no puede usar la resolución de
+    # la pantalla (pasa con monitores panorámicos) y arranca con otra, el fondo se estira y la lista
+    # se quedaba en una esquina. Así siempre queda centrada encima de la tarjeta.
+    def centro(pos, mitad):
+        d = round(pos - mitad)
+        return f"50%{'+' if d >= 0 else '-'}{abs(d)}"
+    menu_izq, menu_arriba = centro(menu_x, W / 2), centro(menu_y, H / 2)
     tema = f"""# Tema de Aurora para el menú de arranque ({W}x{H}). Lo genera aurora-grub: no lo edites a mano.
 title-text: ""
 desktop-image: "fondo.png"
@@ -240,8 +247,8 @@ terminal-height: "100%"
 terminal-border: "0"
 
 + boot_menu {{
-    left = {menu_x}
-    top = {menu_y}
+    left = {menu_izq}
+    top = {menu_arriba}
     width = {item_w}
     height = {paso * n_items + 2}
     item_font = "{t}"
@@ -262,7 +269,7 @@ terminal-border: "0"
 + label {{
     id = "__timeout__"
     left = 0
-    top = {round(982 * s)}
+    top = {centro(982 * s, H / 2)}
     width = 100%
     height = {round(24 * s)}
     align = "center"
