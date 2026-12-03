@@ -207,12 +207,9 @@ Item {
                 ident: "musica"; columnas: 2; filas: 2
                 Column {
                     anchors.fill: parent; anchors.margins: 14; spacing: 4
-                    Rectangle {
-                        width: 40; height: 40; radius: 10
-                        gradient: Gradient {
-                            GradientStop { position: 0; color: panel.musica.hay ? "#C56BFF" : panel.cApagado }
-                            GradientStop { position: 1; color: panel.musica.hay ? "#5B6CFF" : panel.cApagado }
-                        }
+                    Forma {
+                        width: 40; height: 40; radio: 10
+                        colores: panel.musica.hay ? ["#C56BFF", "#5B6CFF"] : [panel.cApagado, panel.cApagado]
                         Icono { anchors.centerIn: parent; width: 20; height: 20; nombre: "musica"; blanco: panel.musica.hay || panel.oscuro }
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: panel.accion("musica", "abrir") }
                     }

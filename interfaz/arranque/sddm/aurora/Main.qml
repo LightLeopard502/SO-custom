@@ -80,14 +80,10 @@ Rectangle {
         Item {
             anchors.horizontalCenter: parent.horizontalCenter
             width: 104; height: 104
-            Rectangle {
-                anchors.fill: parent; radius: width / 2
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: "#3fe0ff" }
-                    GradientStop { position: 0.5; color: "#8b5cff" }
-                    GradientStop { position: 1; color: "#e040fb" }
-                }
+            Forma {
+                anchors.fill: parent
+                horizontal: true
+                colores: ["#3fe0ff", "#8b5cff", "#e040fb"]
             }
             Rectangle {
                 id: circulo
@@ -172,15 +168,13 @@ Rectangle {
                     text: "Contraseña"; color: raiz.suave; font.family: "Inter"; font.pixelSize: 15
                 }
             }
-            Rectangle {
+            Forma {
                 id: boton
                 anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter
-                width: 32; height: 32; radius: 16
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: clave.text.length ? "#8b5cff" : (raiz.oscuro ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0.09, 0.086, 0.17, 0.08)) }
-                    GradientStop { position: 1; color: clave.text.length ? "#e040fb" : (raiz.oscuro ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0.09, 0.086, 0.17, 0.08)) }
-                }
+                width: 32; height: 32
+                horizontal: true
+                readonly property color apagado: raiz.oscuro ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0.09, 0.086, 0.17, 0.08)
+                colores: clave.text.length ? ["#8b5cff", "#e040fb"] : [apagado, apagado]
                 Text { anchors.centerIn: parent; text: "→"; font.pixelSize: 17; font.weight: Font.Bold
                     color: clave.text.length ? "white" : raiz.suave }
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: raiz.entrar() }

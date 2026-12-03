@@ -156,14 +156,10 @@ Item {
             Item {
                 Layout.alignment: Qt.AlignHCenter
                 implicitWidth: 76; implicitHeight: 76
-                Rectangle {
-                    anchors.fill: parent; radius: width / 2
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0; color: "#3fe0ff" }
-                        GradientStop { position: 0.5; color: "#8b5cff" }
-                        GradientStop { position: 1; color: "#e040fb" }
-                    }
+                Forma {
+                    anchors.fill: parent
+                    horizontal: true
+                    colores: ["#3fe0ff", "#8b5cff", "#e040fb"]
                 }
                 Image {
                     id: foto

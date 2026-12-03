@@ -102,12 +102,10 @@ Item {
         color: dock.cCristal
         border.color: dock.cBorde; border.width: 1
         // brillo de arriba (como el cristal líquido)
-        Rectangle {
-            anchors.fill: parent; anchors.margins: 1; radius: parent.radius - 1
-            gradient: Gradient {
-                GradientStop { position: 0; color: Qt.rgba(1, 1, 1, dock.oscuro ? 0.16 : 0.35) }
-                GradientStop { position: 0.45; color: Qt.rgba(1, 1, 1, 0) }
-            }
+        Forma {
+            anchors.fill: parent; anchors.margins: 1; radio: parent.radius - 1
+            colores: [Qt.rgba(1, 1, 1, dock.oscuro ? 0.16 : 0.35), Qt.rgba(1, 1, 1, 0)]
+            posiciones: [0, 0.45]
         }
         // sombra suave
         Rectangle {

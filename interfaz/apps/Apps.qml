@@ -644,13 +644,10 @@ Item {
                 border.color: buscador.cBorde; border.width: 1
                 clip: true
                 // brillo de cristal arriba
-                Rectangle {
+                Forma {
                     anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
-                    height: 60; radius: 26
-                    gradient: Gradient {
-                        GradientStop { position: 0; color: Qt.rgba(1, 1, 1, buscador.o ? 0.06 : 0.5) }
-                        GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0) }
-                    }
+                    height: 60; radio: 26
+                    colores: [Qt.rgba(1, 1, 1, buscador.o ? 0.06 : 0.5), Qt.rgba(1, 1, 1, 0)]
                 }
                 MouseArea { anchors.fill: parent }   // que los clics dentro no cierren
             }

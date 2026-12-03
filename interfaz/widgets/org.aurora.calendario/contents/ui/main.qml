@@ -67,15 +67,11 @@ PlasmoidItem {
                         readonly property bool esHoy: valido && root.desfase === 0 && dia === root.hoy.getDate()
                         visible: index < 35 || primero + diasMes > 35
                         width: cuadricula.width / 7; height: cuadricula.celda
-                        Rectangle {
+                        Forma {
                             anchors.centerIn: parent
-                            width: Math.min(parent.width, parent.height) * 0.86; height: width; radius: width / 2
+                            width: Math.min(parent.width, parent.height) * 0.86; height: width
                             visible: parent.esHoy
-                            gradient: Gradient {
-                                GradientStop { position: 0; color: "#3FE0FF" }
-                                GradientStop { position: 0.5; color: "#8B5CFF" }
-                                GradientStop { position: 1; color: "#E040FB" }
-                            }
+                            colores: ["#3FE0FF", "#8B5CFF", "#E040FB"]
                         }
                         PC3.Label {
                             anchors.centerIn: parent
