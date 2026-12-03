@@ -61,7 +61,7 @@ NUMEROS = {"cero": 0, "diez": 10, "veinte": 20, "treinta": 30, "cuarenta": 40, "
            "minimo": 5, "la mitad": 50, "medio": 50}
 
 # respuestas a «¿lo hago?» dichas en voz alta
-SI = re.compile(r"^(si|sí|vale|venga|dale|hazlo|adelante|ok|okay|de acuerdo|claro|confirmo|confirmar|apagalo|apaga|reinicia|sí,? .*)\b", re.I)
+SI = re.compile(r"^(si|vale|venga|dale|hazlo|adelante|ok|okay|de acuerdo|claro|confirmo|confirmar|apagalo|reinicialo|envialo|borralo)\b", re.I)
 NO = re.compile(r"^(no|cancela|cancelar|para|dejalo|espera|nada|mejor no)\b", re.I)
 
 
@@ -77,6 +77,39 @@ def quitar_palabra_clave(texto):
     """«Auraxia, abre Spotify» → (True, «abre Spotify»)."""
     m = PALABRA_CLAVE.match(texto or "")
     return (True, texto[m.end():].strip()) if m else (False, texto)
+
+
+# Con el dictado normal (Super+D), una frase corta que empieza así y encaja en una orden de las de
+# siempre se hace en vez de escribirse («Abre Spotify.», «Siguiente canción», «Sube el volumen»).
+VERBOS_ORDEN = set("""abre abreme abrir lanza inicia arranca ejecuta pon ponme quita siguiente anterior pasa salta
+    pausa pausala para reanuda continua play dale sube baja volumen brillo silencia mutea desilencia activa
+    desactiva enciende apaga apagame reinicia bloquea suspende modo tema busca buscame googlea captura haz
+    hazme reproduce vuelve""".split())
+
+
+def es_orden_clara(texto):
+    """True si lo dictado es claramente una orden corta (y no un texto para escribir)."""
+    t = normal(texto)
+    pal = t.split()
+    if not pal or len(pal) > 7 or pal[0] not in VERBOS_ORDEN:
+        return False
+    if re.match(r"^\s*(escribe|escribeme|teclea)\b", t):
+        return False
+    try:
+        accion = interpretar(texto)
+    except Exception:
+        return False
+    if accion is None:
+        return False
+    if accion.icono == "app" and not getattr(accion, "conocida", False):
+        # «Abre la puerta que ya voy» es texto: solo es orden si esa app existe de verdad
+        try:
+            _cargar_control()
+            import control
+            return control.buscar_app(accion.app) is not None
+        except Exception:
+            return False
+    return True
 
 
 def es_respuesta(texto):
@@ -154,10 +187,15 @@ def brillo_actual():
         return 60
 
 
+def _cargar_control():
+    for d in ("/usr/local/share/aurora/auraxia", str(DIR.parent / "auraxia")):
+        if d not in sys.path:
+            sys.path.insert(0, d)
+
+
 def control_abrir(que):
     """Abre una app, carpeta o web con la misma función que usa Auraxia."""
-    sys.path.insert(0, str(DIR.parent / "auraxia"))
-    sys.path.insert(0, "/usr/local/share/aurora/auraxia")
+    _cargar_control()
     import control
     return control.abrir(que)
 
@@ -203,7 +241,10 @@ def _app_o_web(objetivo):
         url = f"https://{m.group(1)}.{m.group(2)}"
         return Accion(f"{m.group(1)}.{m.group(2)} abierta", lambda: lanzar("xdg-open", url), "web")
     nombre = APPS.get(o) or o
-    return Accion(f"{nombre[:1].upper() + nombre[1:]} abierto", lambda: _abrir_app(nombre), "app")
+    acc = Accion(f"{nombre[:1].upper() + nombre[1:]} abierto", lambda: _abrir_app(nombre), "app")
+    acc.app = nombre
+    acc.conocida = o in APPS
+    return acc
 
 
 def _abrir_app(nombre):

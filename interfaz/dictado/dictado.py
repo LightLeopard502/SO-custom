@@ -13,6 +13,8 @@ la terminal...). Termina solo cuando te callas 2 segundos. Funciona sin internet
 reconocimiento de voz (Whisper) corre en tu gráfica NVIDIA; sin gráfica, en el procesador.
 La isla enseña «Escuchando…» con la onda de tu voz, y luego «Escrito · N palabras».
 Si empiezas el dictado diciendo «Auraxia, ...» («Auraxia, abre Spotify») se toma como orden.
+Las órdenes cortas y claras («Abre Spotify», «Siguiente canción», «Sube el volumen») también se hacen
+sin decir «Auraxia» (se puede quitar con ORDENES_AUTO=0 en dictado.conf).
 Lo peligroso (apagar, borrar, enviar...) se pregunta en la isla: pulsa «Sí» o di «sí».
 El modelo se queda cargado 10 minutos tras el último uso (así la siguiente vez es al momento)
 y luego se libera la memoria de la gráfica.
@@ -320,6 +322,10 @@ def servicio(modo_inicial="texto"):
                     responder(None, r)
                 return
             es_orden, resto = ordenes.quitar_palabra_clave(texto)
+            # «Abre Spotify», «Siguiente canción»... dichas con Super+D también se hacen
+            if (not es_orden and modo == "texto" and leer_conf().get("ORDENES_AUTO", "1") != "0"
+                    and ordenes.es_orden_clara(texto)):
+                es_orden, resto = True, texto
             if modo == "orden" or es_orden:
                 if not resto:
                     isla_orden({"estado": "error", "texto": "No te he oído"})
