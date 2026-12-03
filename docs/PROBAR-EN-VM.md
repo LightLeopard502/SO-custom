@@ -122,7 +122,7 @@ Cuando termine, **cierra sesión y vuelve a entrar** (menú > Salir > Cerrar ses
 |---|---|
 | Barra superior y dock | Arriba: logo, menú de la app activa, Auraxia, iconos y hora. Abajo: el dock con tus apps. |
 | Ventanas estilo Mac | Abre **Archivos** (`Super + E`): los 3 botones de colores están a la izquierda. |
-| Auraxia | Pulsa `Super + Espacio`. Sin modelo descargado te dirá cómo descargarlo (`ollama pull qwen3:8b`). |
+| Auraxia | Pulsa `Super + Espacio`. Sin modelo descargado te dirá cómo descargarlo (`ollama pull qwen3.5:4b`). |
 | Modo claro / oscuro | Es automático (claro de 8:00 a 20:00). Para verlo ya: menú > busca **"Cambiar modo claro/oscuro"**, o en Konsole `aurora-tema oscuro` / `aurora-tema claro` / `aurora-tema auto`. |
 | Portapapeles | Copia varias cosas y pulsa `Super + V`. |
 | Colocar ventanas | `Super + ←/→` (media pantalla), `Super + ↑` (maximizar), o arrastra una ventana al borde. |

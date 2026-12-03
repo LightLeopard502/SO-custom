@@ -174,6 +174,8 @@ def main_isla():
             self._foco = {}               # temporizador Foco
             self._privacidad = {"micro": False, "camara": False, "pantalla": False}
             self._entorno = {}            # clima y hora de otras ciudades
+            self._dictado = {}            # dictado por voz (aurora-dictado): escuchando / escribiendo
+            self._control = {}            # Auraxia usando el PC (modo «Control del PC»)
             self.botones = {}             # id -> función de los botones del aviso actual
             self.ia_completa = ""
             self.ventana = None
@@ -234,6 +236,14 @@ def main_isla():
         def entorno(self):
             return self._entorno
 
+        @pyqtProperty("QVariantMap", notify=cambio)
+        def dictado(self):
+            return self._dictado
+
+        @pyqtProperty("QVariantMap", notify=cambio)
+        def control(self):
+            return self._control
+
         @pyqtProperty(bool, constant=True)
         def mostrarEnReposo(self):
             return activo("MOSTRAR_SIEMPRE")
@@ -261,6 +271,11 @@ def main_isla():
                     op("abrir-descarga", "Abrir el archivo", "abrir")
                     op("mostrar-descarga", "Mostrar en la carpeta", "carpeta")
                 op("carpeta-descargas", "Abrir Descargas", "bajar")
+            elif vista in ("dictado", "dictadoHecho"):
+                op("parar-dictado", "Terminar el dictado", "micro")
+            elif vista == "control":
+                op("parar-control", "Parar a Auraxia", "cerrar")
+                op("abrir-auraxia", "Abrir Auraxia", "auraxia")
             elif vista in ("ia", "iaLista"):
                 op("abrir-auraxia", "Abrir Auraxia", "auraxia")
                 if self.ia_completa or self._ia.get("texto"):
@@ -325,6 +340,10 @@ def main_isla():
             # > Foco > música > reposo
             if self.temporal:
                 nuevo = self.temporal
+            elif self._dictado.get("estado") in ("escuchando", "escribiendo"):
+                nuevo = "dictado"
+            elif self._control.get("activo"):
+                nuevo = "control"
             elif self._llamada.get("activa"):
                 nuevo = "llamada"
             elif self.ia_pensando:
@@ -364,6 +383,23 @@ def main_isla():
                 return
             if que == "ajustes":
                 subprocess.Popen(["aurora-isla", "ajustes"], **nulo)
+                return
+            if que == "parar-dictado":
+                subprocess.Popen(["aurora-dictado", "parar"], **nulo)
+                return
+            if que == "parar-control":
+                # Auraxia escucha en su propio socket: «parar» corta lo que esté haciendo
+                from PyQt6.QtNetwork import QLocalSocket
+                sk = QLocalSocket()
+                sk.connectToServer(f"auraxia-{os.getuid()}")
+                if sk.waitForConnected(200):
+                    sk.write(b"parar")
+                    sk.flush()
+                    sk.waitForBytesWritten(200)
+                    sk.disconnectFromServer()
+                self._control = {}
+                self.cambio.emit()
+                self._decidir()
                 return
             if que == "esconder":
                 self.escondida_hasta = time.time() + 600
@@ -476,6 +512,31 @@ def main_isla():
                                   "total": float(m.get("total", 1500))}
                 else:
                     self._foco = {}
+                self.cambio.emit()
+                self._decidir()
+            elif tipo == "dictado":
+                # aurora-dictado: escuchando (con los niveles del micro) → escribiendo → hecho
+                est = m.get("estado")
+                if est == "hecho":
+                    self._dictado = {"estado": "hecho", "palabras": int(m.get("palabras", 0)),
+                                     "texto": m.get("texto", "")}
+                    self.cambio.emit()
+                    self.temporal_("dictadoHecho", 2.2)
+                elif est in ("escuchando", "escribiendo"):
+                    self._dictado = {"estado": est, "niveles": m.get("niveles") or [],
+                                     "seg": int(m.get("seg", 0))}
+                    self.cambio.emit()
+                    self._decidir()
+                else:
+                    self._dictado = {}
+                    self.cambio.emit()
+                    self._decidir()
+            elif tipo == "control":
+                # Auraxia usando el PC: la isla lo avisa con «Parar» mientras dure
+                if m.get("estado") == "marcha":
+                    self._control = {"activo": True, "texto": m.get("texto") or "Auraxia está usando el PC"}
+                else:
+                    self._control = {}
                 self.cambio.emit()
                 self._decidir()
             elif tipo == "ia" and m.get("estado") == "escribiendo" and activo("IA"):

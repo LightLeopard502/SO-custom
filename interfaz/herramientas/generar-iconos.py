@@ -371,6 +371,22 @@ def propios(oscuro):
         'L60.3 55.3 L55.8 53.1 L53.6 55.4 C50.2 54 46.9 50.7 45.6 47.4 L47.8 45.2 L45.6 40.7 Z" fill="#FFFFFF"/>',
         grad("wg", [(0, "#5FFC7B"), (1, "#22B54C")]))
 
+    # Dictado: micrófono blanco sobre el degradado de Aurora, con ondas de voz
+    r["dictado"] = I([(0, "#3FE0FF"), (.55, "#8B5CFF"), (1, "#E040FB")],
+        '<rect x="41" y="22" width="18" height="34" rx="9" fill="#FFFFFF"/>'
+        '<path d="M32 47 a18 18 0 0 0 36 0 M50 65 v10 M41 76 h18" stroke="#FFFFFF" stroke-width="4.4" '
+        'stroke-linecap="round" fill="none"/>'
+        '<path d="M22 42 v10 M78 42 v10 M15 45 v4 M85 45 v4" stroke="#FFFFFF" stroke-opacity=".7" '
+        'stroke-width="3.6" stroke-linecap="round"/>')
+
+    # Captura inteligente: esquinas de selección + chispa de IA
+    r["captura"] = I(NOCHE if oscuro else [(0, "#FFFFFF"), (1, "#E9EBF4")],
+        '<path d="M24 38 V28 a4 4 0 0 1 4-4 H38 M62 24 H72 a4 4 0 0 1 4 4 V38 M76 62 V72 a4 4 0 0 1-4 4 H62 '
+        'M38 76 H28 a4 4 0 0 1-4-4 V62" stroke="url(#cg)" stroke-width="5.5" stroke-linecap="round" fill="none"/>'
+        '<path d="M50 34 C51.5 44 56 48.5 66 50 C56 51.5 51.5 56 50 66 C48.5 56 44 51.5 34 50 C44 48.5 48.5 44 50 34 Z" '
+        'fill="url(#cg)"/>',
+        grad("cg", [(0, CIAN), (.55, VIOLETA), (1, MAGENTA)]))
+
     # Spotify
     r["spotify"] = I(placa_neutra,
         '<circle cx="50" cy="50" r="28" fill="#1ED760"/>'
@@ -393,6 +409,8 @@ ALIAS = {
     "game": ["aurora-game"],
     "mail": ["aurora-mail"],
     "movil": ["aurora-movil"],
+    "dictado": ["aurora-dictado"],
+    "captura": ["aurora-captura"],
     "music": ["aurora-music"],
     "office": ["aurora-office"],
     "settings": ["aurora-settings"],
@@ -538,7 +556,7 @@ def main():
     # la mariposa de Auraxia (para la ventana de Auraxia y la isla)
     dm, mm = mariposa(True, "m")
     m = svg_suelto(dm, mm, "0 0 100 100", 256)
-    for d in (INTERFAZ / "auraxia", INTERFAZ / "isla"):
+    for d in (INTERFAZ / "auraxia", INTERFAZ / "isla", INTERFAZ / "captura"):
         (d / "mariposa.svg").write_text(m)
     print("mariposa.svg lista")
 

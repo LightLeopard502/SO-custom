@@ -13,17 +13,23 @@
 #   4. El buscador de archivos solo indexa nombres, no el contenido (menos CPU y disco)
 #   5. Modo «Rendimiento» del procesador
 #   6. Juegos a pantalla completa con la menor latencia posible
+#   7. Vigilante de memoria (earlyoom): si la RAM se llena, cierra lo que más gasta
+#      (Chrome, Ollama, Node...) antes de que el PC se quede congelado; nunca el escritorio
 # =============================================================================
 set -u
 ZRAM=/etc/systemd/zram-generator.conf
 SYSCTL=/etc/sysctl.d/90-aurora-rendimiento.conf
 MARCA=/etc/aurora-rendimiento
+EARLYOOM=/etc/default/earlyoom
+# Primero se cierra lo que más memoria gasta y menos importa; nunca el escritorio ni el sonido
+PREFERIR='(^|/)(chrome|chromium|ollama|ollama_llama_se|node|java|electron|code)$'
+EVITAR='(^|/)(plasmashell|kwin_wayland|kwin_x11|Xwayland|sddm|systemd|dbus-daemon|dbus-broker|pipewire|wireplumber|pipewire-pulse|sshd|steam|gamescope)$'
 
 kw() { kwriteconfig6 "$@" 2>/dev/null || true; }
 
 aplicar() {
     sudo -v || exit 1
-    echo "1/6 Memoria comprimida (zram)..."
+    echo "1/7 Memoria comprimida (zram)..."
     if ! dpkg -s systemd-zram-generator >/dev/null 2>&1; then
         sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q systemd-zram-generator >/dev/null 2>&1 \
             || echo "    (no se pudo instalar; se sigue con lo demás)"
@@ -35,23 +41,39 @@ aplicar() {
     sudo systemctl daemon-reload
     sudo systemctl start systemd-zram-setup@zram0.service 2>/dev/null || true
 
-    echo "2/6 Arranque más rápido..."
+    echo "2/7 Arranque más rápido..."
     sudo systemctl disable --now NetworkManager-wait-online.service >/dev/null 2>&1 || true
     sudo systemctl disable --now ModemManager.service >/dev/null 2>&1 || true
 
-    echo "3/6 Sin informes de errores en segundo plano..."
+    echo "3/7 Sin informes de errores en segundo plano..."
     sudo systemctl disable --now apport.service >/dev/null 2>&1 || true
     [[ -f /etc/default/apport ]] && sudo sed -i 's/^enabled=1/enabled=0/' /etc/default/apport
 
-    echo "4/6 Buscador de archivos ligero..."
+    echo "4/7 Buscador de archivos ligero..."
     kw --file baloofilerc --group General --key "only basic indexing" true
 
-    echo "5/6 Procesador en modo rendimiento..."
+    echo "5/7 Procesador en modo rendimiento..."
     command -v powerprofilesctl >/dev/null && powerprofilesctl set performance 2>/dev/null || true
 
-    echo "6/6 Juegos con la menor latencia..."
+    echo "6/7 Juegos con la menor latencia..."
     kw --file kwinrc --group Compositing --key AllowTearing true
     command -v qdbus6 >/dev/null && qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
+
+    echo "7/7 Vigilante de memoria (que el PC no se congele nunca)..."
+    if ! dpkg -s earlyoom >/dev/null 2>&1; then
+        sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q earlyoom >/dev/null 2>&1 \
+            || echo "    (no se pudo instalar earlyoom; se sigue con lo demás)"
+    fi
+    if dpkg -s earlyoom >/dev/null 2>&1; then
+        # Actúa cuando quedan menos del 5 % de RAM libre y menos del 10 % de memoria comprimida;
+        # avisa con una notificación (-n) de qué ha cerrado
+        printf '# Puesto por aurora-rendimiento (se quita con: aurora-rendimiento quitar)\nEARLYOOM_ARGS="-m 5 -s 10 -r 0 -n --prefer %s --avoid %s"\n' \
+            "'$PREFERIR'" "'$EVITAR'" | sudo tee "$EARLYOOM" >/dev/null
+        # systemd-oomd hace lo mismo peor con zram (mira la swap): se deja solo uno
+        sudo systemctl disable --now systemd-oomd.service systemd-oomd.socket >/dev/null 2>&1 || true
+        sudo systemctl enable earlyoom >/dev/null 2>&1 || true
+        sudo systemctl restart earlyoom >/dev/null 2>&1 || true
+    fi
 
     sudo touch "$MARCA"
     echo "Listo. Algunos cambios (zram, arranque) se notan del todo tras reiniciar."
@@ -70,12 +92,18 @@ quitar() {
     kw --file baloofilerc --group General --key "only basic indexing" false
     command -v powerprofilesctl >/dev/null && powerprofilesctl set balanced 2>/dev/null || true
     kw --file kwinrc --group Compositing --key AllowTearing false
+    if [[ -f "$EARLYOOM" ]] && grep -q aurora-rendimiento "$EARLYOOM"; then
+        sudo systemctl disable --now earlyoom >/dev/null 2>&1 || true
+        sudo rm -f "$EARLYOOM"
+        sudo systemctl enable --now systemd-oomd.socket systemd-oomd.service >/dev/null 2>&1 || true
+    fi
     echo "Ajustes de rendimiento quitados. Reinicia para que todo vuelva a como venía."
 }
 
 estado() {
     if [[ -f "$MARCA" ]]; then echo "Ajustes de rendimiento: PUESTOS"; else echo "Ajustes de rendimiento: no puestos"; fi
     swapon --show=NAME,SIZE,PRIO 2>/dev/null | grep -q zram && echo " · zram activo" || echo " · zram no activo"
+    systemctl is-active --quiet earlyoom 2>/dev/null && echo " · vigilante de memoria activo" || echo " · vigilante de memoria no activo"
     command -v powerprofilesctl >/dev/null && echo " · procesador: $(powerprofilesctl get 2>/dev/null)"
 }
 
@@ -83,5 +111,5 @@ case "${1:-estado}" in
     aplicar) aplicar ;;
     quitar)  quitar ;;
     estado)  estado ;;
-    *)       sed -n '4,16p' "$0" | sed 's/^#  \{0,1\}//'; exit 1 ;;
+    *)       sed -n '4,18p' "$0" | sed 's/^#  \{0,1\}//'; exit 1 ;;
 esac

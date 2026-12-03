@@ -102,6 +102,32 @@ interfaz/
 └── systemd/        ← temporizador del modo claro/oscuro automático
 ```
 
+## Novedades (3-dic, tarde): funciones nuevas
+
+- **Dictado por voz (Super+D):** hablas y el texto se escribe donde esté el cursor, en cualquier app
+  (también en la terminal). Termina solo cuando te callas 2 segundos, o pulsando Super+D otra vez.
+  Usa Whisper (`large-v3-turbo`) en la RTX, sin internet; sin gráfica usa `small` en el procesador.
+  La isla enseña «Escuchando…» con la onda real del micro y luego «Escrito · N palabras».
+  Probar el micro: `aurora-dictado probar`. Ajustes: `~/.config/aurora/dictado.conf`.
+  «Mostrar el escritorio» pasa a Super+Ctrl+D.
+- **Captura inteligente (Super+Shift+S):** la pantalla se congela, eliges una zona y: Copiar texto
+  (OCR con tesseract, sin internet) · Traducir · Preguntar a Auraxia (la IA mira la imagen) ·
+  Copiar imagen · Guardar (Imágenes/Capturas). La captura normal de Spectacle sigue en Super+Mayús+Impr.
+- **Auraxia controla el PC:** interruptor «Control del PC» en Auraxia. Abre apps, cambia ajustes,
+  busca archivos, pone recordatorios, mira la pantalla, escribe y pulsa teclas. Lo que borra, mueve,
+  instala, usa sudo, apaga o envía algo fuera **siempre pregunta antes** enseñando el comando
+  (ver `necesita_permiso` en `auraxia/control.py`). Lo borrado va a la papelera. La isla enseña
+  «Auraxia está usando el PC · Parar».
+- **IA local:** el modelo por defecto pasa a `qwen3.5:9b` (6,6 GB, cabe en los 8 GB de la RTX 4060,
+  entiende imágenes y usa herramientas). En una máquina virtual se baja `qwen3.5:4b`.
+- **Teclado virtual:** servicio `aurora-ydotoold` (solo tu usuario) + `aurora-escribir` (pega con
+  Ctrl+V, o Ctrl+Mayús+V en terminales, y deja el portapapeles como estaba).
+- **Que no se congele:** `aurora-rendimiento` añade earlyoom (cierra primero Chrome, Ollama, Node...
+  cuando la RAM se acaba; nunca el escritorio).
+- **Modo juego:** al abrir Steam (icono → `aurora-juego`) se activan GameMode y MangoHud (escondido;
+  Mayús derecha + F12 enseña FPS, temperaturas y uso). La isla avisa.
+- **OBS Studio** (Flathub) con el perfil «Aurora»: 1080p60, NVENC, .mp4 en Vídeos (`aurora-obs preparar`).
+
 ## Novedades (3-dic): pulido final
 
 - **Fondo dinámico**: un paisaje propio de Aurora (cumbre nevada y lago) en 8 momentos del día

@@ -24,7 +24,7 @@ El script está dividido en **módulos** (partes independientes). Se ejecutan en
 | `nvidia` | Instala el **driver propietario de NVIDIA** recomendado para tu RTX 4060. Ofrece también el **CUDA Toolkit** (opcional: PyTorch y Ollama ya traen su propio CUDA). En una máquina virtual se salta solo. |
 | `desarrollo` | **Git**, **Python 3** (con `venv` y `pipx`), **Node.js 24 LTS** y **Visual Studio Code**. |
 | `docker` | **Docker** y **Docker Compose** desde el repositorio oficial, y te permite usarlo sin `sudo`. |
-| `ia` | **Ollama** (modelos de IA tipo ChatGPT en tu PC) y **PyTorch con CUDA** en `~/ia/pytorch`. Pregunta si quieres descargar un modelo (por defecto `qwen3:8b`, ~5 GB, ideal para 8 GB de VRAM). |
+| `ia` | **Ollama** (modelos de IA tipo ChatGPT en tu PC) y **PyTorch con CUDA** en `~/ia/pytorch`. Pregunta si quieres descargar un modelo (por defecto `qwen3.5:9b`, 6,6 GB, cabe entero en 8 GB de VRAM, entiende imágenes y sabe usar herramientas). |
 | `apps` | **Flatpak + Flathub** (integrado en Discover), **Google Chrome** (predeterminado) y **Firefox**, **LibreOffice** en español, **VLC**, **Spotify** (en el dock), **Dropbox** (app oficial) y **Steam**. **WhatsApp** va con la interfaz (como app de WhatsApp Web, en el dock). |
 | `claude` | **Claude Desktop** (app oficial, en **beta** para Linux: chat, Claude Code y Cowork) y **Claude Code** (Claude en la terminal). Ambos desde el repositorio oficial de Anthropic. |
 | `movil` | **Mi móvil**: la pantalla de tu móvil Android en una ventana del PC, con sus apps, manejándolo con el ratón y el teclado y con su sonido (scrcpy). **Sin cable** por tu red (emparejas una vez con un código QR) o **con cable USB**. Y **KDE Connect**: avisos del móvil, archivos y portapapeles. |
@@ -88,7 +88,7 @@ Cada ejecución guarda un registro completo en `~/.local/state/so-custom/`. Si a
 ## Después de instalar
 
 - **Claude:** ábrelo desde el menú (Claude Desktop) o escribe `claude` en una terminal (Claude Code). La versión de Linux es beta: aún no tiene "uso del ordenador" ni dictado por voz.
-- **IA local:** escribe `ollama run qwen3:8b` para hablar con el modelo (si no lo descargaste, se descarga la primera vez).
+- **IA local:** escribe `ollama run qwen3.5:9b` para hablar con el modelo (si no lo descargaste, se descarga la primera vez).
 - **PyTorch:** `source ~/ia/pytorch/bin/activate` y luego `python`.
 - **Programas de Windows:** abre **Bottles** desde el menú, o haz doble clic en un `.exe` para abrirlo con Wine.
 - **Juegos de Windows en Steam:** Steam > Ajustes > Compatibilidad > activar *Steam Play*.
