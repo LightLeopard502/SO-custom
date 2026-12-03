@@ -47,9 +47,16 @@ var conocidos = utiles.concat(["org.kde.plasma.volume", "org.kde.plasma.clipboar
     "org.kde.plasma.nightcolorcontrol", "org.kde.plasma.nightlight", "org.kde.plasma.diskquota"]);
 bandeja.writeConfig("extraItems", utiles);
 bandeja.writeConfig("knownItems", conocidos);
-bandeja.writeConfig("showAllItems", true);
+// Todo a la vista salvo el icono de Claude (manda su propio dibujo blanco y no sigue el estilo de
+// línea; Claude sigue en el dock). Lo de Aurora se fuerza siempre visible.
+bandeja.writeConfig("showAllItems", false);
+bandeja.writeConfig("shownItems", utiles);
+bandeja.writeConfig("hiddenItems", ["Claude_status_icon_1", "Claude_status_icon_2", "Claude"]);
 bandeja.writeConfig("iconSpacing", 1);
 bandeja.writeConfig("scaleIconsToFit", false);
+
+// rayita fina entre los iconos de estado y los botones de Aurora (como en la maqueta)
+barra.addWidget("org.aurora.separador");
 
 // Lupa (buscar apps y archivos) y Auraxia, como la lupa y Siri del Mac
 var lupa = barra.addWidget("org.aurora.boton");
@@ -76,6 +83,12 @@ reloj.writeConfig("customDateFormat", "ddd d MMM");
 reloj.writeConfig("showSeconds", "Never");
 reloj.writeConfig("use24hFormat", 2);
 reloj.writeConfig("autoFontAndSize", false);   // mismo tamaño que el resto de la barra
+// misma letra que la maqueta: Inter, un poco gruesa (como el resto de la barra)
+reloj.writeConfig("fontFamily", "Inter");
+reloj.writeConfig("fontWeight", 500);
+reloj.writeConfig("fontStyleName", "Medium");
+reloj.writeConfig("boldText", false);
+reloj.writeConfig("fontSize", 10);
 
 // 3) Dock, como el del Mac: cristal redondeado, lupa al pasar el ratón, nombre en una etiqueta de
 //    cristal, rebote al abrir, un punto bajo las apps abiertas y una rayita antes de Descargas y Papelera.

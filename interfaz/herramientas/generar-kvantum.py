@@ -39,6 +39,10 @@ TEMAS = {
     ),
 }
 
+# Variantes para el escritorio (plasmashell): mismas piezas, menús sin transparencia ni sombra
+TEMAS["AuroraEscritorio"] = dict(TEMAS["Aurora"], escritorio=True)
+TEMAS["AuroraEscritorioDark"] = dict(TEMAS["AuroraDark"], escritorio=True)
+
 
 def f(x):
     return ("%.3f" % x).rstrip("0").rstrip(".")
@@ -220,8 +224,14 @@ def generar(nombre, c):
     caja(L, "lineedit-disabled", 7, (c["base"], 0.5), (B, c["borde_a"] * 0.5), 1)
 
     # menús de cristal: esquinas de 12, borde finito y sombra suave
-    caja(L, "menu-normal", 9, (c["menu"], c["menu_a"]), (B, c["menu_borde_a"]), 1)
-    sombra(L, "menu-shadow", 16, c["sombra_a"] * 0.9, 9)
+    if c.get("escritorio"):
+        # menús del escritorio (plasmashell): Plasma no los deja transparentes, así que la sombra
+        # y las esquinas muy redondas saldrían como un recuadro oscuro. Menú macizo, esquina pequeña.
+        caja(L, "menu-normal", 4, (c["menu"], 1), (B, c["menu_borde_a"]), 1)
+        vacio(L, "menu-shadow")
+    else:
+        caja(L, "menu-normal", 9, (c["menu"], c["menu_a"]), (B, c["menu_borde_a"]), 1)
+        sombra(L, "menu-shadow", 16, c["sombra_a"] * 0.9, 9)
     caja(L, "menuitem-focused", 5, (ACENTO, 1))
     caja(L, "menuitem-pressed", 5, (ACENTO, 1))
     caja(L, "menuitem-toggled", 5, (ACENTO, 1))
@@ -367,7 +377,7 @@ toolbar_interior_spacing=4
 toolbar_separator_thickness=0
 spread_progressbar=true
 composite=true
-menu_shadow_depth=16
+menu_shadow_depth={menu_sombra}
 menu_separator_height=11
 tooltip_shadow_depth=10
 splitter_width=1
@@ -863,10 +873,10 @@ text.margin.right=4
 
 [Menu]
 inherits=PanelButtonCommand
-frame.top=9
-frame.bottom=9
-frame.left=9
-frame.right=9
+frame.top={menu_marco}
+frame.bottom={menu_marco}
+frame.left={menu_marco}
+frame.right={menu_marco}
 frame.element=menu
 interior.element=menu
 text.normal.color={texto}
@@ -931,6 +941,8 @@ def main():
         (d / f"{nombre}.svg").write_text(generar(nombre, c), encoding="utf-8")
         v = dict(c)
         v.update(
+            menu_sombra=0 if c.get("escritorio") else 16,
+            menu_marco=4 if c.get("escritorio") else 9,
             acento=ACENTO,
             acento_inact="#9d80ff" if not c["oscuro"] else "#5b45a8",
             claro="#ffffff" if not c["oscuro"] else "#3a3958",
