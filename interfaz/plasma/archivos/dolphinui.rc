@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<!DOCTYPE gui SYSTEM "kpartgui.dtd">
+<!-- Barra de herramientas de Archivos como en la maqueta de Aurora:
+     ‹ › · ruta ········· [cuadrícula | lista | detalles] · buscar · ⋯
+     Solo lleva la barra: KDE la mezcla con los menús de su archivo propio (versión «1» = más antigua,
+     así que se usa la del sistema para todo lo demás y aquí solo se cambia qué botones salen). -->
+<gui name="dolphin" version="1">
+    <ToolBar noMerge="1" name="mainToolBar">
+        <text context="@title:menu">Main Toolbar</text>
+        <Action name="go_back" />
+        <Action name="go_forward" />
+        <Action name="url_navigators" />
+        <Action name="icons" />
+        <Action name="compact" />
+        <Action name="details" />
+        <Separator />
+        <Action name="toggle_search" />
+        <Action name="hamburger_menu" />
+    </ToolBar>
+</gui>

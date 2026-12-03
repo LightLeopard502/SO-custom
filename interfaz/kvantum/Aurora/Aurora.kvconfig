@@ -15,7 +15,7 @@ toolbar_interior_spacing=4
 toolbar_separator_thickness=0
 spread_progressbar=true
 composite=true
-menu_shadow_depth=16
+menu_shadow_depth=0
 menu_separator_height=11
 tooltip_shadow_depth=10
 splitter_width=1
@@ -511,10 +511,10 @@ text.margin.right=4
 
 [Menu]
 inherits=PanelButtonCommand
-frame.top=9
-frame.bottom=9
-frame.left=9
-frame.right=9
+frame.top=4
+frame.bottom=4
+frame.left=4
+frame.right=4
 frame.element=menu
 interior.element=menu
 text.normal.color=#16152b

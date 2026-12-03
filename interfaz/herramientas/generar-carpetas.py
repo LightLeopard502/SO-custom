@@ -66,6 +66,17 @@ GLIFOS = {
     "abrir": '<path d="M3 7.5a2 2 0 0 1 2-2h3.6l2 2H17a2 2 0 0 1 2 2V11"/><path d="M3 18 5.5 11h16L19 18.5H4.5A1.5 1.5 0 0 1 3 17z"/>',
     "ajustes": '<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>',
     "seleccionar": '<rect x="4" y="4" width="16" height="16" rx="2.5" stroke-dasharray="3 2.4"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
+    "puntos": '<circle cx="6" cy="12" r="1.1"/><circle cx="12" cy="12" r="1.1"/><circle cx="18" cy="12" r="1.1"/>',
+    "atras": '<path d="m14.5 5.5-6.5 6.5 6.5 6.5"/>',
+    "adelante": '<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>',
+    "arriba": '<path d="m5.5 14.5 6.5-6.5 6.5 6.5"/>',
+    "lista": '<path d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/>',
+    "tabla": '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 9.5v10"/>',
+    "dividir": '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M12 4.5v15"/>',
+    "filtro": '<path d="M4 5.5h16l-6 7.5v5l-4 2v-7z"/>',
+    "terminal": '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="m7.5 9.5 3 2.5-3 2.5M12.5 15h4"/>',
+    "compartir": '<path d="M12 3.5v11M8 7.5l4-4 4 4"/><path d="M8.5 10.5H7a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6.5a2 2 0 0 0-2-2h-1.5"/>',
+    "etiqueta": '<path d="M3.5 12.2V5a1.5 1.5 0 0 1 1.5-1.5h7.2l8.3 8.3a1.5 1.5 0 0 1 0 2.1l-6.4 6.4a1.5 1.5 0 0 1-2.1 0z"/><circle cx="8" cy="8" r="1.3"/>',
     "avisos": '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/>',
 }
 
@@ -124,7 +135,99 @@ ACCIONES = {
     "emblem-favorite": "estrella", "document-save": "guardar", "document-save-as": "guardar",
     "document-open": "abrir", "document-open-folder": "abrir", "configure": "ajustes",
     "settings-configure": "ajustes", "edit-select-all": "seleccionar",
+    # barra de herramientas de Archivos (como la maqueta)
+    "application-menu": "puntos", "open-menu-symbolic": "puntos", "overflow-menu": "puntos",
+    "go-previous": "atras", "go-next": "adelante", "go-up": "arriba", "go-home": "casa",
+    "view-list-details": "lista", "view-list-tree": "tabla", "view-split-left-right": "dividir",
+    "view-filter": "filtro", "document-share": "compartir",
+    "emblem-shared-symbolic": "compartir", "tag": "etiqueta", "tag-symbolic": "etiqueta",
 }
+
+
+# Iconos de documentos (vista de archivos): hoja blanca con la esquina doblada, unas rayitas grises
+# y una etiqueta de color con el tipo (PDF, DOC, XLS...), como en la maqueta de Archivos.
+ROJO, AZUL, VERDE, NARANJA, AMBAR, ROSA, VIOLETA, GRIS, CIAN = (
+    "#e5484d", "#2f74d6", "#1f9d55", "#ef6c2c", "#f29a0f", "#d4469f", "#7b4dff", "#5f6577", "#0e9fb3")
+DOCUMENTOS = {
+    "application-pdf": ("PDF", ROJO),
+    "application-msword": ("DOC", AZUL),
+    "application-vnd.openxmlformats-officedocument.wordprocessingml.document": ("DOC", AZUL),
+    "application-vnd.oasis.opendocument.text": ("ODT", AZUL),
+    "application-rtf": ("RTF", AZUL),
+    "x-office-document": ("DOC", AZUL),
+    "application-vnd.ms-excel": ("XLS", VERDE),
+    "application-vnd.openxmlformats-officedocument.spreadsheetml.sheet": ("XLS", VERDE),
+    "application-vnd.oasis.opendocument.spreadsheet": ("ODS", VERDE),
+    "text-csv": ("CSV", VERDE),
+    "x-office-spreadsheet": ("XLS", VERDE),
+    "application-vnd.ms-powerpoint": ("PPT", NARANJA),
+    "application-vnd.openxmlformats-officedocument.presentationml.presentation": ("PPT", NARANJA),
+    "application-vnd.oasis.opendocument.presentation": ("ODP", NARANJA),
+    "x-office-presentation": ("PPT", NARANJA),
+    "image-svg+xml": ("SVG", AMBAR),
+    "image-svg+xml-compressed": ("SVG", AMBAR),
+    "image-jpeg": ("JPG", ROSA),
+    "image-png": ("PNG", ROSA),
+    "image-webp": ("WEBP", ROSA),
+    "image-gif": ("GIF", ROSA),
+    "image-x-generic": ("IMG", ROSA),
+    "text-markdown": ("MD", GRIS),
+    "text-x-markdown": ("MD", GRIS),
+    "text-plain": ("TXT", GRIS),
+    "text-x-generic": ("TXT", GRIS),
+    "application-zip": ("ZIP", VIOLETA),
+    "application-x-7z-compressed": ("7Z", VIOLETA),
+    "application-x-rar": ("RAR", VIOLETA),
+    "application-vnd.rar": ("RAR", VIOLETA),
+    "application-x-tar": ("TAR", VIOLETA),
+    "application-x-compressed-tar": ("TGZ", VIOLETA),
+    "application-gzip": ("GZ", VIOLETA),
+    "application-x-xz-compressed-tar": ("TXZ", VIOLETA),
+    "text-html": ("HTML", NARANJA),
+    "text-css": ("CSS", AZUL),
+    "application-javascript": ("JS", AMBAR),
+    "text-javascript": ("JS", AMBAR),
+    "application-json": ("JSON", GRIS),
+    "text-x-python": ("PY", AZUL),
+    "text-x-python3": ("PY", AZUL),
+    "application-x-shellscript": ("SH", GRIS),
+    "text-x-script": ("SH", GRIS),
+    "audio-mpeg": ("MP3", CIAN),
+    "audio-x-wav": ("WAV", CIAN),
+    "audio-flac": ("FLAC", CIAN),
+    "audio-x-generic": ("AUDIO", CIAN),
+    "video-mp4": ("MP4", ROJO),
+    "video-x-matroska": ("MKV", ROJO),
+    "video-x-generic": ("VIDEO", ROJO),
+    "application-x-ms-dos-executable": ("EXE", GRIS),
+    "application-x-msdownload": ("EXE", GRIS),
+    "application-x-msi": ("MSI", GRIS),
+    "application-vnd.debian.binary-package": ("DEB", GRIS),
+    "application-x-iso9660-image": ("ISO", GRIS),
+    "application-octet-stream": (None, None),
+    "application-x-generic": (None, None),
+    "unknown": (None, None),
+}
+
+
+def documento(etiqueta, color):
+    # hoja de 40x54 centrada en 64x64, con sombra finita para que se vea sobre fondo blanco
+    placa = ""
+    if etiqueta:
+        ancho = 9 + 6.3 * len(etiqueta)
+        x = 32 - ancho / 2
+        placa = (f'<rect x="{x:.2f}" y="39" width="{ancho:.2f}" height="11" rx="2.6" fill="{color}"/>'
+                 f'<text x="32" y="47.1" text-anchor="middle" font-family="Inter, sans-serif" font-weight="700" '
+                 f'font-size="8" letter-spacing="0.3" fill="#ffffff">{etiqueta}</text>')
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs><linearGradient id="hoja" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#f4f4f8"/></linearGradient></defs>
+<path d="M14.5 6h24.3L50 17.2V56a3 3 0 0 1-3 3H14.5a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3z" fill="#000" fill-opacity="0.10" transform="translate(0 0.8)"/>
+<path d="M14.5 5.5h24.3L50.5 17.2V55.5a3 3 0 0 1-3 3H14.5a3 3 0 0 1-3-3v-47a3 3 0 0 1 3-3z" fill="url(#hoja)" stroke="#000" stroke-opacity="0.09" stroke-width="0.8"/>
+<path d="M38.8 5.5v8.7a3 3 0 0 0 3 3h8.7" fill="#e7e6ef"/>
+<g stroke="#b9b8c8" stroke-width="1.6" stroke-linecap="round"><path d="M18 17h15"/><path d="M18 22.5h26"/><path d="M18 28h26"/><path d="M18 33.5h18"/></g>
+{placa}
+</svg>
+'''
 
 
 def carpeta(glifo):
@@ -179,6 +282,12 @@ def main():
             (d / f"{nombre}.svg").write_text(carpeta(glifo), encoding="utf-8")
         asegurar_directorio(tema, "scalable/places",
                             "[scalable/places]\nSize=64\nMinSize=25\nMaxSize=1024\nContext=Places\nType=Scalable\n")
+        dm = ICONOS / tema / "scalable" / "mimetypes"
+        dm.mkdir(parents=True, exist_ok=True)
+        for nombre, (etiqueta, color) in DOCUMENTOS.items():
+            (dm / f"{nombre}.svg").write_text(documento(etiqueta, color), encoding="utf-8")
+        asegurar_directorio(tema, "scalable/mimetypes",
+                            "[scalable/mimetypes]\nSize=64\nMinSize=16\nMaxSize=1024\nContext=MimeTypes\nType=Scalable\n")
     for tema, color in (("Aurora", "#16152b"), ("AuroraOscuro", "#efeffb")):
         dl = ICONOS / tema / "lineas" / "places"
         dl.mkdir(parents=True, exist_ok=True)
@@ -211,7 +320,7 @@ def main():
             asegurar_directorio(tema, f"{sub}/status",
                                 f"[{sub}/status]\nSize=22\n{escala}MinSize=16\nMaxSize=24\nContext=Status\nType=Scalable\n",
                                 primero=True)
-    print("carpetas:", len(CARPETAS), "· iconos de línea:", len(LINEAS), "· bandeja:", len(BANDEJA), "· acciones:", len(ACCIONES))
+    print("carpetas:", len(CARPETAS), "· documentos:", len(DOCUMENTOS), "· iconos de línea:", len(LINEAS), "· bandeja:", len(BANDEJA), "· acciones:", len(ACCIONES))
 
 
 if __name__ == "__main__":

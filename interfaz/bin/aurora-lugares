@@ -4,6 +4,7 @@ aurora-lugares — ordena la barra lateral del explorador de archivos (y de los 
 abrir/guardar) como en Aurora: Favoritos, Ubicaciones y Etiquetas.
 
   - Esconde los grupos técnicos de KDE: «Remoto», «Guardado recientemente» y «Buscar».
+  - Llama «Inicio» a la carpeta personal.
   - Añade Dropbox si la carpeta existe y aún no está.
 Se puede repetir sin problema (se lanza al entrar en la sesión). No borra nada tuyo.
 """
@@ -45,6 +46,14 @@ def main():
         if e.text != "true":
             e.text = "true"
             cambiado = True
+    # «Carpeta personal» se llama «Inicio», como en la maqueta
+    casa = Path.home().as_uri()
+    for b in raiz.iter("bookmark"):
+        if b.get("href", "").rstrip("/") == casa:
+            t = b.find("title")
+            if t is not None and t.text != "Inicio":
+                t.text = "Inicio"
+                cambiado = True
     dropbox = Path.home() / "Dropbox"
     url = dropbox.as_uri()
     if dropbox.is_dir() and not any(b.get("href", "").rstrip("/") == url for b in raiz.iter("bookmark")):
