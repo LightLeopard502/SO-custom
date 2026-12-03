@@ -20,7 +20,7 @@ PlasmoidItem {
     // [texto, orden, icono]  ("-" = separador)
     readonly property var opciones: [
         ["Acerca de este equipo", "kinfocenter", "help-about"],
-        ["Preferencias del sistema…", "systemsettings", "preferences-system"],
+        ["Ajustes…", "aurora-ajustes", "preferences-system"],
         ["Aplicaciones", "aurora-apps", "aurora-apps"],
         "-",
         ["Suspender", "systemctl suspend", "system-suspend"],

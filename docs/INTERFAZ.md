@@ -234,3 +234,12 @@ Límites (honestos):
 - **Isla flotante**: flota debajo de la barra con sombra suave. En reposo es una cápsula pequeña con la mariposa de Auraxia (al pasar el ratón ofrece «Pregúntale a Auraxia»); crece con muelle cuando pasa algo. Para esconderla en reposo: `MOSTRAR_SIEMPRE=0` en `~/.config/aurora/isla.conf`.
 - **Letras nítidas** en monitores 2K/4K (suavizado y subpíxel).
 - **Rendimiento** (módulo `rendimiento`): memoria comprimida (zram), arranque más rápido, menos procesos y juegos con menos latencia. Se quita con `aurora-rendimiento quitar`.
+
+## Ajustes de Aurora (3-dic)
+
+`aurora-ajustes [página]` abre una sola ventana con barra lateral por grupos (Wi-Fi, Bluetooth, Red,
+Servidores, Notificaciones, Sonido, Pantalla, Aspecto, Fondo, Dock y barra, Isla, Auraxia, Teclado,
+Ratón, Mi móvil, Impresoras, Energía, Privacidad, Usuarios, Fecha y hora, Actualizaciones, General).
+Código en `interfaz/ajustes/` (`sistema.py` lee y cambia el sistema; cada página en `paginas/`).
+Lo técnico sigue en «Más opciones del sistema» (los ajustes de KDE, ocultos del lanzador).
+Capturas de prueba sin tocar el sistema: `AURORA_AJUSTES_DEMO=1 AURORA_AJUSTES_CAPTURA=f.png`.

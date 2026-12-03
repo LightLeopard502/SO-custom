@@ -1,0 +1,4 @@
+#!/bin/sh
+# Ajustes de Aurora (aurora-ajustes [wifi|sonido|pantalla|aspecto|...] abre esa página)
+unset QT_WAYLAND_SHELL_INTEGRATION
+exec /usr/bin/python3 /usr/local/share/aurora/ajustes/ajustes.py "$@"

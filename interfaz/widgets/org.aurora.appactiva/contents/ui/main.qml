@@ -48,7 +48,7 @@ PlasmoidItem {
     function accion(que) {
         root.expanded = false
         const i = tareas.activeTask
-        if (que === "ajustes") { exe.connectSource("systemsettings"); return }
+        if (que === "ajustes") { exe.connectSource("aurora-ajustes"); return }
         if (que === "apps") { exe.connectSource("aurora-apps"); return }
         if (!i || !i.valid) return
         if (que === "ocultar") tareas.requestToggleMinimized(i)

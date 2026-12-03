@@ -341,7 +341,7 @@ Item {
             Atajo { ident: "aspecto"; icono: "paleta"; nombre: "Aspecto"; onPulsado: panel.accion("abrir", "aurora-aspecto") }
             Atajo { ident: "movil"; icono: "movil"; nombre: "Mi móvil"; onPulsado: panel.accion("abrir", "aurora-movil") }
             Atajo { ident: "bloquear"; icono: "candado"; nombre: "Bloquear"; onPulsado: panel.accion("abrir", "loginctl lock-session") }
-            Atajo { ident: "ajustes"; icono: "control"; nombre: "Ajustes"; onPulsado: panel.accion("abrir", "systemsettings") }
+            Atajo { ident: "ajustes"; icono: "control"; nombre: "Ajustes"; onPulsado: panel.accion("abrir", "aurora-ajustes") }
         }
 
         // Editar: elegir qué controles salen

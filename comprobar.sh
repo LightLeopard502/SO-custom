@@ -77,6 +77,7 @@ revisar "Iconos de Aurora para el modo oscuro" test -e /usr/local/share/icons/Au
 revisar "Dock dinámico (aurora-dock)"   test -x /usr/local/bin/aurora-dock
 revisar "Estilos de iconos (aurora-iconos)"   test -x /usr/local/bin/aurora-iconos
 revisar "Ventana Aspecto"   test -f /usr/local/share/aurora/aspecto/Aspecto.qml
+revisar "Ajustes de Aurora"  test -f /usr/local/share/aurora/ajustes/Ajustes.qml
 revisar "Dock con lupa"   test -d /usr/local/share/plasma/plasmoids/org.aurora.dock
 revisar "Clic derecho en el escritorio" sh -c 'grep -q "^RightButton;NoModifier=org.kde.contextmenu" ~/.config/plasma-org.kde.plasma.desktop-appletsrc'
 revisar "Centro de control"   test -x /usr/local/bin/aurora-control -a -d /usr/local/share/plasma/plasmoids/org.aurora.control
