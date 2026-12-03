@@ -11,6 +11,9 @@ Item {
     property var ventana
     objectName: "raiz"
     property bool abierto: false
+    // sin gráfica (máquina virtual sin aceleración 3D) Qt no puede hacer desenfoques ni máscaras:
+    // entonces se usa una versión sencilla que se ve bien igual
+    readonly property bool sinGrafica: GraphicsInfo.api === GraphicsInfo.Software
     property string modo: "apps"
 
     // ---------------------------------------------------------------- utilidades comunes
@@ -109,16 +112,16 @@ Item {
         readonly property int celdaAncho: Math.round(lado * 1.9)
         readonly property int celdaAlto: lado + 50
 
-        // Secciones que se ven: con búsqueda, una lista; si no, «Frecuentes» y cada categoría
+        // Secciones que se ven: con búsqueda, una lista; si no, «Frecuentes» y todas (o una categoría)
         readonly property var secciones: {
             if (filtro.trim().length)
                 return [{ titulo: "", apps: raiz.filtrarApps(lanzador.apps, filtro) }]
             var s = []
             if (cat === "Todas") {
-                s.push({ titulo: "Frecuentes", apps: lanzador.frecuentes })
-                var cats = lanzador.categorias
-                for (var i = 0; i < cats.length; i++)
-                    s.push({ titulo: cats[i], apps: lanzador.apps.filter(function (a) { return a.cat === cats[i] }) })
+                // «Todas»: una fila de frecuentes y debajo todas las apps por orden alfabético, en una
+                // cuadrícula llena (filas completas, sin huecos). Las categorías se ven con los filtros.
+                s.push({ titulo: "Frecuentes", apps: lanzador.frecuentes.slice(0, columnas) })
+                s.push({ titulo: "Todas las apps", apps: lanzador.apps })
             } else {
                 s.push({ titulo: cat, apps: lanzador.apps.filter(function (a) { return a.cat === vistaApps.cat }) })
             }
@@ -166,13 +169,14 @@ Item {
                 source: lanzador.fondo
                 fillMode: Image.PreserveAspectCrop
                 sourceSize.width: 960          // pequeño: el desenfoque lo disimula y va mucho más rápido
-                visible: false
+                visible: raiz.sinGrafica       // sin gráfica: el fondo tal cual, oscurecido
             }
             MultiEffect {
+                visible: !raiz.sinGrafica
                 anchors.fill: fondo; source: fondo
                 blurEnabled: true; blur: 1.0; blurMax: 64; saturation: 0.25
             }
-            Rectangle { anchors.fill: parent; color: "#0b0d1a"; opacity: lanzador.oscuro ? 0.45 : 0.30 }
+            Rectangle { anchors.fill: parent; color: "#0b0d1a"; opacity: (lanzador.oscuro ? 0.45 : 0.30) + (raiz.sinGrafica ? 0.25 : 0) }
             MouseArea { anchors.fill: parent; onClicked: raiz.cerrar() }
         }
 
@@ -275,7 +279,7 @@ Item {
                 maximumFlickVelocity: 5000
                 Behavior on contentY { enabled: !lista.moving; Suave { duration: 260 } }
                 // los bordes de arriba y abajo se difuminan en vez de cortar las apps de golpe
-                layer.enabled: true
+                layer.enabled: !raiz.sinGrafica
                 layer.effect: MultiEffect {
                     maskEnabled: true
                     maskSource: mascaraLista

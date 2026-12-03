@@ -1,0 +1,6 @@
+[Unit]
+Description=Aurora: pone el fondo dinámico que toca según la hora
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/aurora-fondo

@@ -11,6 +11,7 @@ import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import QtQuick.Effects
 import QtQuick.Shapes
+import QtCore
 
 import org.kde.coreaddons as KCoreAddons
 import org.kde.kirigami as Kirigami
@@ -34,6 +35,7 @@ Item {
     signal cancelSoftwareUpdateRequested()
 
     // ---- colores (modo claro u oscuro según tu tema) ----
+    readonly property bool sinGrafica: GraphicsInfo.api === GraphicsInfo.Software   // máquina virtual sin 3D
     readonly property bool oscuro: {
         const c = Kirigami.Theme.backgroundColor
         return (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) < 0.5
@@ -94,14 +96,22 @@ Item {
         id: fondo
         anchors.fill: parent
         anchors.margins: -60
-        source: root.oscuro ? "file:///usr/local/share/wallpapers/Aurora/contents/images_dark/3840x2160.jpg"
-                            : "file:///usr/local/share/wallpapers/Aurora/contents/images/3840x2160.jpg"
+        // el fondo de ahora (fondo dinámico, enlace de aurora-fondo) o, si no hay, el clásico
+        readonly property url clasico: root.oscuro ? "file:///usr/local/share/wallpapers/Aurora/contents/images_dark/3840x2160.jpg"
+                                                   : "file:///usr/local/share/wallpapers/Aurora/contents/images/3840x2160.jpg"
+        source: StandardPaths.writableLocation(StandardPaths.GenericCacheLocation) + "/aurora/fondo.jpg"
+        onStatusChanged: if (status === Image.Error && source !== clasico) source = clasico
         sourceSize.width: 1280
         fillMode: Image.PreserveAspectCrop
-        visible: false
+        visible: root.sinGrafica   // sin gráfica (máquina virtual): el fondo tal cual, oscurecido
         asynchronous: false
     }
+    Rectangle {   // sin gráfica no hay desenfoque: se oscurece el fondo para que se lea todo
+        anchors.fill: parent; visible: root.sinGrafica
+        color: "black"; opacity: root.saliendo ? 1 : 0.45
+    }
     MultiEffect {
+        visible: !root.sinGrafica
         anchors.fill: fondo
         source: fondo
         blurEnabled: true
@@ -167,11 +177,11 @@ Item {
                 MultiEffect {
                     anchors.fill: foto; source: foto
                     maskEnabled: true; maskSource: mascara
-                    visible: foto.status === Image.Ready
+                    visible: foto.status === Image.Ready && !root.sinGrafica
                 }
                 Text {
                     anchors.centerIn: parent
-                    visible: foto.status !== Image.Ready
+                    visible: foto.status !== Image.Ready || root.sinGrafica
                     text: (kuser.fullName || kuser.loginName || "?").charAt(0).toUpperCase()
                     color: "white"; font.pixelSize: 32; font.weight: Font.DemiBold
                 }

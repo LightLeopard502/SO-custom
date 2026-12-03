@@ -89,6 +89,10 @@ revisar "Encendido Aurora"              sh -c "readlink -f /usr/share/plymouth/t
 revisar "Inicio de sesión Aurora"       test -f /etc/sddm.conf.d/zz-aurora.conf
 revisar "Pantalla de carga Aurora"      ajuste_aurora ksplashrc org.aurora.desktop
 revisar "Modo claro/oscuro automático"  systemctl --user is-enabled --quiet aurora-tema.timer
+revisar "Fondo dinámico (cambia con la hora)" systemctl --user is-enabled --quiet aurora-fondo.timer
+revisar "Indicador de volumen y brillo"  test -f /usr/local/share/aurora/isla/indicador.py
+revisar "Estilo común de Aurora (cristal)" test -f /usr/local/share/aurora/comun/Aurora/qmldir
+revisar "Reloj de Aurora al bloquear"   test -f /usr/local/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen/RelojAurora.qml
 revisar "Abrir .exe con doble clic"     sh -c "xdg-mime query default application/x-ms-dos-executable | grep -q aurora-exe"
 
 titulo "VPS"

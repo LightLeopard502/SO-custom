@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# =============================================================================
+#  aurora-bloqueo — reloj de Aurora en la pantalla de bloqueo
+# =============================================================================
+#   sudo aurora-bloqueo sincronizar   pone el reloj de Aurora (lo hace el instalador y,
+#                                     solo, después de cada actualización de Kubuntu)
+#   sudo aurora-bloqueo quitar        vuelve a la pantalla de bloqueo normal de Plasma
+#   aurora-bloqueo probar             bloquea la pantalla para verla (sal con tu contraseña)
+# -----------------------------------------------------------------------------
+#  Cómo funciona: Plasma 6.6 dibuja la pantalla de bloqueo con los archivos de su
+#  «paquete de escritorio» (/usr/share/plasma/shells/org.kde.plasma.desktop). Aurora hace
+#  una copia exacta en /usr/local/share (que Plasma lee antes) y en la copia cambia solo el
+#  reloj. Para no quedarse nunca con una copia vieja, se rehace tras cada actualización
+#  (/etc/apt/apt.conf.d/99-aurora-bloqueo). Si algo no encaja, se borra la copia y queda la
+#  pantalla de Plasma tal cual: nunca se queda la pantalla de bloqueo rota.
+# =============================================================================
+set -u
+ORIGEN=/usr/share/plasma/shells/org.kde.plasma.desktop
+DESTINO=/usr/local/share/plasma/shells/org.kde.plasma.desktop
+AURORA=/usr/local/share/aurora/bloqueo
+[[ -d "$AURORA" ]] || AURORA="$(cd "$(dirname "$(readlink -f "$0")")/../bloqueo" 2>/dev/null && pwd)"
+
+case "${1:-}" in
+    sincronizar)
+        [[ $EUID -eq 0 ]] || exec sudo "$0" "$@"
+        if [[ ! -f "$ORIGEN/contents/lockscreen/LockScreenUi.qml" || ! -f "$AURORA/RelojAurora.qml" ]]; then
+            rm -rf "$DESTINO"; exit 0
+        fi
+        tmp="$DESTINO.nuevo"
+        rm -rf "$tmp"
+        install -d -m 0755 "$(dirname "$DESTINO")"
+        cp -a "$ORIGEN" "$tmp"
+        cp "$AURORA/RelojAurora.qml" "$tmp/contents/lockscreen/RelojAurora.qml"
+        if python3 "$AURORA/parche.py" "$tmp/contents/lockscreen/LockScreenUi.qml"; then
+            chmod -R a+rX "$tmp"
+            rm -rf "$DESTINO"; mv "$tmp" "$DESTINO"
+            echo "Pantalla de bloqueo: reloj de Aurora puesto."
+        else
+            rm -rf "$tmp" "$DESTINO"
+            echo "Pantalla de bloqueo: se deja la de Plasma (esta versión es distinta)."
+        fi
+        ;;
+    quitar)
+        [[ $EUID -eq 0 ]] || exec sudo "$0" "$@"
+        rm -rf "$DESTINO" "$DESTINO.nuevo"
+        echo "Pantalla de bloqueo normal de Plasma."
+        ;;
+    probar)
+        loginctl lock-session
+        ;;
+    *)
+        sed -n '3,9p' "$0" | sed 's/^# \{0,1\}//'
+        ;;
+esac

@@ -57,7 +57,7 @@ PlasmoidItem {
                     PC3.ToolTip.visible: hovered
                     contentItem: RowLayout {
                         spacing: Kirigami.Units.smallSpacing
-                        Rectangle { width: 9; height: 9; radius: 5; color: modelData.ok ? "#3ad07a" : "#ff6b6b" }
+                        Rectangle { width: 9; height: 9; radius: 5; color: modelData.ok ? "#34C759" : "#FF453A" }
                         ColumnLayout {
                             spacing: 0
                             Layout.fillWidth: true
@@ -67,7 +67,7 @@ PlasmoidItem {
                         PC3.Label {
                             visible: modelData.web !== ""
                             text: modelData.web_ok ? "web ✓" : "web ✗"
-                            color: modelData.web_ok ? "#3ad07a" : "#ff6b6b"
+                            color: modelData.web_ok ? "#34C759" : "#FF453A"
                             font.pointSize: Kirigami.Theme.smallFont.pointSize
                         }
                         PC3.Label {

@@ -1,0 +1,10 @@
+[Unit]
+Description=Aurora: revisa cada 10 minutos qué fondo toca (fondo dinámico)
+
+[Timer]
+OnStartupSec=15s
+OnCalendar=*:0/10
+Persistent=true
+
+[Install]
+WantedBy=timers.target

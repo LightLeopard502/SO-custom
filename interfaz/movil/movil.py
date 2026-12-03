@@ -340,6 +340,7 @@ def main_ventana(primera_pagina):
                 time.sleep(1)
 
     movil = Movil()
+    movil.setParent(app)      # que lo guarde Qt (si no, a veces QML lo ve vacío al arrancar)
     motor = QQmlApplicationEngine()
     motor.rootContext().setContextProperty("movil", movil)
     motor.load(QUrl.fromLocalFile(str(AQUI / "Movil.qml")))
