@@ -47,7 +47,11 @@ var conocidos = utiles.concat(["org.kde.plasma.volume", "org.kde.plasma.clipboar
     "org.kde.plasma.nightcolorcontrol", "org.kde.plasma.nightlight", "org.kde.plasma.diskquota"]);
 bandeja.writeConfig("extraItems", utiles);
 bandeja.writeConfig("knownItems", conocidos);
-bandeja.writeConfig("showAllItems", true);
+// Todo a la vista salvo el icono de Claude (manda su propio dibujo blanco y no sigue el estilo de
+// línea; Claude sigue en el dock). Lo de Aurora se fuerza siempre visible.
+bandeja.writeConfig("showAllItems", false);
+bandeja.writeConfig("shownItems", utiles);
+bandeja.writeConfig("hiddenItems", ["Claude_status_icon_1", "Claude_status_icon_2", "Claude"]);
 bandeja.writeConfig("iconSpacing", 1);
 bandeja.writeConfig("scaleIconsToFit", false);
 
