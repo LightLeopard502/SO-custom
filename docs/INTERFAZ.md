@@ -109,7 +109,7 @@ interfaz/
   Usa Whisper (`large-v3-turbo`) en la RTX, sin internet; sin gráfica usa `small` en el procesador.
   La isla enseña «Escuchando…» con la onda real del micro y luego «Escrito · N palabras».
   Probar el micro: `aurora-dictado probar`. Ajustes: `~/.config/aurora/dictado.conf`.
-  «Mostrar el escritorio» pasa a Super+Ctrl+D.
+  «Mostrar el escritorio» pasa a Super+Ctrl+D. Si algún atajo se pierde, `aurora-atajos` los vuelve a poner (`aurora-atajos ver` enseña cómo están).
 - **Captura inteligente (Super+Shift+S):** la pantalla se congela, eliges una zona y: Copiar texto
   (OCR con tesseract, sin internet) · Traducir · Preguntar a Auraxia (la IA mira la imagen) ·
   Copiar imagen · Guardar (Imágenes/Capturas). La captura normal de Spectacle sigue en Super+Mayús+Impr.

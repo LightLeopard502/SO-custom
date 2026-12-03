@@ -1,0 +1,73 @@
+#!/bin/bash
+# Atajos de teclado de Aurora que chocan con los de Plasma.
+#
+# Plasma guarda los atajos en memoria (kglobalaccel) y, mientras la sesión está abierta, vuelve a
+# escribir ~/.config/kglobalshortcutsrc con lo que tiene en memoria. Por eso no basta con editar el
+# archivo: hay que pedírselo a kglobalaccel por D-Bus, que además lo guarda él mismo.
+#
+#   aurora-atajos           aplica los atajos (se ejecuta solo al entrar en la sesión)
+#   aurora-atajos ver       enseña qué tecla tiene cada atajo ahora mismo
+#
+# Orden importante: primero se libera la tecla de Plasma y luego se da a Aurora.
+
+DEST=org.kde.kglobalaccel
+RUTA=/kglobalaccel
+IFZ=org.kde.KGlobalAccel
+
+# Códigos de tecla de Qt 6 (modificadores | tecla)
+META=$((0x10000000)); CTRL=$((0x04000000)); SHIFT=$((0x02000000))
+K_D=$((0x44)); K_S=$((0x53)); K_PRINT=$((0x01000009))
+
+# accion COMPONENTE NOMBRE_COMPONENTE ACCION NOMBRE_ACCION [CÓDIGO]   (sin código = sin atajo)
+accion() {
+    local comp="$1" compnom="$2" acc="$3" accnom="$4" codigo="$5"
+    busctl --user call "$DEST" "$RUTA" "$IFZ" doRegister as 4 "$comp" "$acc" "$compnom" "$accnom" >/dev/null 2>&1
+    if [[ -n "$codigo" ]]; then
+        busctl --user call "$DEST" "$RUTA" "$IFZ" setForeignShortcutKeys 'asa(ai)' \
+            4 "$comp" "$acc" "$compnom" "$accnom" 1 1 "$codigo"
+    else
+        busctl --user call "$DEST" "$RUTA" "$IFZ" setForeignShortcutKeys 'asa(ai)' \
+            4 "$comp" "$acc" "$compnom" "$accnom" 0
+    fi
+}
+
+ver() {
+    local comp acc
+    for par in "kwin|Show Desktop" "aurora-dictado.desktop|_launch" "aurora-captura.desktop|_launch" \
+               "org.kde.spectacle.desktop|RectangularRegionScreenShot"; do
+        comp=${par%%|*}; acc=${par#*|}
+        printf '%-55s ' "$comp / $acc"
+        busctl --user call "$DEST" "$RUTA" "$IFZ" shortcutKeys as 4 "$comp" "$acc" "" "" 2>&1 | tail -1
+    done
+}
+
+esperar_plasma() {
+    local i
+    for i in $(seq 1 30); do
+        busctl --user status "$DEST" >/dev/null 2>&1 && return 0
+        sleep 1
+    done
+    return 1
+}
+
+aplicar() {
+    if ! esperar_plasma; then
+        echo "aurora-atajos: Plasma no está en marcha; se aplicarán al entrar en la sesión." >&2
+        return 1
+    fi
+    local fallo=0
+    # 1) Liberar: «Mostrar el escritorio» pasa a Super+Ctrl+D y la captura de Spectacle a Super+Mayús+Impr
+    accion kwin KWin "Show Desktop" "Mostrar el escritorio" $((META | CTRL | K_D)) || fallo=1
+    accion org.kde.spectacle.desktop Spectacle RectangularRegionScreenShot \
+        "Capturar región rectangular" $((META | SHIFT | K_PRINT)) || fallo=1
+    # 2) Dar a Aurora: Super+D dictado por voz, Super+Mayús+S captura inteligente
+    accion aurora-dictado.desktop "Dictado por voz" _launch "Dictado por voz" $((META | K_D)) || fallo=1
+    accion aurora-captura.desktop "Captura inteligente" _launch "Captura inteligente" $((META | SHIFT | K_S)) || fallo=1
+    return $fallo
+}
+
+case "${1:-aplicar}" in
+    aplicar) aplicar ;;
+    ver)     ver ;;
+    *)       echo "Uso: aurora-atajos [aplicar|ver]"; exit 2 ;;
+esac
