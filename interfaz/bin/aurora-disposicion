@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# aurora-disposicion: coloca la barra de arriba, el dock, el fondo y los widgets de Aurora.
+# Se lanza sola al entrar por primera vez en la sesión (~/.config/autostart/aurora-disposicion.desktop)
+# y se quita de ese arranque cuando termina bien. También se puede lanzar a mano.
+dir="$HOME/.local/share/aurora"
+auto="$HOME/.config/autostart/aurora-disposicion.desktop"
+[[ -f "$dir/disposicion.js" ]] || { echo "No está $dir/disposicion.js (instala la interfaz)"; exit 1; }
+# Esperar a que el escritorio (plasmashell) esté listo, y un poco más para que termine de arrancar
+listo=0
+for _ in $(seq 90); do
+    qdbus6 org.kde.plasmashell /PlasmaShell >/dev/null 2>&1 && { listo=1; break; }
+    sleep 1
+done
+[[ "$listo" == 1 ]] || { echo "El escritorio no responde: se intentará al volver a entrar"; exit 1; }
+sleep 4
+qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$(cat "$dir/disposicion.js")" \
+    || { echo "Plasma no aceptó la disposición: se intentará al volver a entrar"; exit 1; }
+sleep 3
+if [[ -f "$dir/widgets.js" ]]; then
+    qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$(cat "$dir/widgets.js")" || true
+fi
+touch "$dir/widgets-colocados"
+rm -f "$auto"
+command -v aurora-tema >/dev/null && aurora-tema forzar || true

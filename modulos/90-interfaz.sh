@@ -463,7 +463,7 @@ FIN
         "whatsapp|aurora-whatsapp.desktop"
         "movil|aurora-movil.desktop"
         "term|org.kde.konsole.desktop"
-        "code|code.desktop code_code.desktop com.visualstudio.code.desktop"
+        "code|com.microsoft.VSCode.desktop code.desktop code_code.desktop com.visualstudio.code.desktop code-oss.desktop *vscode*.desktop *visual-studio-code*.desktop code*.desktop"
         "office|libreoffice-startcenter.desktop"
         "music|com.spotify.Client.desktop spotify.desktop vlc.desktop org.kde.elisa.desktop"
         "game|steam.desktop"
@@ -473,6 +473,11 @@ FIN
     )
     for par in "${dock[@]}"; do
         clave="${par%%|*}"; candidatos="${par#*|}"
+        # ISO: Spotify puede quedar pendiente para el primer arranque; su sitio en el dock se guarda igual
+        if [[ "$clave" == music ]] && grep -qsx com.spotify.Client /var/lib/aurora-flatpak-pendientes; then
+            lanzadores+=("applications:com.spotify.Client.desktop")
+            continue
+        fi
         # shellcheck disable=SC2086
         if app="$(_aurora_buscar_app $candidatos)"; then
             [[ "$app" == aurora-* || "$app" == auraxia.desktop || "$app" == *[Ss]potify* ]] || _aurora_icono_app "$app" "aurora-$clave"
@@ -616,7 +621,7 @@ _aurora_disposicion_al_entrar() {
 [Desktop Entry]
 Type=Application
 Name=Aurora: primera configuración
-Exec=sh -c 'rm -f "$auto"; for i in \$(seq 30); do qdbus6 org.kde.plasmashell /PlasmaShell >/dev/null 2>&1 && break; sleep 1; done; qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "\$(cat "$js")"; sleep 3; qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "\$(cat "$(dirname "$js")/widgets.js")"; touch "$(dirname "$js")/widgets-colocados"; aurora-tema forzar'
+Exec=/usr/local/bin/aurora-disposicion
 X-KDE-autostart-phase=2
 NoDisplay=true
 FIN

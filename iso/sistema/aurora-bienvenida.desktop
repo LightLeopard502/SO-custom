@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Terminar de configurar Aurora
+Comment=Git, modelo de IA y llave SSH
+Exec=aurora-bienvenida
+Icon=aurora-logo
+Terminal=false
+Categories=System;Settings;

@@ -1,0 +1,11 @@
+[Unit]
+Description=Aurora: grupos y nombre de cada usuario
+Before=display-manager.service
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/aurora-primer-arranque usuarios
+
+[Install]
+WantedBy=multi-user.target

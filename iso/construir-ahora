@@ -1,0 +1,2 @@
+# Cambiar este archivo construye una ISO nueva en GitHub Actions (solo con el visto bueno de Jose Miguel).
+# Pedida: ISO 5 con los 4 arreglos (2-dic-2026, visto bueno de Jose Miguel). Reintento 3: detectar el núcleo por /boot
