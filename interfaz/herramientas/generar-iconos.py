@@ -115,51 +115,99 @@ NOCHE = [(0, "#2C2F4A"), (1, "#0E1020")]
 
 # --------------------------------------------------------------------------- mariposa
 def mariposa(con_brillo=True, prefijo="m"):
-    """La mariposa de cristal de Auraxia (cian → violeta → magenta), con facetas."""
+    """La mariposa de cristal de Auraxia (cian → azul → violeta → magenta), con facetas.
+
+    Dibujada sobre la imagen original de Jose Miguel (3-dic-2026). Se dibuja en un lienzo
+    de 1300 unidades y se encoge a 0..100. Devuelve (defs, dibujo)."""
     p = prefijo
-    defs = [
-        grad(f"{p}ad", [(0, CIAN), (.55, VIOLETA), (1, MAGENTA)], 96, 16, 54, 50, "user"),
-        grad(f"{p}ai", [(0, CIAN), (.55, VIOLETA), (1, MAGENTA)], 4, 16, 46, 50, "user"),
-        grad(f"{p}bd", [(0, CIAN), (.6, VIOLETA), (1, MAGENTA)], 78, 82, 54, 54, "user"),
-        grad(f"{p}bi", [(0, CIAN), (.6, VIOLETA), (1, MAGENTA)], 22, 82, 46, 54, "user"),
-        grad(f"{p}cu", [(0, "#F5A8FF"), (.5, MAGENTA), (1, "#9D2BD8")], 0, 0, 0, 1),
-        radial(f"{p}gl", [(0, MAGENTA, .55), (.45, VIOLETA, .22), (1, VIOLETA, 0)], 50, 50, 46, "user"),
-    ]
+    C = 828                                                    # eje del cuerpo
 
-    def ala(a, b, c, dd, e, g, espejo):
-        # a: unión con el cuerpo, b: punta, c: borde de fuera, dd: vuelta al cuerpo, e: centro de las facetas
-        def m(pt):
-            return (100 - pt[0], pt[1]) if espejo else pt
+    def esp(pts):
+        return [(2 * C - x, y) for x, y in pts]
 
-        a, b, c, dd, e = map(m, (a, b, c, dd, e))
-        P = lambda *ps: " ".join(f"{x:.1f},{y:.1f}" for x, y in ps)  # noqa: E731
-        return (f'<polygon points="{P(a, b, c, dd)}" fill="url(#{g})"/>'
-                # facetas: unas caras más claras que otras, como un cristal tallado
-                f'<polygon points="{P(a, b, e)}" fill="#FFFFFF" fill-opacity=".26"/>'
-                f'<polygon points="{P(b, c, e)}" fill="#FFFFFF" fill-opacity=".08"/>'
-                f'<polygon points="{P(c, dd, e)}" fill="#000000" fill-opacity=".10"/>'
-                f'<polygon points="{P(dd, a, e)}" fill="#FFFFFF" fill-opacity=".16"/>'
-                f'<polygon points="{P(a, b, c, dd)}" fill="none" stroke="#FFFFFF" stroke-opacity=".55" '
-                f'stroke-width=".55" stroke-linejoin="round"/>')
+    def P(pts):
+        return " ".join(f"{x:g},{y:g}" for x, y in pts)
 
-    cuerpo = []
+    def lg(i, a, b, paradas):
+        return (f'<linearGradient id="{p}{i}" gradientUnits="userSpaceOnUse" x1="{a[0]}" y1="{a[1]}" '
+                f'x2="{b[0]}" y2="{b[1]}">' + "".join(f'<stop offset="{o}" stop-color="{c}"/>' for o, c in paradas)
+                + "</linearGradient>")
+
+    ALA = [(0, "#00F0FF"), (.22, "#0FB4FF"), (.48, "#2C52FF"), (.70, "#6A2CFF"), (.88, "#C030FF"), (1, "#FF45F2")]
+    # ala de arriba (izquierda) y sus facetas alrededor del punto K
+    UA = [(218, 81), (538, 224), (699, 310), (795, 448), (790, 502), (538, 481), (432, 417), (335, 299)]
+    K = (575, 345)
+    UF = [((218, 81), (538, 224), "#7FF3FF", .14), ((538, 224), (699, 310), "#FFFFFF", .06),
+          ((699, 310), (795, 448), "#FF7BFF", .16), ((795, 448), (790, 502), "#FF7BFF", .22),
+          ((790, 502), (538, 481), "#000033", .18), ((538, 481), (432, 417), "#000033", .08),
+          ((432, 417), (335, 299), "#000033", .26), ((335, 299), (218, 81), "#7FF3FF", .08)]
+    # ala de abajo (izquierda)
+    LA = [(792, 508), (600, 612), (496, 673), (449, 940), (656, 769), (808, 562)]
+    K2 = (640, 665)
+    LF = [((792, 508), (600, 612), "#FF7BFF", .14), ((600, 612), (496, 673), "#000033", .10),
+          ((496, 673), (449, 940), "#000033", .24), ((449, 940), (656, 769), "#7FF3FF", .10),
+          ((656, 769), (808, 562), "#000033", .06), ((808, 562), (792, 508), "#FF7BFF", .22)]
+    CUERPO = [(812, 376), (844, 376), (868, 414), (862, 640), (828, 828), (794, 640), (788, 414)]
+
+    defs = [lg("ui", (218, 81), (792, 495), ALA), lg("ud", (2 * C - 218, 81), (2 * C - 792, 495), ALA),
+            lg("li", (449, 940), (800, 530), ALA), lg("ld", (2 * C - 449, 940), (2 * C - 800, 530), ALA),
+            lg("cu", (828, 376), (828, 828), [(0, "#F25CFF"), (.5, "#E62EF0"), (1, "#C21EE0")]),
+            lg("an", (828, 384), (828, 182), [(0, "#E040FB"), (1, "#F5A8FF")]),
+            f'<radialGradient id="{p}gl" gradientUnits="userSpaceOnUse" cx="828" cy="500" r="560">'
+            '<stop offset="0" stop-color="#D040FF" stop-opacity=".30"/>'
+            '<stop offset=".35" stop-color="#7B4BFF" stop-opacity=".10"/>'
+            '<stop offset="1" stop-color="#3FE0FF" stop-opacity="0"/></radialGradient>',
+            f'<radialGradient id="{p}pt" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFFFFF"/>'
+            '<stop offset=".35" stop-color="#F7D6FF"/><stop offset="1" stop-color="#E040FB" stop-opacity="0"/>'
+            '</radialGradient>']
+
+    alas = []
+    for poly, fac, k, g in ((UA, UF, K, "ui"), (LA, LF, K2, "li")):
+        alas.append((poly, [(a, b, k, c, o) for a, b, c, o in fac], g))
+        alas.append((esp(poly), [(esp([a])[0], esp([b])[0], esp([k])[0], c, o) for a, b, c, o in fac],
+                     g[0] + "d"))
+    d = []
     if con_brillo:
-        cuerpo.append(f'<circle cx="50" cy="50" r="46" fill="url(#{p}gl)"/>')
-    for esp in (False, True):
-        sup = ("ad" if not esp else "ai")
-        inf = ("bd" if not esp else "bi")
-        cuerpo.append(ala((53, 47), (95, 18), (83.5, 45.5), (55, 52), (75, 37), f"{p}{sup}", esp))
-        cuerpo.append(ala((54, 54.5), (80, 58.5), (77, 82), (53.5, 61), (69, 63.5), f"{p}{inf}", esp))
-    # antenas
-    cuerpo.append('<path d="M48.8 39.5 L41.5 24.5 M51.2 39.5 L58.5 24.5" stroke="#E9B5FF" stroke-width="1.3" '
-                  'stroke-linecap="round" fill="none"/>'
-                  '<circle cx="41.3" cy="24" r="1.7" fill="#F2D9FF"/><circle cx="58.7" cy="24" r="1.7" fill="#F2D9FF"/>')
-    # cuerpo
-    cuerpo.append(f'<polygon points="50,38.5 53.3,45.5 51.2,72.5 50,75 48.8,72.5 46.7,45.5" fill="url(#{p}cu)"/>'
-                  '<polygon points="50,38.5 53.3,45.5 50,49" fill="#FFFFFF" fill-opacity=".45"/>'
-                  '<polygon points="50,38.5 53.3,45.5 51.2,72.5 50,75 48.8,72.5 46.7,45.5" fill="none" '
-                  'stroke="#FFFFFF" stroke-opacity=".6" stroke-width=".5"/>')
-    return "".join(defs), "".join(cuerpo)
+        d.append(f'<ellipse cx="828" cy="500" rx="640" ry="500" fill="url(#{p}gl)"/>')
+        # el brillo de los bordes: el contorno varias veces, cada vez más fino y opaco
+        for ancho, op in ((48, .05), (30, .09), (16, .16), (7, .3)):
+            for poly, _, g in alas:
+                d.append(f'<polygon points="{P(poly)}" fill="none" stroke="url(#{p}{g})" stroke-width="{ancho}" '
+                         f'stroke-opacity="{op}" stroke-linejoin="round"/>')
+    for poly, fac, g in alas:
+        d.append(f'<polygon points="{P(poly)}" fill="url(#{p}{g})"/>')
+        for a, b, k, c, o in fac:
+            d.append(f'<polygon points="{P([a, b, k])}" fill="{c}" fill-opacity="{o}"/>')
+        d.append(f'<polygon points="{P(poly)}" fill="none" stroke="#9FF4FF" stroke-opacity=".45" '
+                 'stroke-width="2.5" stroke-linejoin="round"/>')
+    d.append(f'<path d="M818 384 Q770 270 702 182 M838 384 Q886 270 954 182" stroke="url(#{p}an)" '
+             'stroke-width="9" stroke-linecap="round" fill="none"/>')
+    if con_brillo:
+        d.append(f'<circle cx="702" cy="182" r="22" fill="url(#{p}pt)"/><circle cx="954" cy="182" r="22" fill="url(#{p}pt)"/>')
+    else:
+        d.append('<circle cx="702" cy="182" r="8" fill="#F7D6FF"/><circle cx="954" cy="182" r="8" fill="#F7D6FF"/>')
+    d.append(f'<polygon points="{P(CUERPO)}" fill="url(#{p}cu)"/>'
+             '<polygon points="812,376 844,376 868,414 828,432 788,414" fill="#FFFFFF" fill-opacity=".30"/>'
+             '<polygon points="828,432 868,414 862,640 828,828" fill="#000000" fill-opacity=".10"/>'
+             '<path d="M828 440 L828 780" stroke="#FFFFFF" stroke-opacity=".35" stroke-width="3"/>'
+             f'<polygon points="{P(CUERPO)}" fill="none" stroke="#FFFFFF" stroke-opacity=".4" stroke-width="3" '
+             'stroke-linejoin="round"/>')
+    # del lienzo de 1300 (empieza en 178,-140) a 0..100
+    return "".join(defs), f'<g transform="scale({1/13:.6f}) translate(-178 140)">{"".join(d)}</g>'
+
+
+def mariposa_silueta(color="#000"):
+    """La misma mariposa en un solo color (iconos simbólicos y de los Ajustes), en 0..100."""
+    C = 828
+    ps = [[(218, 81), (538, 224), (699, 310), (795, 448), (790, 502), (538, 481), (432, 417), (335, 299)],
+          [(792, 508), (600, 612), (496, 673), (449, 940), (656, 769), (808, 562)],
+          [(812, 376), (844, 376), (868, 414), (862, 640), (828, 828), (794, 640), (788, 414)]]
+    ps += [[(2 * C - x, y) for x, y in q] for q in ps[:2]]
+    P = lambda q: " ".join(f"{x:g},{y:g}" for x, y in q)  # noqa: E731
+    return (f'<g transform="scale({1/13:.6f}) translate(-178 140)" fill="{color}">'
+            + "".join(f'<polygon points="{P(q)}"/>' for q in ps)
+            + f'<path d="M818 384 Q770 270 702 182 M838 384 Q886 270 954 182" stroke="{color}" stroke-width="16" '
+              'stroke-linecap="round" fill="none"/><circle cx="702" cy="182" r="16"/><circle cx="954" cy="182" r="16"/></g>')
 
 
 def svg_suelto(defs, dibujo, vb="0 0 100 100", tam=128):
@@ -558,6 +606,12 @@ def main():
     m = svg_suelto(dm, mm, "0 0 100 100", 256)
     for d in (INTERFAZ / "auraxia", INTERFAZ / "isla", INTERFAZ / "captura"):
         (d / "mariposa.svg").write_text(m)
+    # en un solo color: icono simbólico (barra de arriba) y el de los Ajustes (se pinta de blanco)
+    for tema in ("Aurora", "AuroraOscuro"):
+        (INTERFAZ / "iconos" / tema / "scalable" / "apps" / "aurora-auraxia-symbolic.svg").write_text(
+            svg_suelto("", mariposa_silueta("#000"), "0 0 100 100", 24))
+    (INTERFAZ / "ajustes" / "iconos" / "auraxia.svg").write_text(
+        svg_suelto("", mariposa_silueta("#FFFFFF"), "0 0 100 100", 24))
     print("mariposa.svg lista")
 
 
