@@ -114,100 +114,143 @@ NOCHE = [(0, "#2C2F4A"), (1, "#0E1020")]
 
 
 # --------------------------------------------------------------------------- mariposa
+
+
+FACETAS_MARIPOSA = {'abajo': [[792, 505], [640, 540], [575, 570], [498, 676], [447, 942], [655, 772], [790, 514]],
+ 'arriba': [[214, 79], [540, 229], [745, 400], [791, 497], [560, 502], [430, 455], [325, 275]],
+ 'fac': {'i1': {'a': [740.3, 500.9],
+                'b': [531.7, 664.3],
+                'paradas': [[0.071, '#C401EE'], [0.214, '#9900E6'], [0.357, '#7301D6'], [0.5, '#4F09C9'],
+                            [0.643, '#3A18DB'], [0.786, '#2C3EF2'], [0.929, '#188EFE']],
+                'poly': [[792, 505], [640, 540], [575, 570], [498, 676], [662, 612]]},
+         'i2': {'a': [656.6, 674.4],
+                'b': [414.4, 808.3],
+                'paradas': [[0.071, '#0E0F67'], [0.214, '#0A186F'], [0.357, '#0D309D'], [0.5, '#0F5BD6'],
+                            [0.643, '#1496FD'], [0.786, '#14CEFF'], [0.929, '#0DE4FF']],
+                'poly': [[498, 676], [447, 942], [662, 612]]},
+         'i3': {'a': [739.3, 528.0],
+                'b': [525.2, 915.2],
+                'paradas': [[0.071, '#D001FA'], [0.214, '#8601EA'], [0.357, '#4F14DF'], [0.5, '#294AEA'],
+                            [0.643, '#0A54D3'], [0.786, '#0C93FD'], [0.929, '#08DDFF']],
+                'poly': [[662, 612], [447, 942], [655, 772], [790, 514], [792, 505]]},
+         's1': {'a': [447.9, 121.7],
+                'b': [437.0, 337.2],
+                'paradas': [[0.071, '#10EEFF'], [0.214, '#14C9FF'], [0.357, '#0A82F8'], [0.5, '#074DC0'],
+                            [0.643, '#072C92'], [0.786, '#092282'], [0.929, '#0F1D7E']],
+                'poly': [[214, 79], [540, 229], [570, 298], [600, 350], [470, 345]]},
+         's2': {'a': [673.8, 301.6],
+                'b': [595.2, 339.0],
+                'paradas': [[0.071, '#E21FFF'], [0.214, '#C009FC'], [0.357, '#9509F8'], [0.5, '#780BF4'],
+                            [0.643, '#6410ED'], [0.786, '#5212E6'], [0.929, '#4818E2']],
+                'poly': [[540, 229], [745, 400], [600, 350], [570, 298]]},
+         's3': {'a': [763.2, 408.6],
+                'b': [643.7, 427.2],
+                'paradas': [[0.071, '#FF66FF'], [0.214, '#FD5CFE'], [0.357, '#EF39FE'], [0.5, '#DA17F8'],
+                            [0.643, '#BE03EF'], [0.786, '#A900EC'], [0.929, '#9801EB']],
+                'poly': [[745, 400], [791, 497], [600, 350]]},
+         's4': {'a': [615.2, 363.6],
+                'b': [596.5, 437.7],
+                'paradas': [[0.071, '#221282'], [0.214, '#23128C'], [0.357, '#300E9F'], [0.5, '#4810BF'],
+                            [0.643, '#6813E4'], [0.786, '#9310F6'], [0.929, '#C406FB']],
+                'poly': [[470, 345], [600, 350], [791, 497], [520, 407]]},
+         's5': {'a': [422.0, 223.6],
+                'b': [264.1, 246.4],
+                'paradas': [[0.071, '#0B3EBF'], [0.214, '#0845BE'], [0.357, '#0457CB'], [0.5, '#0973E7'],
+                            [0.643, '#0B9AFC'], [0.786, '#0BC7FF'], [0.929, '#0CE8FF']],
+                'poly': [[214, 79], [470, 345], [325, 275]]},
+         's6': {'a': [443.8, 323.1],
+                'b': [411.3, 433.1],
+                'paradas': [[0.071, '#011E6B'], [0.214, '#052885'], [0.357, '#0C38A8'], [0.5, '#0F47C8'],
+                            [0.643, '#0F65E2'], [0.786, '#1386FA'], [0.929, '#16B0FF']],
+                'poly': [[325, 275], [470, 345], [520, 407], [430, 455]]},
+         's7': {'a': [584.1, 421.2],
+                'b': [580.7, 495.8],
+                'paradas': [[0.071, '#221DB1'], [0.214, '#261EB6'], [0.357, '#2B1DC2'], [0.5, '#341BD9'],
+                            [0.643, '#4D14E4'], [0.786, '#7F0AEA'], [0.929, '#7F03EC']],
+                'poly': [[430, 455], [520, 407], [791, 497], [560, 502]]}}}
 def mariposa(con_brillo=True, prefijo="m"):
-    """La mariposa de cristal de Auraxia (cian → azul → violeta → magenta), con facetas.
+    """La mariposa de cristal de Auraxia, CALCADA de la imagen de Jose Miguel (3-dic-2026).
 
-    Dibujada sobre la imagen original de Jose Miguel (3-dic-2026). Se dibuja en un lienzo
-    de 1300 unidades y se encoge a 0..100. Devuelve (defs, dibujo)."""
-    p = prefijo
-    C = 828                                                    # eje del cuerpo
+    Las facetas y sus colores salen de esa imagen (FACETAS_MARIPOSA: cada faceta con su degradado,
+    medido sobre la foto). Se dibuja en coordenadas de la imagen (lienzo de 1300 que empieza en
+    178,-140) y se encoge a 0..100. Devuelve (defs, dibujo)."""
+    D = FACETAS_MARIPOSA
+    C = 828
+    pre = prefijo
+    brillo = con_brillo
 
-    def esp(pts):
-        return [(2 * C - x, y) for x, y in pts]
+    def esp(p):
+        return [2 * C - p[0], p[1]]
 
-    def P(pts):
-        return " ".join(f"{x:g},{y:g}" for x, y in pts)
-
-    def lg(i, a, b, paradas):
-        return (f'<linearGradient id="{p}{i}" gradientUnits="userSpaceOnUse" x1="{a[0]}" y1="{a[1]}" '
-                f'x2="{b[0]}" y2="{b[1]}">' + "".join(f'<stop offset="{o}" stop-color="{c}"/>' for o, c in paradas)
-                + "</linearGradient>")
-
-    ALA = [(0, "#00F0FF"), (.22, "#0FB4FF"), (.48, "#2C52FF"), (.70, "#6A2CFF"), (.88, "#C030FF"), (1, "#FF45F2")]
-    # ala de arriba (izquierda) y sus facetas alrededor del punto K
-    UA = [(218, 81), (538, 224), (699, 310), (795, 448), (790, 502), (538, 481), (432, 417), (335, 299)]
-    K = (575, 345)
-    UF = [((218, 81), (538, 224), "#7FF3FF", .14), ((538, 224), (699, 310), "#FFFFFF", .06),
-          ((699, 310), (795, 448), "#FF7BFF", .16), ((795, 448), (790, 502), "#FF7BFF", .22),
-          ((790, 502), (538, 481), "#000033", .18), ((538, 481), (432, 417), "#000033", .08),
-          ((432, 417), (335, 299), "#000033", .26), ((335, 299), (218, 81), "#7FF3FF", .08)]
-    # ala de abajo (izquierda)
-    LA = [(792, 508), (600, 612), (496, 673), (449, 940), (656, 769), (808, 562)]
-    K2 = (640, 665)
-    LF = [((792, 508), (600, 612), "#FF7BFF", .14), ((600, 612), (496, 673), "#000033", .10),
-          ((496, 673), (449, 940), "#000033", .24), ((449, 940), (656, 769), "#7FF3FF", .10),
-          ((656, 769), (808, 562), "#000033", .06), ((808, 562), (792, 508), "#FF7BFF", .22)]
-    CUERPO = [(812, 376), (844, 376), (868, 414), (862, 640), (828, 828), (794, 640), (788, 414)]
-
-    defs = [lg("ui", (218, 81), (792, 495), ALA), lg("ud", (2 * C - 218, 81), (2 * C - 792, 495), ALA),
-            lg("li", (449, 940), (800, 530), ALA), lg("ld", (2 * C - 449, 940), (2 * C - 800, 530), ALA),
-            lg("cu", (828, 376), (828, 828), [(0, "#F25CFF"), (.5, "#E62EF0"), (1, "#C21EE0")]),
-            lg("an", (828, 384), (828, 182), [(0, "#E040FB"), (1, "#F5A8FF")]),
-            f'<radialGradient id="{p}gl" gradientUnits="userSpaceOnUse" cx="828" cy="500" r="560">'
-            '<stop offset="0" stop-color="#D040FF" stop-opacity=".30"/>'
-            '<stop offset=".35" stop-color="#7B4BFF" stop-opacity=".10"/>'
-            '<stop offset="1" stop-color="#3FE0FF" stop-opacity="0"/></radialGradient>',
-            f'<radialGradient id="{p}pt" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFFFFF"/>'
-            '<stop offset=".35" stop-color="#F7D6FF"/><stop offset="1" stop-color="#E040FB" stop-opacity="0"/>'
-            '</radialGradient>']
-
-    alas = []
-    for poly, fac, k, g in ((UA, UF, K, "ui"), (LA, LF, K2, "li")):
-        alas.append((poly, [(a, b, k, c, o) for a, b, c, o in fac], g))
-        alas.append((esp(poly), [(esp([a])[0], esp([b])[0], esp([k])[0], c, o) for a, b, c, o in fac],
-                     g[0] + "d"))
-    d = []
-    if con_brillo:
-        d.append(f'<ellipse cx="828" cy="500" rx="640" ry="500" fill="url(#{p}gl)"/>')
-        # el brillo de los bordes: el contorno varias veces, cada vez más fino y opaco
-        for ancho, op in ((48, .05), (30, .09), (16, .16), (7, .3)):
-            for poly, _, g in alas:
-                d.append(f'<polygon points="{P(poly)}" fill="none" stroke="url(#{p}{g})" stroke-width="{ancho}" '
-                         f'stroke-opacity="{op}" stroke-linejoin="round"/>')
-    for poly, fac, g in alas:
-        d.append(f'<polygon points="{P(poly)}" fill="url(#{p}{g})"/>')
-        for a, b, k, c, o in fac:
-            d.append(f'<polygon points="{P([a, b, k])}" fill="{c}" fill-opacity="{o}"/>')
-        d.append(f'<polygon points="{P(poly)}" fill="none" stroke="#9FF4FF" stroke-opacity=".45" '
-                 'stroke-width="2.5" stroke-linejoin="round"/>')
-    d.append(f'<path d="M818 384 Q770 270 702 182 M838 384 Q886 270 954 182" stroke="url(#{p}an)" '
-             'stroke-width="9" stroke-linecap="round" fill="none"/>')
-    if con_brillo:
-        d.append(f'<circle cx="702" cy="182" r="22" fill="url(#{p}pt)"/><circle cx="954" cy="182" r="22" fill="url(#{p}pt)"/>')
-    else:
-        d.append('<circle cx="702" cy="182" r="8" fill="#F7D6FF"/><circle cx="954" cy="182" r="8" fill="#F7D6FF"/>')
-    d.append(f'<polygon points="{P(CUERPO)}" fill="url(#{p}cu)"/>'
-             '<polygon points="812,376 844,376 868,414 828,432 788,414" fill="#FFFFFF" fill-opacity=".30"/>'
-             '<polygon points="828,432 868,414 862,640 828,828" fill="#000000" fill-opacity=".10"/>'
-             '<path d="M828 440 L828 780" stroke="#FFFFFF" stroke-opacity=".35" stroke-width="3"/>'
-             f'<polygon points="{P(CUERPO)}" fill="none" stroke="#FFFFFF" stroke-opacity=".4" stroke-width="3" '
-             'stroke-linejoin="round"/>')
-    # del lienzo de 1300 (empieza en 178,-140) a 0..100
+    def P(q):
+        return " ".join(f"{x:g},{y:g}" for x, y in q)
+    defs=[];d=[]
+    def lg(i,a,b,st):
+        defs.append(f'<linearGradient id="{pre}{i}" gradientUnits="userSpaceOnUse" x1="{a[0]:g}" y1="{a[1]:g}" x2="{b[0]:g}" y2="{b[1]:g}">'+"".join(f'<stop offset="{o}" stop-color="{c}"/>' for o,c in st)+'</linearGradient>')
+    ALA=[(0,"#10EEFF"),(.3,"#0F8CFF"),(.55,"#2A2FD8"),(.8,"#8A0CF0"),(1,"#F040FF")]
+    A=D['arriba'];B=D['abajo']
+    lg("gs",A[0],[791,497],ALA);lg("gsd",esp(A[0]),[2*C-791,497],ALA)
+    lg("gi",B[4],[792,505],ALA);lg("gid",esp(B[4]),[2*C-792,505],ALA)
+    defs.append(f'<radialGradient id="{pre}gl" gradientUnits="userSpaceOnUse" cx="828" cy="500" r="520"><stop offset="0" stop-color="#E030FF" stop-opacity=".35"/><stop offset=".3" stop-color="#7020FF" stop-opacity=".12"/><stop offset="1" stop-color="#2040FF" stop-opacity="0"/></radialGradient>')
+    alas=[(A,"gs",False),(A,"gsd",True),(B,"gi",False),(B,"gid",True)]
+    if brillo:
+        d.append(f'<ellipse cx="828" cy="520" rx="600" ry="470" fill="url(#{pre}gl)"/>')
+        for w,op in ((70,.05),(46,.07),(28,.1),(14,.12)):
+            for q,g,e in alas:
+                qq=[esp(p) for p in q] if e else q
+                d.append(f'<polygon points="{P(qq)}" fill="none" stroke="url(#{pre}{g})" stroke-width="{w}" stroke-opacity="{op}" stroke-linejoin="round"/>')
+    for e in (False,True):
+        for nom,f in D['fac'].items():
+            q=[esp(p) for p in f['poly']] if e else f['poly']
+            a,b=(esp(f['a']),esp(f['b'])) if e else (f['a'],f['b'])
+            gid=nom+("d" if e else "")
+            if not e or True:
+                lg(gid,a,b,f['paradas'])
+            d.append(f'<polygon points="{P(q)}" fill="url(#{pre}{gid})" stroke="url(#{pre}{gid})" stroke-width="1.2" stroke-linejoin="round"/>')
+        # aristas brillantes
+        def L(p0,p1,col,op,w):
+            if e: p0,p1=esp(p0),esp(p1)
+            d.append(f'<path d="M{p0[0]} {p0[1]}L{p1[0]} {p1[1]}" stroke="{col}" stroke-opacity="{op}" stroke-width="{w}" stroke-linecap="round"/>')
+        L([520,407],[788,497],"#FFD8FF",.5,3)
+        L([600,350],[788,495],"#FF9BFF",.35,2.5)
+        L([662,612],[790,505],"#FF9BFF",.45,2.5)
+        L([214,79],[540,229],"#9FF6FF",.5,2.5)
+        L([447,942],[498,676],"#9FF6FF",.5,2.5)
+        L([447,942],[655,772],"#9FF6FF",.4,2.5)
+    # antenas (afiladas) + punta blanca
+    defs.append(f'<linearGradient id="{pre}an" gradientUnits="userSpaceOnUse" x1="815" y1="380" x2="700" y2="175"><stop offset="0" stop-color="#F030FF"/><stop offset=".85" stop-color="#E84BFF"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>')
+    defs.append(f'<linearGradient id="{pre}and" gradientUnits="userSpaceOnUse" x1="841" y1="380" x2="956" y2="175"><stop offset="0" stop-color="#F030FF"/><stop offset=".85" stop-color="#E84BFF"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>')
+    defs.append(f'<radialGradient id="{pre}pt" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".9"/><stop offset=".4" stop-color="#B8F4FF" stop-opacity=".45"/><stop offset="1" stop-color="#3FA0FF" stop-opacity="0"/></radialGradient>')
+    for e,g in ((False,"an"),(True,"and")):
+        base=[(812,382),(822,380),(704,178),(698,172)]
+        q=[esp(p) for p in base] if e else base
+        d.append(f'<path d="M{q[0][0]} {q[0][1]} Q{(2*C-752) if e else 752} {270} {q[3][0]} {q[3][1]} Q{(2*C-700) if e else 700} {170} {q[2][0]} {q[2][1]} Q{(2*C-764) if e else 764} {272} {q[1][0]} {q[1][1]}Z" fill="url(#{pre}{g})"/>')
+        cx=2*C-701 if e else 701
+        if brillo: d.append(f'<circle cx="{cx}" cy="178" r="20" fill="url(#{pre}pt)"/>')
+        d.append(f'<ellipse cx="{cx}" cy="180" rx="5" ry="10" transform="rotate({30 if e else -30} {cx} 180)" fill="#FFFFFF"/>')
+    # cuerpo
+    CU=[(812,376),(844,376),(866,405),(869,480),(864,630),(828,826),(792,630),(787,480),(790,405)]
+    defs.append(f'<linearGradient id="{pre}cu" gradientUnits="userSpaceOnUse" x1="0" y1="376" x2="0" y2="826"><stop offset="0" stop-color="#F59BFF"/><stop offset=".12" stop-color="#EE40FD"/><stop offset=".5" stop-color="#E412FB"/><stop offset="1" stop-color="#F020FF"/></linearGradient>')
+    d.append(f'<polygon points="{P(CU)}" fill="url(#{pre}cu)"/>')
+    d.append('<polygon points="812,376 844,376 866,405 828,450 790,405" fill="#FFFFFF" fill-opacity=".28"/>')
+    d.append('<polygon points="828,450 866,405 869,480 864,630 828,826" fill="#7000A0" fill-opacity=".12"/>')
+    d.append('<path d="M828 452L828 800" stroke="#FFD0FF" stroke-opacity=".6" stroke-width="3"/>')
+    d.append(f'<polygon points="{P(CU)}" fill="none" stroke="#FFC8FF" stroke-opacity=".5" stroke-width="2.5" stroke-linejoin="round"/>')
     return "".join(defs), f'<g transform="scale({1/13:.6f}) translate(-178 140)">{"".join(d)}</g>'
 
 
 def mariposa_silueta(color="#000"):
     """La misma mariposa en un solo color (iconos simbólicos y de los Ajustes), en 0..100."""
     C = 828
-    ps = [[(218, 81), (538, 224), (699, 310), (795, 448), (790, 502), (538, 481), (432, 417), (335, 299)],
-          [(792, 508), (600, 612), (496, 673), (449, 940), (656, 769), (808, 562)],
-          [(812, 376), (844, 376), (868, 414), (862, 640), (828, 828), (794, 640), (788, 414)]]
+    D = FACETAS_MARIPOSA
+    ps = [D["arriba"], D["abajo"],
+          [(812, 376), (844, 376), (866, 405), (869, 480), (864, 630), (828, 826), (792, 630), (787, 480), (790, 405)]]
     ps += [[(2 * C - x, y) for x, y in q] for q in ps[:2]]
     P = lambda q: " ".join(f"{x:g},{y:g}" for x, y in q)  # noqa: E731
     return (f'<g transform="scale({1/13:.6f}) translate(-178 140)" fill="{color}">'
             + "".join(f'<polygon points="{P(q)}"/>' for q in ps)
-            + f'<path d="M818 384 Q770 270 702 182 M838 384 Q886 270 954 182" stroke="{color}" stroke-width="16" '
-              'stroke-linecap="round" fill="none"/><circle cx="702" cy="182" r="16"/><circle cx="954" cy="182" r="16"/></g>')
+            + f'<path d="M817 381 Q758 271 699 174 M839 381 Q898 271 957 174" stroke="{color}" stroke-width="18" '
+              'stroke-linecap="round" fill="none"/></g>')
 
 
 def svg_suelto(defs, dibujo, vb="0 0 100 100", tam=128):
