@@ -10,7 +10,7 @@ Está optimizado sobre todo para este PC:
 | Tarjeta gráfica | NVIDIA RTX 4060 (8 GB de VRAM) |
 
 > **Estado actual (versión 0.1):** es un **script de instalación** que se ejecuta sobre un Kubuntu recién instalado y lo deja preparado. Más adelante se convertirá en una **ISO** (un instalador propio).
-> La **parte visual** (tema, dock, barra superior...) todavía **no está hecha**: primero se preparan maquetas para aprobarlas.
+> La **parte visual «Aurora»** ya está incluida (versión 1): barra superior y dock estilo Mac, ventanas con botones de colores, modo claro/oscuro automático, la IA **Auraxia**, widgets útiles y abrir `.exe` con doble clic. Necesita **Kubuntu 26.04 LTS** (KDE Plasma 6).
 
 ---
 
@@ -25,11 +25,13 @@ El script está dividido en **módulos** (partes independientes). Se ejecutan en
 | `desarrollo` | **Git**, **Python 3** (con `venv` y `pipx`), **Node.js 24 LTS** y **Visual Studio Code**. |
 | `docker` | **Docker** y **Docker Compose** desde el repositorio oficial, y te permite usarlo sin `sudo`. |
 | `ia` | **Ollama** (modelos de IA tipo ChatGPT en tu PC) y **PyTorch con CUDA** en `~/ia/pytorch`. Pregunta si quieres descargar un modelo (por defecto `qwen3:8b`, ~5 GB, ideal para 8 GB de VRAM). |
-| `apps` | **Flatpak + Flathub** (integrado en Discover), **Firefox** (y Chrome opcional), **LibreOffice** en español, **VLC** y **Steam**. |
+| `apps` | **Flatpak + Flathub** (integrado en Discover), **Google Chrome** (predeterminado) y **Firefox**, **LibreOffice** en español, **VLC**, **Spotify** (en el dock), **Dropbox** (app oficial) y **Steam**. **WhatsApp** va con la interfaz (como app de WhatsApp Web, en el dock). |
 | `claude` | **Claude Desktop** (app oficial, en **beta** para Linux: chat, Claude Code y Cowork) y **Claude Code** (Claude en la terminal). Ambos desde el repositorio oficial de Anthropic. |
+| `movil` | **Mi móvil**: la pantalla de tu móvil Android en una ventana del PC, con sus apps, manejándolo con el ratón y el teclado y con su sonido (scrcpy). **Sin cable** por tu red (emparejas una vez con un código QR) o **con cable USB**. Y **KDE Connect**: avisos del móvil, archivos y portapapeles. |
 | `windows` | **Wine** (abrir `.exe`), **Winetricks**, **Bottles** (gestor fácil de programas de Windows) y **ProtonUp-Qt** (versiones mejoradas de Proton para juegos). |
 | `vps` | **SSH**, `rsync`, `sshfs`, una **llave SSH** y, si quieres, el acceso directo `ssh vps` y un contexto de Docker para manejar tu VPS desde el PC. |
-| `interfaz` | **Reservado.** Aquí irá la parte visual cuando se aprueben las maquetas. Ahora mismo no cambia nada. |
+| `rendimiento` | **Fluidez**: memoria comprimida (zram), arranque más rápido, menos procesos en segundo plano, procesador en modo rendimiento y juegos con menos latencia. Se quita con `aurora-rendimiento quitar`. |
+| `interfaz` | **Aspecto Aurora**: fondo de aurora boreal (día/noche), colores claro/oscuro que cambian solos según la hora, ventanas con los 3 botones de colores a la izquierda, barra superior con el menú de la app activa, **dock** flotante con iconos propios, **Auraxia** (IA del sistema, `Super+Espacio`), **lanzador de apps a pantalla completa** (tecla `Super`), iconos propios en todo el sistema, temas «Aurora claro/oscuro» en Preferencias, tarjetas de cristal, widgets (Auraxia, Calendario, Tu equipo, Red, Servidores, Proyectos, Portapapeles, Foco, notas; se mueven y quitan con clic derecho), atajos de Windows y Mac y **`.exe` con doble clic**. Guarda copia de tu escritorio para poder volver atrás. Ver [docs/INTERFAZ.md](docs/INTERFAZ.md). |
 
 **n8n no se instala en el PC.** Irá en un VPS (un servidor en Internet) para que tus automatizaciones estén siempre encendidas. El módulo `vps` prepara tu PC para gestionarlo.
 
@@ -115,15 +117,17 @@ SO-custom/
 │   ├── 55-claude.sh
 │   ├── 60-windows.sh
 │   ├── 70-vps.sh
-│   └── 90-interfaz.sh   ← reservado para la parte visual
+│   └── 90-interfaz.sh   ← la parte visual (Aurora)
+├── interfaz/            ← todo lo de Aurora: Auraxia, iconos, fondo, colores, ventanas, widgets...
 └── docs/
-    └── PROBAR-EN-VM.md  ← cómo probarlo de forma segura
+    ├── PROBAR-EN-VM.md  ← cómo probarlo de forma segura
+    └── INTERFAZ.md      ← qué trae Aurora, atajos y cómo cambiar cosas
 ```
 
 Para añadir algo nuevo en el futuro basta con crear otro archivo en `modulos/` (por ejemplo `80-loquesea.sh`) con una función `modulo_loquesea`.
 
 ## Próximos pasos
 
-1. Aprobar las maquetas de la interfaz y rellenar el módulo `interfaz`.
+1. Probar la interfaz Aurora en VirtualBox y pulir lo que no convenza.
 2. Probarlo en el PC real (RTX 4060).
 3. Convertirlo en una ISO instalable.

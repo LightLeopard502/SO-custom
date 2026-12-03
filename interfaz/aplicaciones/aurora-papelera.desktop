@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Papelera
+Exec=dolphin trash:/
+Icon=aurora-trash
+Terminal=false
+NoDisplay=true
+Actions=vaciar;
+
+[Desktop Action vaciar]
+Name=Vaciar la papelera
+Exec=sh -c 'kioclient6 empty-trash 2>/dev/null || ktrash6 --empty'

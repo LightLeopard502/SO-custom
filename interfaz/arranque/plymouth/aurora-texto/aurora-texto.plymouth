@@ -1,0 +1,15 @@
+[Plymouth Theme]
+Name=Aurora (modo texto)
+Description=Se usa cuando la pantalla aún no tiene modo gráfico (p. ej. algunas máquinas virtuales)
+ModuleName=ubuntu-text
+
+[ubuntu-text]
+title=Aurora
+# Fondo
+black=0x05050D
+# Título y mensajes
+white=0xEFEFFB
+# Puntos de carga
+brown=0x8B5CFF
+# Mensajes de estado
+blue=0x3FE0FF

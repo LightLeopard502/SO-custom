@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" width="400" height="280">
+<style id="current-color-scheme" type="text/css">.ColorScheme-Background { color:#eff0f1; } .ColorScheme-Text { color:#232629; }</style>
+
+<g transform="translate(0,0)"><g id="topleft"><path class="ColorScheme-Background" fill="currentColor" fill-opacity="0.58" d="M20,20 L0,20 C0,8.954 8.954,0 20,0 Z"/><path class="ColorScheme-Text" fill="currentColor" fill-opacity="0.14" d="M0,20 C0,8.954 8.954,0 20,0 L20,1 C9.5063,1 1,9.5063 1,20 Z"/></g>
+<g id="topright"><path class="ColorScheme-Background" fill="currentColor" fill-opacity="0.58" d="M24,20 L44,20 C44,8.954 35.046,0 24,0 Z"/><path class="ColorScheme-Text" fill="currentColor" fill-opacity="0.14" d="M44,20 C44,8.954 35.046,0 24,0 L24,1 C34.493700000000004,1 43,9.5063 43,20 Z"/></g>
+<g id="bottomleft"><path class="ColorScheme-Background" fill="currentColor" fill-opacity="0.58" d="M20,24 L0,24 C0,35.046 8.954,44 20,44 Z"/><path class="ColorScheme-Text" fill="currentColor" fill-opacity="0.14" d="M0,24 C0,35.046 8.954,44 20,44 L20,43 C9.5063,43 1,34.493700000000004 1,24 Z"/></g>
+<g id="bottomright"><path class="ColorScheme-Background" fill="currentColor" fill-opacity="0.58" d="M24,24 L44,24 C44,35.046 35.046,44 24,44 Z"/><path class="ColorScheme-Text" fill="currentColor" fill-opacity="0.14" d="M44,24 C44,35.046 35.046,44 24,44 L24,43 C34.493700000000004,43 43,34.493700000000004 43,24 Z"/></g>
+<g id="top"><rect class="ColorScheme-Background" fill="currentColor" fill-opacity="0.58" x="20" y="0" width="4" height="20"/><rect class="ColorScheme-Text" fill="currentColor" fill-opacity="0.14" x="20" y="0" width="4" height="1"/></g>
+<g id="bottom"><rect class="ColorScheme-Background" fill="currentColor" fill-opacity="0.58" x="20" y="24" width="4" height="20"/><rect class="ColorScheme-Text" fill="currentColor" fill-opacity="0.14" x="20" y="43" width="4" height="1"/></g>
+<g id="left"><rect class="ColorScheme-Background" fill="currentColor" fill-opacity="0.58" x="0" y="20" width="20" height="4"/><rect class="ColorScheme-Text" fill="currentColor" fill-opacity="0.14" x="0" y="20" width="1" height="4"/></g>
+<g id="right"><rect class="ColorScheme-Background" fill="currentColor" fill-opacity="0.58" x="24" y="20" width="20" height="4"/><rect class="ColorScheme-Text" fill="currentColor" fill-opacity="0.14" x="43" y="20" width="1" height="4"/></g>
+<g id="center"><rect class="ColorScheme-Background" fill="currentColor" fill-opacity="0.58" x="20" y="20" width="4" height="4"/></g>
+<rect id="hint-stretch-borders" x="48" y="0" width="1" height="1" fill="none"/>
+<rect id="hint-top-margin" x="52" y="0" width="1" height="14" fill="none"/>
+<rect id="hint-bottom-margin" x="54" y="0" width="1" height="14" fill="none"/>
+<rect id="hint-left-margin" x="56" y="0" width="14" height="1" fill="none"/>
+<rect id="hint-right-margin" x="56" y="4" width="14" height="1" fill="none"/>
+<g id="mask-topleft"><path fill="#000" d="M20,70 L0,70 C0,58.954 8.954,50 20,50 Z"/></g>
+<g id="mask-topright"><path fill="#000" d="M24,70 L44,70 C44,58.954 35.046,50 24,50 Z"/></g>
+<g id="mask-bottomleft"><path fill="#000" d="M20,74 L0,74 C0,85.04599999999999 8.954,94 20,94 Z"/></g>
+<g id="mask-bottomright"><path fill="#000" d="M24,74 L44,74 C44,85.04599999999999 35.046,94 24,94 Z"/></g>
+<g id="mask-top"><rect fill="#000" x="20" y="50" width="4" height="20"/></g>
+<g id="mask-bottom"><rect fill="#000" x="20" y="74" width="4" height="20"/></g>
+<g id="mask-left"><rect fill="#000" x="0" y="70" width="20" height="4"/></g>
+<g id="mask-right"><rect fill="#000" x="24" y="70" width="20" height="4"/></g>
+<g id="mask-center"><rect fill="#000" x="20" y="70" width="4" height="4"/></g></g>
+<g transform="translate(200,0)"></g>
+</svg>

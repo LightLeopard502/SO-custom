@@ -1,0 +1,15 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "SO-custom"
+            }
+        ],
+        "Description": "Aurora: dock estilo Mac (punto bajo las apps abiertas). Lo demás, como Brisa.",
+        "Id": "Aurora",
+        "License": "LGPL",
+        "Name": "Aurora",
+        "Version": "1.0"
+    },
+    "X-Plasma-API": "5.0"
+}

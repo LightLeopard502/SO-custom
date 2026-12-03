@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Dropbox
+GenericName=Archivos en la nube
+Comment=Tu Dropbox sincronizado en la carpeta Dropbox (app oficial)
+Exec=aurora-dropbox
+Icon=aurora-dropbox
+Terminal=false
+Categories=Network;FileTransfer;
+Keywords=dropbox;nube;sincronizar;archivos;
+StartupNotify=false

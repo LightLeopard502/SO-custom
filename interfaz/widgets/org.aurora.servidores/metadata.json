@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Id": "org.aurora.servidores",
+        "Name": "Servidores",
+        "Description": "Estado de tus VPS (n8n y otros): encendido, ping y web",
+        "Icon": "network-server",
+        "Category": "System Information",
+        "Authors": [
+            {
+                "Name": "Aurora"
+            }
+        ],
+        "License": "GPL-2.0-or-later",
+        "Version": "1.0",
+        "Website": ""
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

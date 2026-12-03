@@ -1,0 +1,18 @@
+import QtQuick
+import QtQuick.Window
+import org.kde.layershell 1.0 as LayerShell
+
+// Ventana de la isla en Wayland: capa «overlay» (por encima de las ventanas y de las barras) y
+// «exclusionZone: -1», que la pega al borde de arriba de la pantalla: la isla queda dentro de la
+// barra de arriba, en el centro, como en el Mac.
+Window {
+    width: 560; height: 200
+    color: "transparent"
+    title: "Isla de Aurora"
+    LayerShell.Window.scope: "aurora-isla"
+    LayerShell.Window.layer: LayerShell.Window.LayerOverlay
+    LayerShell.Window.anchors: LayerShell.Window.AnchorTop
+    LayerShell.Window.exclusionZone: -1
+    LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityNone
+    Isla { anchors.fill: parent }
+}

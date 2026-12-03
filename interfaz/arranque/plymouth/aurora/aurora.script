@@ -1,0 +1,98 @@
+# Arranque de Aurora (Plymouth): fondo casi negro, logo que «respira» y barra fina de colores
+
+Window.SetBackgroundTopColor(0.020, 0.020, 0.050);
+Window.SetBackgroundBottomColor(0.050, 0.040, 0.120);
+
+ancho = Window.GetWidth();
+alto = Window.GetHeight();
+escala = 1;
+if (ancho > 2600) escala = 2;
+
+# --- logo
+if (escala == 2) logo_img = Image("logo@2x.png");
+else logo_img = Image("logo.png");
+logo = Sprite(logo_img);
+logo.SetX(Window.GetX() + ancho / 2 - logo_img.GetWidth() / 2);
+logo.SetY(Window.GetY() + alto / 2 - logo_img.GetHeight() / 2 - 40 * escala);
+logo.SetZ(10);
+
+# --- barra de progreso
+fondo_img = Image("barra-fondo.png").Scale(220 * escala, 4 * escala);
+barra_img = Image("barra.png");
+barra_x = Window.GetX() + ancho / 2 - 110 * escala;
+barra_y = logo.GetY() + logo_img.GetHeight() + 30 * escala;
+fondo = Sprite(fondo_img);
+fondo.SetPosition(barra_x, barra_y, 11);
+barra = Sprite();
+barra.SetPosition(barra_x, barra_y, 12);
+progreso_visto = 0;
+
+fun progreso_cb(duracion, progreso) {
+    # suavizado: la barra nunca retrocede y avanza poco a poco
+    if (progreso > progreso_visto) progreso_visto = progreso_visto + (progreso - progreso_visto) * 0.25;
+    w = Math.Int(220 * escala * progreso_visto);
+    if (w < 2) w = 2;
+    barra.SetImage(barra_img.Scale(w, 4 * escala));
+}
+Plymouth.SetBootProgressFunction(progreso_cb);
+
+# --- el logo respira (opacidad suave)
+paso = 0;
+fun refresco_cb() {
+    paso = paso + 1;
+    logo.SetOpacity(0.72 + 0.28 * Math.Sin(paso / 22));
+}
+Plymouth.SetRefreshFunction(refresco_cb);
+
+# --- contraseña del disco (si está cifrado)
+caja_img = Image("caja.png");
+punto_img = Image("punto.png");
+caja = Sprite(caja_img);
+caja.SetPosition(Window.GetX() + ancho / 2 - caja_img.GetWidth() / 2, barra_y + 40 * escala, 20);
+caja.SetOpacity(0);
+texto = Sprite();
+texto.SetPosition(caja.GetX(), barra_y + 92 * escala, 20);
+puntos[0] = Sprite();
+
+fun pedir_clave_cb(mensaje, cuantos) {
+    caja.SetOpacity(1);
+    fondo.SetOpacity(0);
+    barra.SetOpacity(0);
+    img = Image.Text(mensaje, 0.85, 0.85, 0.95, 1, "Inter 12");
+    texto.SetImage(img);
+    texto.SetX(Window.GetX() + ancho / 2 - img.GetWidth() / 2);
+    texto.SetOpacity(1);
+    for (i = 0; i < 24; i++) {
+        if (!puntos[i]) puntos[i] = Sprite(punto_img);
+        puntos[i].SetPosition(caja.GetX() + 20 + i * 14, caja.GetY() + caja_img.GetHeight() / 2 - 5, 21);
+        if (i < cuantos) puntos[i].SetOpacity(1);
+        else puntos[i].SetOpacity(0);
+    }
+}
+Plymouth.SetDisplayPasswordFunction(pedir_clave_cb);
+
+fun normal_cb() {
+    caja.SetOpacity(0);
+    texto.SetOpacity(0);
+    for (i = 0; puntos[i]; i++) puntos[i].SetOpacity(0);
+    fondo.SetOpacity(1);
+    barra.SetOpacity(1);
+}
+Plymouth.SetDisplayNormalFunction(normal_cb);
+
+# --- mensajes (p. ej. «comprobando el disco»)
+msg = Sprite();
+msg.SetPosition(Window.GetX(), Window.GetY() + alto - 60 * escala, 30);
+fun mensaje_cb(t) {
+    img = Image.Text(t, 0.7, 0.7, 0.85, 1, "Inter 11");
+    msg.SetImage(img);
+    msg.SetX(Window.GetX() + ancho / 2 - img.GetWidth() / 2);
+}
+Plymouth.SetMessageFunction(mensaje_cb);
+
+fun salir_cb() {
+    logo.SetOpacity(0);
+    fondo.SetOpacity(0);
+    barra.SetOpacity(0);
+}
+Plymouth.SetQuitFunction(salir_cb);

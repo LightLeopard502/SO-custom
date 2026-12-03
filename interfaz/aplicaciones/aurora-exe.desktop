@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Programa de Windows
+Comment=Abre programas e instaladores de Windows (.exe, .msi) con compatibilidad Wine
+Exec=aurora-exe %f
+Icon=wine
+Terminal=false
+NoDisplay=true
+MimeType=application/x-ms-dos-executable;application/x-msdownload;application/x-msi;application/x-ms-shortcut;application/vnd.microsoft.portable-executable;application/x-msdos-program;application/x-ms-installer;

@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Id": "org.aurora.proyectos",
+        "Name": "Proyectos recientes",
+        "Description": "Tus proyectos con Git: rama, cambios y abrir en VS Code",
+        "Icon": "vcs-branch",
+        "Category": "System Information",
+        "Authors": [
+            {
+                "Name": "Aurora"
+            }
+        ],
+        "License": "GPL-2.0-or-later",
+        "Version": "1.0",
+        "Website": ""
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

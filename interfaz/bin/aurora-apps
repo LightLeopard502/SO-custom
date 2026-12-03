@@ -1,0 +1,3 @@
+#!/bin/sh
+# Lanzador de aplicaciones de Aurora (pantalla completa). Ver: aurora-apps ayuda
+exec /usr/bin/python3 /usr/local/share/aurora/apps/apps.py "$@"

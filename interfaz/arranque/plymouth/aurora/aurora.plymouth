@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Aurora
+Description=Arranque de Aurora: logo con brillo y barra de colores
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/aurora
+ScriptFile=/usr/share/plymouth/themes/aurora/aurora.script

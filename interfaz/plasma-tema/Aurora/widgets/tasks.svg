@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="130" height="364" viewBox="0 0 130 364">
+<style id="current-color-scheme" type="text/css">.ColorScheme-Text { color:#232629; } .ColorScheme-NeutralText { color:#f67400; } .ColorScheme-PositiveText { color:#27ae60; }</style>
+<rect id="normal-topleft" x="0" y="0" width="3" height="3" fill="#000" fill-opacity="0" />
+<rect id="normal-top" x="3" y="0" width="40" height="3" fill="#000" fill-opacity="0" />
+<rect id="normal-topright" x="43" y="0" width="3" height="3" fill="#000" fill-opacity="0" />
+<rect id="normal-left" x="0" y="3" width="3" height="40" fill="#000" fill-opacity="0" />
+<rect id="normal-center" x="3" y="3" width="40" height="40" fill="#000" fill-opacity="0" />
+<rect id="normal-right" x="43" y="3" width="3" height="40" fill="#000" fill-opacity="0" />
+<rect id="normal-bottomleft" x="0" y="43" width="3" height="7" fill="#000" fill-opacity="0" />
+<rect id="normal-bottomright" x="43" y="43" width="3" height="7" fill="#000" fill-opacity="0" />
+<g id="normal-bottom"><rect x="54" y="43" width="54" height="7" fill="#000" fill-opacity="0"/><rect class="ColorScheme-Text" x="79" y="45" width="4" height="4" rx="2" fill="currentColor" fill-opacity="0.45"/></g>
+<rect id="normal-hint-stretch-borders" x="112" y="0" width="1" height="1" fill="#000" fill-opacity="0" />
+<rect id="minimized-topleft" x="0" y="60" width="3" height="3" fill="#000" fill-opacity="0" />
+<rect id="minimized-top" x="3" y="60" width="40" height="3" fill="#000" fill-opacity="0" />
+<rect id="minimized-topright" x="43" y="60" width="3" height="3" fill="#000" fill-opacity="0" />
+<rect id="minimized-left" x="0" y="63" width="3" height="40" fill="#000" fill-opacity="0" />
+<rect id="minimized-center" x="3" y="63" width="40" height="40" fill="#000" fill-opacity="0" />
+<rect id="minimized-right" x="43" y="63" width="3" height="40" fill="#000" fill-opacity="0" />
+<rect id="minimized-bottomleft" x="0" y="103" width="3" height="7" fill="#000" fill-opacity="0" />
+<rect id="minimized-bottomright" x="43" y="103" width="3" height="7" fill="#000" fill-opacity="0" />
+<g id="minimized-bottom"><rect x="54" y="103" width="54" height="7" fill="#000" fill-opacity="0"/><rect class="ColorScheme-Text" x="79" y="105" width="4" height="4" rx="2" fill="currentColor" fill-opacity="0.3"/></g>
+<rect id="minimized-hint-stretch-borders" x="112" y="60" width="1" height="1" fill="#000" fill-opacity="0" />
+<rect id="focus-topleft" x="0" y="120" width="3" height="3" fill="#000" fill-opacity="0" />
+<rect id="focus-top" x="3" y="120" width="40" height="3" fill="#000" fill-opacity="0" />
+<rect id="focus-topright" x="43" y="120" width="3" height="3" fill="#000" fill-opacity="0" />
+<rect id="focus-left" x="0" y="123" width="3" height="40" fill="#000" fill-opacity="0" />
+<rect id="focus-center" x="3" y="123" width="40" height="40" fill="#000" fill-opacity="0" />
+<rect id="focus-right" x="43" y="123" width="3" height="40" fill="#000" fill-opacity="0" />
+<rect id="focus-bottomleft" x="0" y="163" width="3" height="7" fill="#000" fill-opacity="0" />
+<rect id="focus-bottomright" x="43" y="163" width="3" height="7" fill="#000" fill-opacity="0" />
+<g id="focus-bottom"><rect x="54" y="163" width="54" height="7" fill="#000" fill-opacity="0"/><rect class="ColorScheme-Text" x="79" y="165" width="4" height="4" rx="2" fill="currentColor" fill-opacity="0.95"/></g>
+<rect id="focus-hint-stretch-borders" x="112" y="120" width="1" height="1" fill="#000" fill-opacity="0" />
+<rect id="attention-topleft" x="0" y="180" width="3" height="3" fill="#000" fill-opacity="0" />
+<rect id="attention-top" x="3" y="180" width="40" height="3" fill="#000" fill-opacity="0" />
+<rect id="attention-topright" x="43" y="180" width="3" height="3" fill="#000" fill-opacity="0" />
+<rect id="attention-left" x="0" y="183" width="3" height="40" fill="#000" fill-opacity="0" />
+<rect id="attention-center" x="3" y="183" width="40" height="40" fill="#000" fill-opacity="0" />
+<rect id="attention-right" x="43" y="183" width="3" height="40" fill="#000" fill-opacity="0" />
+<rect id="attention-bottomleft" x="0" y="223" width="3" height="7" fill="#000" fill-opacity="0" />
+<rect id="attention-bottomright" x="43" y="223" width="3" height="7" fill="#000" fill-opacity="0" />
+<g id="attention-bottom"><rect x="54" y="223" width="54" height="7" fill="#000" fill-opacity="0"/><rect class="ColorScheme-NeutralText" x="79" y="225" width="4" height="4" rx="2" fill="currentColor" fill-opacity="1.0"/></g>
+<rect id="attention-hint-stretch-borders" x="112" y="180" width="1" height="1" fill="#000" fill-opacity="0" />
+<rect id="progress-topleft" x="0" y="240" width="3" height="3" fill="#000" fill-opacity="0" />
+<rect id="progress-top" x="3" y="240" width="40" height="3" fill="#000" fill-opacity="0" />
+<rect id="progress-topright" x="43" y="240" width="3" height="3" fill="#000" fill-opacity="0" />
+<rect id="progress-left" x="0" y="243" width="3" height="40" fill="#000" fill-opacity="0" />
+<rect id="progress-center" x="3" y="243" width="40" height="40" fill="#000" fill-opacity="0" />
+<rect id="progress-right" x="43" y="243" width="3" height="40" fill="#000" fill-opacity="0" />
+<rect id="progress-bottomleft" x="0" y="283" width="3" height="7" fill="#000" fill-opacity="0" />
+<rect id="progress-bottomright" x="43" y="283" width="3" height="7" fill="#000" fill-opacity="0" />
+<rect id="progress-bottom" x="54" y="283" width="54" height="7" fill="#000" fill-opacity="0" />
+<rect id="progress-hint-stretch-borders" x="112" y="240" width="1" height="1" fill="#000" fill-opacity="0" />
+<rect id="hover-topleft" x="0" y="300" width="3" height="3" fill="#000" fill-opacity="0" />
+<rect id="hover-top" x="3" y="300" width="40" height="3" fill="#000" fill-opacity="0" />
+<rect id="hover-topright" x="43" y="300" width="3" height="3" fill="#000" fill-opacity="0" />
+<rect id="hover-left" x="0" y="303" width="3" height="40" fill="#000" fill-opacity="0" />
+<g id="hover-center"><rect x="3" y="303" width="40" height="40" fill="#000" fill-opacity="0"/><rect class="ColorScheme-Text" x="3" y="303" width="40" height="40" rx="10" fill="currentColor" fill-opacity="0.13"/></g>
+<rect id="hover-right" x="43" y="303" width="3" height="40" fill="#000" fill-opacity="0" />
+<rect id="hover-bottomleft" x="0" y="343" width="3" height="7" fill="#000" fill-opacity="0" />
+<rect id="hover-bottomright" x="43" y="343" width="3" height="7" fill="#000" fill-opacity="0" />
+<rect id="hover-bottom" x="54" y="343" width="54" height="7" fill="#000" fill-opacity="0" />
+<rect id="hover-hint-stretch-borders" x="112" y="300" width="1" height="1" fill="#000" fill-opacity="0" />
+<rect id="hint-stretch-borders" x="0" y="360" width="1" height="1" fill="#000" fill-opacity="0" />
+</svg>

@@ -1,0 +1,34 @@
+#!/bin/bash
+# Dropbox de Aurora: arranca la app OFICIAL de Dropbox (con su icono en la barra de arriba).
+# La primera vez descarga la app de dropbox.com (unos 100 MB) en ~/.dropbox-dist;
+# después se actualiza sola, como en Windows o Mac.
+# Si ya está en marcha, abre tu carpeta de Dropbox.
+d="$HOME/.dropbox-dist"
+avisar() { notify-send -a Dropbox -i aurora-dropbox "Dropbox" "$1" 2>/dev/null; }
+
+if pgrep -u "$(id -u)" -f "dropbox-dist/.*dropbox" >/dev/null 2>&1; then
+    [[ "$1" == "--inicio" ]] && exit 0
+    exec xdg-open "$HOME/Dropbox" 2>/dev/null
+fi
+
+if [[ ! -x "$d/dropboxd" ]]; then
+    avisar "Descargando la app oficial de Dropbox (solo la primera vez)…"
+    tmp="$(mktemp -d)"
+    if curl -fsSL "https://www.dropbox.com/download?plat=lnx.x86_64" | tar xz -C "$tmp" && [[ -x "$tmp/.dropbox-dist/dropboxd" ]]; then
+        rm -rf "$d"; mv "$tmp/.dropbox-dist" "$d"; rm -rf "$tmp"
+    else
+        rm -rf "$tmp"
+        avisar "No se pudo descargar Dropbox. Revisa tu conexión a Internet y vuelve a abrirlo."
+        exit 1
+    fi
+    avisar "Listo. Se abrirá tu navegador para que entres en tu cuenta de Dropbox."
+fi
+
+# Que se abra solo al entrar en la sesión (si Dropbox no tiene ya el suyo)
+auto="$HOME/.config/autostart"
+if [[ ! -f "$auto/dropbox.desktop" && ! -f "$auto/aurora-dropbox.desktop" && -f /usr/local/share/applications/aurora-dropbox.desktop ]]; then
+    mkdir -p "$auto"
+    sed 's|^Exec=.*|Exec=aurora-dropbox --inicio|' /usr/local/share/applications/aurora-dropbox.desktop > "$auto/aurora-dropbox.desktop"
+fi
+
+exec "$d/dropboxd"

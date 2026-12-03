@@ -1,0 +1,12 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [{ "Name": "SO-custom" }],
+        "Description": "Aspecto completo de Aurora en modo claro",
+        "Id": "org.aurora.claro",
+        "License": "GPL-3.0-or-later",
+        "Name": "Aurora claro",
+        "Version": "1.0"
+    },
+    "X-Plasma-APIVersion": "2"
+}

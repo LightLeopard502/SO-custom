@@ -1,0 +1,3 @@
+#!/bin/sh
+# Isla dinámica de Aurora (ver: aurora-isla ayuda)
+exec /usr/bin/python3 /usr/local/share/aurora/isla/isla.py "$@"

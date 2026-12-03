@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# =============================================================================
+#  aurora-tema — modo claro / oscuro de Aurora
+# =============================================================================
+#   aurora-tema auto       -> claro de día y oscuro de noche (lo normal)
+#   aurora-tema claro      -> siempre claro
+#   aurora-tema oscuro     -> siempre oscuro
+#   aurora-tema alternar   -> cambia al contrario del actual (y quita el automático)
+#   aurora-tema revisar    -> lo usa el temporizador cada 10 min (no lo necesitas)
+#   aurora-tema estado     -> dice cómo está ahora
+#
+#  Las horas se cambian en ~/.config/aurora/tema.conf
+# =============================================================================
+set -u
+CONF_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/aurora"
+CONF="$CONF_DIR/tema.conf"
+mkdir -p "$CONF_DIR"
+if [[ ! -f "$CONF" ]]; then
+    cat >"$CONF" <<'FIN'
+# Modo: auto, claro u oscuro
+MODO=auto
+# Hora (0-23) a la que empieza el modo claro y el oscuro, si MODO=auto
+CLARO_DESDE=8
+OSCURO_DESDE=20
+FIN
+fi
+MODO=auto; CLARO_DESDE=8; OSCURO_DESDE=20
+# shellcheck disable=SC1090
+source "$CONF"
+
+guardar_modo() { sed -i "s/^MODO=.*/MODO=$1/" "$CONF"; }
+
+actual() {
+    if grep -q "^ColorScheme=AuroraOscuro" "${XDG_CONFIG_HOME:-$HOME/.config}/kdeglobals" 2>/dev/null; then echo oscuro; else echo claro; fi
+}
+
+toca_ahora() {
+    local h; h=$((10#$(date +%H)))
+    if (( h >= CLARO_DESDE && h < OSCURO_DESDE )); then echo claro; else echo oscuro; fi
+}
+
+qdbus_() { command -v qdbus6 >/dev/null && qdbus6 "$@" || qdbus "$@"; }
+
+aplicar() {
+    local m="$1" esquema deco
+    if [[ "$m" == "oscuro" ]]; then esquema=AuroraOscuro; deco=__aurorae__svg__AuroraOscuro
+    else esquema=AuroraClaro; deco=__aurorae__svg__AuroraClaro; fi
+    [[ "$(actual)" == "$m" && "${FORZAR:-0}" == "0" ]] && return 0
+
+    # Que Preferencias del sistema marque el tema correcto (Aurora claro / Aurora oscuro)
+    kwriteconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage "org.aurora.$m"
+    plasma-apply-colorscheme "$esquema" >/dev/null 2>&1 || kwriteconfig6 --file kdeglobals --group General --key ColorScheme "$esquema"
+    # Bordes de ventana (si el tema estilo Mac está disponible)
+    if [[ "$(kreadconfig6 --file kwinrc --group org.kde.kdecoration2 --key library)" == org.kde.kwin.aurorae* ]]; then
+        kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme "$deco"
+        qdbus_ org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
+    fi
+}
+
+case "${1:-estado}" in
+    auto)     kwriteconfig6 --file kdeglobals --group KDE --key AutomaticLookAndFeel true; guardar_modo auto;   aplicar "$(toca_ahora)"; echo "Modo automático: claro desde las $CLARO_DESDE h, oscuro desde las $OSCURO_DESDE h." ;;
+    claro)    kwriteconfig6 --file kdeglobals --group KDE --key AutomaticLookAndFeel false; guardar_modo claro;  aplicar claro;  echo "Modo claro fijo. Vuelve al automático con: aurora-tema auto" ;;
+    oscuro)   kwriteconfig6 --file kdeglobals --group KDE --key AutomaticLookAndFeel false; guardar_modo oscuro; aplicar oscuro; echo "Modo oscuro fijo. Vuelve al automático con: aurora-tema auto" ;;
+    alternar) if [[ "$(actual)" == "oscuro" ]]; then guardar_modo claro; aplicar claro; else guardar_modo oscuro; aplicar oscuro; fi ;;
+    revisar)  # Si en Preferencias del sistema se eligió un tema fijo (no «Automático»), no se toca
+              [[ "$(kreadconfig6 --file kdeglobals --group KDE --key AutomaticLookAndFeel)" == "false" ]] && exit 0
+              [[ "$MODO" == "auto" ]] && aplicar "$(toca_ahora)" ;;
+    forzar)   FORZAR=1; if [[ "$MODO" == "auto" ]]; then aplicar "$(toca_ahora)"; else aplicar "$MODO"; fi ;;
+    estado)   echo "Ahora: $(actual) · modo: $MODO (claro desde las $CLARO_DESDE h, oscuro desde las $OSCURO_DESDE h)" ;;
+    *)        sed -n '4,12p' "$0" | sed 's/^#  \{0,1\}//'; exit 1 ;;
+esac
+exit 0

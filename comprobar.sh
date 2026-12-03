@@ -55,9 +55,31 @@ revisar "Steam"        existe_comando steam
 
 titulo "Apps"
 revisar "Flatpak + Flathub" sh -c "flatpak remotes --columns=name | grep -qx flathub"
+revisar "Google Chrome"     existe_comando google-chrome-stable
 revisar "Firefox"           existe_comando firefox
 revisar "LibreOffice"       existe_comando libreoffice
 revisar "VLC"               existe_comando vlc
+
+titulo "Interfaz Aurora"
+revisar "Auraxia instalada"             test -f /usr/local/share/aurora/auraxia/auraxia.py
+revisar "Iconos Aurora activos"         sh -c "grep -q '^Theme=Aurora' ~/.config/kdeglobals"
+revisar "Ventanas estilo Mac"           sh -c "grep -q 'AuroraClaro\|AuroraOscuro' ~/.config/kwinrc"
+revisar "Esquinas redondeadas"          paquete_instalado kwin-effect-roundcorners
+revisar "Dock estilo Mac"               sh -c "grep -q '^name=Aurora' ~/.config/plasmarc"
+revisar "Isla dinámica en marcha"        pgrep -f aurora/isla/isla.py
+revisar "Lanzador de apps (tecla Super)"    pgrep -f aurora/apps/apps.py
+revisar "Temas Aurora en Preferencias"     test -d /usr/local/share/plasma/look-and-feel/org.aurora.claro
+revisar "Iconos de Aurora en todo el sistema" test -e /usr/local/share/icons/Aurora/48x48/apps/org.kde.dolphin.png
+revisar "Cursor del ratón de Aurora" test -e /usr/share/icons/AuroraCursor/cursors/left_ptr
+revisar "WhatsApp (app de Aurora)" test -x /usr/local/bin/aurora-whatsapp
+revisar "Mi móvil (scrcpy)" sh -c "command -v scrcpy && command -v adb && test -x /usr/local/bin/aurora-movil"
+revisar "KDE Connect" sh -c "command -v kdeconnect-cli"
+revisar "Dropbox (app oficial)" sh -c "test -x \"\$HOME/.dropbox-dist/dropboxd\" || test -x /usr/local/bin/aurora-dropbox"
+revisar "Encendido Aurora"              sh -c "readlink -f /usr/share/plymouth/themes/default.plymouth | grep -q aurora"
+revisar "Inicio de sesión Aurora"       test -f /etc/sddm.conf.d/zz-aurora.conf
+revisar "Pantalla de carga Aurora"      sh -c "grep -q org.aurora.desktop ~/.config/ksplashrc"
+revisar "Modo claro/oscuro automático"  systemctl --user is-enabled --quiet aurora-tema.timer
+revisar "Abrir .exe con doble clic"     sh -c "xdg-mime query default application/x-ms-dos-executable | grep -q aurora-exe"
 
 titulo "VPS"
 revisar "Cliente SSH"  existe_comando ssh

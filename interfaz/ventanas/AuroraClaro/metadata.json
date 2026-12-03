@@ -1,0 +1,9 @@
+{
+ "KPlugin": {
+  "Id": "AuroraClaro",
+  "Name": "Aurora claro",
+  "Description": "Ventanas estilo Mac para Aurora",
+  "License": "GPL",
+  "Version": "1.0"
+ }
+}

@@ -1,0 +1,6 @@
+[Unit]
+Description=Aurora: cambia a modo claro u oscuro según la hora
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/aurora-tema revisar

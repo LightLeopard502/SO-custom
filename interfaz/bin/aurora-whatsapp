@@ -1,0 +1,45 @@
+#!/bin/bash
+# WhatsApp de Aurora: WhatsApp Web como app propia (ventana sin pestañas ni barra de direcciones,
+# con su propio perfil de Chrome, así tu sesión de WhatsApp no se mezcla con tu navegador).
+# Si ya está abierto, trae su ventana al frente (no abre otra).
+perfil="$HOME/.local/share/aurora/aurora-whatsapp"
+
+if pgrep -u "$(id -u)" -f -- "--user-data-dir=$perfil" >/dev/null 2>&1; then
+    # ya está abierto: le pedimos a KWin que muestre su ventana
+    js="$(mktemp --suffix=.js)"
+    cat > "$js" <<'JS'
+const lista = workspace.windowList ? workspace.windowList() : workspace.clientList();
+for (const w of lista) {
+    const id = ((w.resourceClass || "") + " " + (w.desktopFileName || "")).toLowerCase();
+    if (id.includes("whatsapp")) {
+        w.minimized = false;
+        if ("activeWindow" in workspace) workspace.activeWindow = w; else workspace.activeClient = w;
+        break;
+    }
+}
+JS
+    n="$(gdbus call --session --dest org.kde.KWin --object-path /Scripting \
+          --method org.kde.kwin.Scripting.loadScript "$js" aurora-whatsapp 2>/dev/null | tr -dc '0-9')"
+    if [[ -n "$n" ]]; then
+        gdbus call --session --dest org.kde.KWin --object-path "/Scripting/Script$n" --method org.kde.kwin.Script.run >/dev/null 2>&1
+        sleep 0.3
+        gdbus call --session --dest org.kde.KWin --object-path /Scripting \
+            --method org.kde.kwin.Scripting.unloadScript aurora-whatsapp >/dev/null 2>&1
+    fi
+    rm -f "$js"
+    exit 0
+fi
+
+for nav in google-chrome-stable google-chrome chromium chromium-browser; do
+    command -v "$nav" >/dev/null 2>&1 && break
+    nav=""
+done
+if [[ -z "$nav" ]]; then
+    notify-send -a WhatsApp "WhatsApp" "Hace falta Google Chrome para abrir WhatsApp." 2>/dev/null
+    exit 1
+fi
+mkdir -p "$perfil"
+# Ese --class es el mismo nombre que Chrome da a la ventana en Wayland: así, en X11 y en Wayland,
+# el dock reconoce la ventana como «WhatsApp» (StartupWMClass del .desktop) y no sale un icono doble.
+exec "$nav" --app=https://web.whatsapp.com/ --user-data-dir="$perfil" --class=chrome-web.whatsapp.com__-Default \
+    --no-first-run --no-default-browser-check "$@"
