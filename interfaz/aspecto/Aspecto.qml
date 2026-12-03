@@ -62,7 +62,7 @@ Window {
         Rectangle {
             visible: ventana.sinGrafica
             x: -8; y: -8; width: marco.width + 16; height: marco.height + 16; radius: 22
-            color: "transparent"; border.width: 8; border.color: ventana.cTarjeta
+            color: "transparent"; border.width: 8; border.color: Qt.tint(ventana.cFondo, ventana.cTarjeta)
         }
         Item {
             id: mascara; visible: false; layer.enabled: true
