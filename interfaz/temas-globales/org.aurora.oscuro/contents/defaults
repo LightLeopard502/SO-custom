@@ -5,7 +5,7 @@ widgetStyle=Breeze
 ColorScheme=AuroraOscuro
 
 [kdeglobals][Icons]
-Theme=Aurora
+Theme=AuroraOscuro
 
 [plasmarc][Theme]
 name=Aurora

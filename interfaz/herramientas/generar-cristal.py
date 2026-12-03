@@ -16,9 +16,9 @@ from pathlib import Path
 
 # archivo -> (radio, opacidad translúcida, opacidad sólida, margen interior)
 PIEZAS = {
-    "dialogs/background": (14, 0.80, 1.0, 10),
-    "widgets/background": (20, 0.58, 0.97, 14),
-    "widgets/tooltip": (10, 0.86, 1.0, 7),
+    "dialogs/background": (18, 0.78, 1.0, 12),
+    "widgets/background": (22, 0.62, 0.97, 14),
+    "widgets/tooltip": (10, 0.88, 1.0, 7),
 }
 NOMBRES = ["topleft", "top", "topright", "left", "center", "right", "bottomleft", "bottom", "bottomright"]
 

@@ -1,0 +1,14 @@
+[Icon Theme]
+Name=Aurora oscuro
+Comment=Iconos de Aurora para el modo oscuro (placas oscuras); el resto, como Aurora
+Inherits=Aurora,Papirus-Dark,breeze-dark,hicolor
+FollowsColorScheme=true
+Example=aurora-files
+Directories=scalable/apps
+
+[scalable/apps]
+Size=64
+MinSize=8
+MaxSize=1024
+Context=Applications
+Type=Scalable

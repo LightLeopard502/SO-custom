@@ -386,6 +386,34 @@ def arrancar(app, isla, conf, activo):
         app._vigia_capturas = vigia
 
     # ---------------------------------------------------------- portapapeles
+    def guardar_copiado(texto):
+        """Historial para el Buscador (Ctrl+4): lo de las últimas 8 horas, solo en tu PC.
+        No guarda nada que parezca una contraseña (los gestores de contraseñas además avisan
+        a Plasma para que ni siquiera llegue aquí)."""
+        t = (texto or "").strip()
+        if not t or len(t) > 20000:
+            return
+        palabra = re.fullmatch(r"\S{8,64}", t)
+        if palabra and re.search(r"[A-Z]", t) and re.search(r"[a-z]", t) and re.search(r"\d", t) \
+                and not re.match(r"(https?://|www\.|/|~)", t):
+            return      # una sola «palabra» con mayúsculas, minúsculas y números: probablemente una contraseña
+        f = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "aurora" / "portapapeles.json"
+        try:
+            datos = json.loads(f.read_text())
+        except (OSError, ValueError):
+            datos = []
+        ahora = time.time()
+        datos = [d for d in datos if ahora - d.get("t", 0) < 8 * 3600 and d.get("texto") != t][-99:]
+        datos.append({"texto": t[:4000], "t": ahora})
+        try:
+            f.parent.mkdir(parents=True, exist_ok=True)
+            tmp = f.with_suffix(".tmp")
+            tmp.write_text(json.dumps(datos, ensure_ascii=False))
+            os.chmod(tmp, 0o600)
+            tmp.replace(f)
+        except OSError:
+            pass
+
     if activo("PORTAPAPELES"):
         try:
             from PyQt6.QtDBus import QDBusConnection, QDBusInterface
@@ -408,6 +436,7 @@ def arrancar(app, isla, conf, activo):
                     if texto == ultimo["texto"]:
                         return
                     ultimo["texto"] = texto
+                    guardar_copiado(texto)
                     # avisos «grandes» o llamadas en curso tienen prioridad
                     if isla.temporal in ("aviso", "avisoBotones", "iaLista"):
                         return

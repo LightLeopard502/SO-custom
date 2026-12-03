@@ -7,9 +7,21 @@ Item {
     id: raiz
 
     // estado visible: el que manda la isla, salvo la música, que se abre al pasar el ratón
+    // la mariposa en vectorial (nítida a cualquier tamaño)
+    readonly property string mariposa: "mariposa.svg"
     property bool encima: zonaRaton.hovered
     property bool abierta: false
-    readonly property string vista: (isla.estado === "musica" && abierta) ? "musicaGrande"
+    // menú del clic derecho (acciones según lo que enseña la isla en ese momento)
+    property bool menuAbierto: false
+    property var opciones: []
+    function abrirMenu() {
+        opciones = isla.menu(vistaBase)
+        menuAbierto = opciones.length > 0
+        cierreMenu.stop()
+    }
+    Timer { id: cierreMenu; interval: 700; onTriggered: raiz.menuAbierto = false }
+    readonly property string vista: menuAbierto ? "menu" : vistaBase
+    readonly property string vistaBase: (isla.estado === "musica" && abierta) ? "musicaGrande"
                                   : (isla.estado === "reposo" && encima && isla.mostrarEnReposo) ? "reposoEncima"
                                   : isla.estado
     // el contenido nuevo aparece cuando la pastilla ya ha empezado a cambiar de forma
@@ -18,29 +30,30 @@ Item {
     Timer { id: capaTimer; interval: 190; onTriggered: raiz.capa = raiz.vista }
 
     onEncimaChanged: {
-        if (encima) { cierre.stop(); if (isla.estado === "musica") abierta = true }
-        else cierre.restart()
+        if (encima) { cierre.stop(); cierreMenu.stop(); if (isla.estado === "musica" && !menuAbierto) abierta = true }
+        else { cierre.restart(); if (menuAbierto) cierreMenu.restart() }   // sin el ratón, el menú se cierra solo
     }
     Timer { id: cierre; interval: 450; onTriggered: raiz.abierta = false }
 
-    // Pequeña (24 px) cabe dentro de la barra de arriba, en el centro, como la isla del Mac;
-    // al abrirse crece hacia abajo por encima de todo.
+    // Muesca colgada del borde de arriba (como la de un portátil): arriba recta y pegada a la
+    // pantalla, abajo redondeada. Pequeña (30 px) asoma un poco bajo la barra; al abrirse cuelga
+    // hacia abajo como una tarjeta.
     readonly property var tam: ({
-        "reposo":        [112, 24, 12],
-        "reposoEncima":  [290, 24, 12],
-        "musica":        [300, 24, 12],
-        "musicaGrande":  [470, 152, 34],
+        "reposo":        [190, 30, 15],
+        "reposoEncima":  [290, 30, 15],
+        "musica":        [300, 30, 15],
+        "musicaGrande":  [470, 170, 36],
         "aviso":         [440, 76, 30],
-        "volumen":       [310, 24, 12],
-        "descarga":      [340, 24, 12],
-        "descargaLista": [280, 24, 12],
-        "ia":            [310, 24, 12],
+        "volumen":       [310, 30, 15],
+        "descarga":      [340, 30, 15],
+        "descargaLista": [280, 30, 15],
+        "ia":            [310, 30, 15],
         "iaLista":       [460, 80, 30],
         "avisoBotones":  [470, 124, 32],
-        "copiado":       [330, 24, 12],
-        "llamada":       [250, 24, 12],
-        "progreso":      [350, 24, 12],
-        "foco":          [220, 24, 12],
+        "copiado":       [330, 30, 15],
+        "llamada":       [250, 30, 15],
+        "progreso":      [350, 30, 15],
+        "foco":          [220, 30, 15],
         "oculta":        [50, 10, 5]
     })
     // con el ratón encima en reposo: Auraxia + tiempo y hora de otras ciudades (si están)
@@ -48,14 +61,16 @@ Item {
     // puntitos de privacidad (micro, cámara, pantalla), como en el Mac
     readonly property int nPuntos: (isla.privacidad.micro ? 1 : 0) + (isla.privacidad.camara ? 1 : 0) + (isla.privacidad.pantalla ? 1 : 0)
     // sin nada que enseñar, la isla se encoge y desaparece (y nace de ese punto al volver)
-    readonly property bool oculta: vista === "reposo" && !isla.mostrarEnReposo && nPuntos === 0
+    readonly property bool oculta: (vista === "reposo" && !isla.mostrarEnReposo && nPuntos === 0)
+                                   || (isla.escondida && !menuAbierto)
     readonly property var t: oculta ? tam["oculta"]
+                           : vista === "menu" ? [300, 22 + opciones.length * 32, 22]
                            : vista === "reposoEncima" && hayEntorno ? [420, 70, 26]
-                           : vista === "reposo" && nPuntos ? [112 + nPuntos * 12, 24, 12]
+                           : vista === "reposo" && nPuntos ? [112 + nPuntos * 12, 30, 15]
                            : (tam[vista] || tam["reposo"])
 
-    // muelle con un pequeño rebote, como en el iPhone
-    component Muelle: NumberAnimation { duration: 560; easing.type: Easing.OutBack; easing.overshoot: 1.25 }
+    // muelle con un rebote muy ligero (cambia de forma rápido y se asienta sin bailar)
+    component Muelle: NumberAnimation { duration: 400; easing.type: Easing.OutBack; easing.overshoot: 0.7 }
 
     // brillo violeta del borde mientras Auraxia piensa
     Item { id: brillo; property real v: 0
@@ -67,7 +82,7 @@ Item {
     RectangularShadow {
         anchors.fill: pastilla
         radius: pastilla.radius
-        offset.y: 4
+        offset.y: 3
         blur: 18
         spread: 0
         color: Qt.rgba(0, 0, 0, 0.32)
@@ -76,22 +91,43 @@ Item {
         scale: pastilla.scale
     }
 
+    // «orejas»: dos curvas hacia dentro que unen la muesca con el borde de la pantalla
+    component Oreja: Shape {
+        property bool derecha: false
+        width: 8; height: 8
+        y: 0
+        opacity: pastilla.opacity
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            fillColor: "#000000"; strokeWidth: -1
+            startX: derecha ? 0 : 8; startY: 0
+            PathLine { x: derecha ? 0 : 8; y: 8 }
+            PathQuad { x: derecha ? 8 : 0; y: 0; controlX: derecha ? 0 : 8; controlY: 0 }
+        }
+    }
+    Oreja { x: pastilla.x - 8 + (1 - pastilla.scale) * pastilla.width / 2 }
+    Oreja { derecha: true; x: pastilla.x + pastilla.width - (1 - pastilla.scale) * pastilla.width / 2 }
+
     Rectangle {
         id: pastilla
-        y: 2          // centrada en la barra de arriba (28 px)
+        y: 0          // pegada al borde de arriba de la pantalla
         x: (parent.width - width) / 2
         width: raiz.t[0]; height: raiz.t[1]; radius: raiz.t[2]
+        topLeftRadius: 0; topRightRadius: 0
         color: "#000000"
-        border.width: vista === "ia" ? 1.5 : 1
-        border.color: vista === "ia" ? Qt.rgba(0.66, 0.55, 1, 0.45 + 0.5 * brillo.v) : Qt.rgba(1, 1, 1, 0.14)
+        // sin borde (es una muesca); solo el brillo violeta mientras Auraxia piensa
+        border.width: vista === "ia" ? 1.5 : 0
+        border.color: Qt.rgba(0.66, 0.55, 1, 0.45 + 0.5 * brillo.v)
+        transformOrigin: Item.Top     // al crecer con el ratón sigue pegada arriba
         clip: true
         opacity: raiz.oculta ? 0 : 1
-        scale: zonaRaton.hovered && vista !== "musicaGrande" ? 1.04 : 1
+        scale: zonaRaton.hovered && vista !== "musicaGrande" ? 1.03 : 1
         Behavior on width { Muelle {} }
         Behavior on height { Muelle {} }
-        Behavior on radius { NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
-        Behavior on opacity { NumberAnimation { duration: raiz.oculta ? 380 : 160; easing.type: Easing.OutCubic } }
-        Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        Behavior on radius { NumberAnimation { duration: 360; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: raiz.oculta ? 260 : 140; easing.type: Easing.InOutQuad } }
+        // como la lupa del dock: entra en 80 ms y sale en 110 ms, curva suave en los dos extremos
+        Behavior on scale { NumberAnimation { duration: pastilla.scale < 1.02 ? 80 : 110; easing.type: Easing.InOutQuad } }
 
         // Zona que recibe el ratón: al cambiar, se agranda al momento a lo que va a ocupar
         // y se ajusta al tamaño final cuando acaba la animación.
@@ -106,12 +142,17 @@ Item {
                 zonaFinal.restart()
             }
         }
-        Timer { id: zonaFinal; interval: 650; onTriggered: pastilla.ponerZona(raiz.t[0], raiz.t[1]) }
+        Timer { id: zonaFinal; interval: 450; onTriggered: pastilla.ponerZona(raiz.t[0], raiz.t[1]) }
         Component.onCompleted: zonaFinal.start()
 
         HoverHandler { id: zonaRaton }
         TapHandler {
+            acceptedButtons: Qt.RightButton
+            onTapped: raiz.menuAbierto ? (raiz.menuAbierto = false) : raiz.abrirMenu()
+        }
+        TapHandler {
             onTapped: {
+                if (vista === "menu") return
                 if (vista === "reposo" || vista === "reposoEncima") isla.accion("abrir-auraxia")
                 else if (vista === "descargaLista") isla.accion("abrir-descarga")
                 else if (vista === "iaLista" || vista === "ia") isla.accion("abrir-auraxia")
@@ -127,9 +168,10 @@ Item {
             anchors.fill: parent
             visible: opacity > 0
             opacity: raiz.capa === nombre ? 1 : 0
-            scale: raiz.capa === nombre ? 1 : 0.92
-            Behavior on opacity { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
-            Behavior on scale { NumberAnimation { duration: 380; easing.type: Easing.OutBack } }
+            scale: raiz.capa === nombre ? 1 : 0.96
+            // el contenido nuevo entra cuando la cápsula ya va por la mitad; el viejo se va enseguida
+            Behavior on opacity { NumberAnimation { duration: raiz.capa === nombre ? 200 : 110; easing.type: Easing.InOutQuad } }
+            Behavior on scale { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
         }
         component Texto: Text {
             color: "white"; font.family: "Inter"; font.pixelSize: 13; font.weight: Font.Medium
@@ -147,7 +189,7 @@ Item {
             Image {
                 anchors.fill: parent; fillMode: Image.PreserveAspectCrop
                 source: isla.musica.arte || ""; asynchronous: true; smooth: true
-                sourceSize.width: 128; sourceSize.height: 128
+                sourceSize.width: 128; sourceSize.height: 128; mipmap: true
             }
         }
         component Ondas: Row {
@@ -211,13 +253,24 @@ Item {
                     "lluvia":  "M7 14.5 H17 A3.6 3.6 0 0 0 17 7.3 A5 5 0 0 0 7.4 8.7 A3 3 0 0 0 7 14.5 Z M9 17.5 L8 20 M13 17.5 L12 20 M17 17.5 L16 20",
                     "nieve":   "M7 14.5 H17 A3.6 3.6 0 0 0 17 7.3 A5 5 0 0 0 7.4 8.7 A3 3 0 0 0 7 14.5 Z M9 18.5 V18.6 M12 20.5 V20.6 M15 18.5 V18.6",
                     "tormenta": "M7 14.5 H17 A3.6 3.6 0 0 0 17 7.3 A5 5 0 0 0 7.4 8.7 A3 3 0 0 0 7 14.5 Z M12.5 15.5 L10.5 19 H13.5 L11.5 22.5",
-                    "niebla":  "M4 9 H20 M6 13 H18 M4 17 H20"
+                    "niebla":  "M4 9 H20 M6 13 H18 M4 17 H20",
+                    "musica":  "M9 17.5 V5.5 L19 3.5 V15.5 M9 17.5 A2.5 2.5 0 1 1 4 17.5 A2.5 2.5 0 1 1 9 17.5 Z M19 15.5 A2.5 2.5 0 1 1 14 15.5 A2.5 2.5 0 1 1 19 15.5 Z",
+                    "abrir":   "M13.5 4.5 H19.5 V10.5 M19.5 4.5 L11 13 M17.5 14 V19.5 H4.5 V6.5 H10",
+                    "carpeta": "M3.5 7 A1.5 1.5 0 0 1 5 5.5 H9.5 L11.5 7.5 H19 A1.5 1.5 0 0 1 20.5 9 V17.5 A1.5 1.5 0 0 1 19 19 H5 A1.5 1.5 0 0 1 3.5 17.5 Z",
+                    "cerrar":  "M7 7 L17 17 M17 7 L7 17",
+                    "micro":   "M9 6.5 A3 3 0 0 1 15 6.5 V11.5 A3 3 0 0 1 9 11.5 Z M5.5 11 A6.5 6.5 0 0 0 18.5 11 M12 17.5 V20.5",
+                    "mudo":    "M4 9.5 h3.5 L12 6 v12 L7.5 14.5 H4 Z M16 9.5 L21 14.5 M21 9.5 L16 14.5",
+                    "luna":    "M19.5 14.5 A8 8 0 1 1 9.5 4.5 A6.5 6.5 0 0 0 19.5 14.5 Z",
+                    "tema":    "M12 3.5 A8.5 8.5 0 1 0 12 20.5 Z M12 3.5 A8.5 8.5 0 1 1 12 20.5",
+                    "ojo":     "M2.5 12 C5 7 8.5 5 12 5 C15.5 5 19 7 21.5 12 C19 17 15.5 19 12 19 C8.5 19 5 17 2.5 12 Z M14.5 12 A2.5 2.5 0 1 1 9.5 12 A2.5 2.5 0 1 1 14.5 12 Z M4 20 L20 4",
+                    "ajustes": "M12 8.8 A3.2 3.2 0 1 1 12 15.2 A3.2 3.2 0 1 1 12 8.8 Z M12 3 V5.5 M12 18.5 V21 M3 12 H5.5 M18.5 12 H21 M5.6 5.6 L7.4 7.4 M16.6 16.6 L18.4 18.4 M5.6 18.4 L7.4 16.6 M16.6 7.4 L18.4 5.6"
                 })[que] || "" }
             }
         }
 
-        // brillo de cristal arriba (da volumen a la cápsula, como el iPhone)
+        // (sin brillo arriba: es una muesca y se funde con el borde negro de la pantalla)
         Rectangle {
+            visible: false
             anchors.fill: parent
             radius: parent.radius
             gradient: Gradient {
@@ -244,10 +297,10 @@ Item {
             Image {
                 anchors.centerIn: parent
                 anchors.horizontalCenterOffset: raiz.nPuntos ? -raiz.nPuntos * 5 : 0
-                source: "mariposa.png"; width: 15; height: 15; smooth: true; mipmap: true
+                source: raiz.mariposa; width: 15; height: 15; sourceSize: Qt.size(60, 60); smooth: true; mipmap: true
                 opacity: 0.9
             }
-            Puntos { anchors.right: parent.right; anchors.rightMargin: 11; anchors.verticalCenter: parent.verticalCenter }
+            Puntos { anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter }
         }
         // reposo con el ratón encima: acceso rápido a Auraxia (+ tiempo y hora de otras ciudades)
         Capa { nombre: "reposoEncima"
@@ -255,13 +308,13 @@ Item {
                 anchors.fill: parent
                 Row {
                     id: filaAuraxia
-                    x: 12; width: parent.width - 28; height: 24
-                    y: raiz.hayEntorno ? 9 : 0
+                    x: 16; width: parent.width - 32; height: 30
+                    y: raiz.hayEntorno ? 6 : 0
                     spacing: 8
-                    Image { source: "mariposa.png"; width: 16; height: 16; smooth: true; mipmap: true; anchors.verticalCenter: parent.verticalCenter }
+                    Image { source: raiz.mariposa; width: 16; height: 16; sourceSize: Qt.size(64, 64); smooth: true; anchors.verticalCenter: parent.verticalCenter; mipmap: true }
                     Texto { id: preg; anchors.verticalCenter: parent.verticalCenter; text: "Pregúntale a Auraxia" }
                     Item { width: parent.width - 16 - preg.implicitWidth - atajo.implicitWidth - 16 - 1; height: 1 }
-                    Texto { id: atajo; anchors.verticalCenter: parent.verticalCenter; text: "Super+Espacio"; color: "#a9a9c8"; font.pixelSize: 12 }
+                    Texto { id: atajo; anchors.verticalCenter: parent.verticalCenter; text: "Super+A"; color: "#a9a9c8"; font.pixelSize: 12 }
                 }
                 Row {
                     visible: raiz.hayEntorno
@@ -282,7 +335,7 @@ Item {
 
         Capa { nombre: "musica"
             Row {
-                anchors.fill: parent; anchors.leftMargin: 5; anchors.rightMargin: 12; spacing: 9
+                anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 9
                 Portada { lado: 17; anchors.verticalCenter: parent.verticalCenter }
                 Texto { width: parent.width - 17 - ondasP.width - 18; anchors.verticalCenter: parent.verticalCenter
                     text: isla.musica.titulo || ""; opacity: 0.88 }
@@ -306,25 +359,30 @@ Item {
                 }
                 // progreso
                 Row {
-                    id: progreso; anchors.top: cabecera.bottom; anchors.topMargin: 14; width: parent.width; spacing: 10
+                    id: progreso; anchors.top: cabecera.bottom; anchors.topMargin: 13; width: parent.width; spacing: 10
                     property int pos: 0
                     property int dur: isla.musica.duracion || 0
                     function mmss(s) { s = Math.max(0, s); return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2) }
                     Timer { interval: 1000; repeat: true; triggeredOnStart: true
                         running: raiz.vista === "musicaGrande"
                         onTriggered: progreso.pos = isla.posicion() }
-                    Texto { text: progreso.mmss(progreso.pos); font.pixelSize: 11; color: "#8c8cab"; anchors.verticalCenter: parent.verticalCenter }
+                    // los dos tiempos con el mismo ancho fijo: así la barra queda centrada y alineada
+                    // con la portada (izquierda) y con las ondas (derecha)
+                    Texto { width: 36; horizontalAlignment: Text.AlignLeft; text: progreso.mmss(progreso.pos); font.pixelSize: 11; color: "#8c8cab"; anchors.verticalCenter: parent.verticalCenter
+                        font.features: { "tnum": 1 } }
                     Rectangle {
-                        width: parent.width - 80; height: 5; radius: 2.5; color: Qt.rgba(1, 1, 1, 0.18)
+                        width: parent.width - 2 * 36 - 2 * parent.spacing; height: 5; radius: 2.5; color: Qt.rgba(1, 1, 1, 0.18)
                         anchors.verticalCenter: parent.verticalCenter
                         Rectangle { height: parent.height; radius: 2.5; color: "white"
                             width: progreso.dur > 0 ? parent.width * Math.min(1, progreso.pos / progreso.dur) : 0
                             Behavior on width { NumberAnimation { duration: 900 } } }
                     }
-                    Texto { text: progreso.dur > 0 ? "-" + progreso.mmss(progreso.dur - progreso.pos) : ""; font.pixelSize: 11; color: "#8c8cab"; anchors.verticalCenter: parent.verticalCenter }
+                    Texto { width: 36; horizontalAlignment: Text.AlignRight; text: progreso.dur > 0 ? "-" + progreso.mmss(progreso.dur - progreso.pos) : ""; font.pixelSize: 11; color: "#8c8cab"; anchors.verticalCenter: parent.verticalCenter
+                        font.features: { "tnum": 1 } }
                 }
                 Row {
-                    anchors.top: progreso.bottom; anchors.topMargin: 8; anchors.horizontalCenter: parent.horizontalCenter; spacing: 38
+                    // botones pegados abajo con el mismo margen que arriba, centrados en la isla
+                    anchors.bottom: parent.bottom; anchors.bottomMargin: -6; anchors.horizontalCenter: parent.horizontalCenter; spacing: 38
                     component Boton: Item {
                         property string icono; property string orden; property real lado: 22
                         width: lado + 12; height: lado + 12
@@ -397,7 +455,7 @@ Item {
         // «Copiado: ...» un momento
         Capa { nombre: "copiado"
             Row {
-                anchors.fill: parent; anchors.leftMargin: 11; anchors.rightMargin: 12; spacing: 8
+                anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 8
                 Icono { que: "copiar"; lado: 14; grosor: 2; tinta: "#c9b8ff"; anchors.verticalCenter: parent.verticalCenter }
                 Texto { width: parent.width - 22; anchors.verticalCenter: parent.verticalCenter
                     text: "Copiado: " + (isla.aviso.texto || "") }
@@ -407,7 +465,7 @@ Item {
         // llamada de WhatsApp en curso: tiempo y, al tocar, vuelve a la llamada
         Capa { nombre: "llamada"
             Row {
-                anchors.fill: parent; anchors.leftMargin: 4; anchors.rightMargin: 12; spacing: 8
+                anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 8
                 Rectangle { width: 18; height: 18; radius: 9; color: "#25d366"; anchors.verticalCenter: parent.verticalCenter
                     Icono { anchors.centerIn: parent; que: "telefono"; lado: 11; grosor: 2.2; tinta: "white" } }
                 Texto { id: llamadaT; anchors.verticalCenter: parent.verticalCenter; text: "WhatsApp"; color: "#7ef0a8" }
@@ -424,7 +482,7 @@ Item {
         // tareas largas: git, instalaciones, Docker, GPU...
         Capa { nombre: "progreso"
             Row {
-                anchors.fill: parent; anchors.leftMargin: 11; anchors.rightMargin: 9; spacing: 9
+                anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 9
                 Icono { que: isla.progreso.icono || "rayo"; lado: 14; grosor: 2; tinta: isla.progreso.icono === "gpu" ? "#76e39b" : "#7dd3fc"
                     anchors.verticalCenter: parent.verticalCenter }
                 Texto { width: parent.width - 14 - derecha.width - 18; anchors.verticalCenter: parent.verticalCenter
@@ -463,7 +521,7 @@ Item {
         Capa { nombre: "foco"
             Row {
                 id: filaFoco
-                anchors.fill: parent; anchors.leftMargin: 5; anchors.rightMargin: 12; spacing: 8
+                anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 8
                 property int quedan: 0
                 Timer { interval: 500; repeat: true; triggeredOnStart: true; running: raiz.vista === "foco"
                     onTriggered: parent.quedan = Math.max(0, Math.round((isla.foco.fin || 0) - Date.now() / 1000)) }
@@ -485,7 +543,7 @@ Item {
 
         Capa { nombre: "volumen"
             Row {
-                anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; spacing: 10
+                anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 10
                 Item { width: 15; height: 15; anchors.verticalCenter: parent.verticalCenter
                     opacity: isla.volumen.silencio ? 0.4 : 1
                     Icono { que: "volumen"; lado: 15 }
@@ -504,7 +562,7 @@ Item {
 
         Capa { nombre: "descarga"
             Row {
-                anchors.fill: parent; anchors.leftMargin: 11; anchors.rightMargin: 6; spacing: 9
+                anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 9
                 Icono { que: "bajar"; lado: 14; tinta: "#7dd3fc"; anchors.verticalCenter: parent.verticalCenter }
                 Texto { width: parent.width - 14 - 18 - 18 - tamD.width - 9
                     anchors.verticalCenter: parent.verticalCenter
@@ -525,7 +583,7 @@ Item {
 
         Capa { nombre: "descargaLista"
             Row {
-                anchors.fill: parent; anchors.leftMargin: 11; anchors.rightMargin: 12; spacing: 9
+                anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 9
                 Rectangle { width: 16; height: 16; radius: 8; color: "#34d399"; anchors.verticalCenter: parent.verticalCenter
                     Icono { anchors.centerIn: parent; que: "ok"; lado: 11; tinta: "#04120c" } }
                 Texto { width: parent.width - 16 - 9 - 9 - abrirT.width; anchors.verticalCenter: parent.verticalCenter
@@ -536,8 +594,8 @@ Item {
 
         Capa { nombre: "ia"
             Row {
-                anchors.fill: parent; anchors.leftMargin: 7; anchors.rightMargin: 12; spacing: 9
-                Image { source: "mariposa.png"; width: 17; height: 17; smooth: true; mipmap: true
+                anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 9
+                Image { source: raiz.mariposa; width: 17; height: 17; sourceSize: Qt.size(68, 68); smooth: true; mipmap: true
                     anchors.verticalCenter: parent.verticalCenter; fillMode: Image.PreserveAspectFit }
                 Item {
                     width: parent.width - 17 - 9 - 9 - puntos.width; height: parent.height
@@ -564,7 +622,7 @@ Item {
         Capa { nombre: "iaLista"
             Row {
                 anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 13
-                Image { source: "mariposa.png"; width: 36; height: 36; smooth: true; mipmap: true
+                Image { source: raiz.mariposa; width: 36; height: 36; sourceSize: Qt.size(144, 144); smooth: true; mipmap: true
                     anchors.verticalCenter: parent.verticalCenter; fillMode: Image.PreserveAspectFit }
                 Column {
                     width: parent.width - 49 - copiarB.width - 13; anchors.verticalCenter: parent.verticalCenter; spacing: 3
@@ -574,6 +632,47 @@ Item {
                 }
                 BotonPastilla { id: copiarB; texto: "Copiar"; anchors.verticalCenter: parent.verticalCenter; width: 78
                     onPulsado: isla.accion("copiar-ia") }
+            }
+        }
+    
+        // ---------- menú del clic derecho: acciones según lo que enseña la isla
+        Capa { nombre: "menu"
+            Column {
+                anchors.fill: parent; anchors.margins: 11
+                spacing: 0
+                Repeater {
+                    model: raiz.opciones
+                    delegate: Rectangle {
+                        id: fila
+                        required property var modelData
+                        required property int index
+                        width: parent.width; height: 32; radius: 10
+                        color: sobreF.hovered ? Qt.rgba(1, 1, 1, 0.14) : "transparent"
+                        Behavior on color { ColorAnimation { duration: 110 } }
+                        // rayita fina antes de las opciones de siempre (sonido, no molestar...)
+                        Rectangle {
+                            visible: fila.modelData.id === "silencio" && fila.index > 0
+                            width: parent.width - 16; height: 1; x: 8; y: -0.5
+                            color: Qt.rgba(1, 1, 1, 0.10)
+                        }
+                        Row {
+                            anchors.fill: parent; anchors.leftMargin: 10; spacing: 11
+                            Item {
+                                width: 16; height: 16; anchors.verticalCenter: parent.verticalCenter
+                                Icono { anchors.centerIn: parent; visible: fila.modelData.icono !== "auraxia"
+                                    que: fila.modelData.icono; lado: 16; grosor: 1.7; tinta: "#e9e9f6" }
+                                Image { anchors.fill: parent; visible: fila.modelData.icono === "auraxia"
+                                    source: raiz.mariposa; sourceSize: Qt.size(48, 48); smooth: true; mipmap: true }
+                            }
+                            Texto { anchors.verticalCenter: parent.verticalCenter; text: fila.modelData.texto
+                                font.pixelSize: 13; font.weight: Font.Normal; width: parent.width - 40 }
+                        }
+                        HoverHandler { id: sobreF; cursorShape: Qt.PointingHandCursor }
+                        TapHandler {
+                            onTapped: { raiz.menuAbierto = false; isla.accion(fila.modelData.id) }
+                        }
+                    }
+                }
             }
         }
     }

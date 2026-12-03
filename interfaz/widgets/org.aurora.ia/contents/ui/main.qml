@@ -109,7 +109,7 @@ PlasmoidItem {
                     GradientStop { position: 1; color: "#B24CF5" }
                 }
                 opacity: zonaBoton.pressed ? 0.8 : 1
-                PC3.Label { id: boton; anchors.centerIn: parent; text: "Preguntar  ·  Super+Espacio"; color: "white"; font.weight: Font.DemiBold }
+                PC3.Label { id: boton; anchors.centerIn: parent; text: "Preguntar  ·  Super+A"; color: "white"; font.weight: Font.DemiBold }
                 MouseArea { id: zonaBoton; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: exe.lanzar("auraxia --mostrar") }
             }
         }

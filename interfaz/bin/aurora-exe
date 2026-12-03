@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Siempre como ventana normal (nunca como «capa» de la isla o del lanzador)
+unset QT_WAYLAND_SHELL_INTEGRATION
 # =============================================================================
 #  aurora-exe — abrir programas de Windows (.exe / .msi) con doble clic
 # =============================================================================

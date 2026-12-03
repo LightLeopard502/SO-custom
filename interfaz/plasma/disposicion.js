@@ -3,7 +3,7 @@
 //  - Barra superior estilo Mac: menú de apps, menú de la app activa, iconos y hora
 //  - Dock flotante abajo, centrado, solo iconos
 //  - Fondo aurora y widgets útiles a la derecha
-//  El instalador sustituye __LANZADORES__, __FINALES__, __FONDO__ y __WIDGETS__ antes de ejecutarlo.
+//  El instalador sustituye __LANZADORES__, __FINALES__, __FONDO__, __DOCK__, __ESTILODOCK__ y __WIDGETS__ antes de ejecutarlo.
 // =============================================================================
 
 // 1) Quitar las barras que haya (se guardó copia antes)
@@ -33,11 +33,12 @@ barra.addWidget("org.kde.plasma.panelspacer");
 // Iconos de estado: solo los útiles, monocromos y siempre a la vista (sin la flechita de Linux)
 var bandeja = barra.addWidget("org.kde.plasma.systemtray");
 bandeja.currentConfigGroup = ["General"];
-var utiles = ["org.kde.plasma.clipboard", "org.kde.plasma.notifications", "org.kde.plasma.bluetooth",
-              "org.kde.plasma.networkmanagement", "org.kde.plasma.volume", "org.kde.plasma.battery",
-              "org.kde.kdeconnect"];
+// (Red, Bluetooth, sonido y portapapeles ya están en el Centro de control y en el buscador: fuera de
+//  la barra. Las teclas de volumen siguen funcionando: en Plasma 6 las lleva un servicio aparte.)
+var utiles = ["org.kde.plasma.notifications", "org.kde.plasma.battery", "org.kde.kdeconnect"];
 // «conocidos»: así Plasma no vuelve a añadir los que hemos quitado (tiempo, teclado, cámara...)
-var conocidos = utiles.concat(["org.kde.plasma.keyboardlayout", "org.kde.plasma.manage-inputmethod",
+var conocidos = utiles.concat(["org.kde.plasma.volume", "org.kde.plasma.clipboard", "org.kde.plasma.bluetooth",
+    "org.kde.plasma.networkmanagement", "org.kde.plasma.keyboardlayout", "org.kde.plasma.manage-inputmethod",
     "org.kde.plasma.weather", "org.kde.plasma.devicenotifier", "org.kde.plasma.keyboardindicator",
     "org.kde.plasma.cameraindicator", "org.kde.plasma.mediacontroller", "org.kde.kscreen",
     "org.kde.plasma.printmanager", "org.kde.plasma.vault", "org.kde.plasma.brightness",
@@ -52,14 +53,17 @@ bandeja.writeConfig("scaleIconsToFit", false);
 var lupa = barra.addWidget("org.aurora.boton");
 lupa.currentConfigGroup = ["General"];
 lupa.writeConfig("icono", "search");
-lupa.writeConfig("orden", "aurora-apps");
-lupa.writeConfig("texto", "Buscar (Super)");
+lupa.writeConfig("orden", "aurora-apps buscar");
+lupa.writeConfig("texto", "Buscar (Super+Espacio)");
 
 var ia = barra.addWidget("org.aurora.boton");
 ia.currentConfigGroup = ["General"];
 ia.writeConfig("icono", "aurora-auraxia-symbolic");
 ia.writeConfig("orden", "auraxia");
 ia.writeConfig("texto", "Auraxia");
+
+// Centro de control (como el del Mac): sonido, brillo, red, Bluetooth, No molestar, música...
+barra.addWidget("org.aurora.control");
 
 var reloj = barra.addWidget("org.kde.plasma.digitalclock");
 reloj.currentConfigGroup = ["Appearance"];
@@ -71,35 +75,49 @@ reloj.writeConfig("showSeconds", "Never");
 reloj.writeConfig("use24hFormat", 2);
 reloj.writeConfig("autoFontAndSize", false);   // mismo tamaño que el resto de la barra
 
-// 3) Dock, como el del Mac: cristal redondeado, iconos juntos, un punto bajo las apps abiertas
-//    y una rayita antes de Descargas y Papelera
+// 3) Dock, como el del Mac: cristal redondeado, lupa al pasar el ratón, nombre en una etiqueta de
+//    cristal, rebote al abrir, un punto bajo las apps abiertas y una rayita antes de Descargas y Papelera.
+//    «__ESTILODOCK__» = aurora (el dock propio, org.aurora.dock) o clasico (el de Plasma, sin lupa).
+var estiloDock = "__ESTILODOCK__";
 var dock = new Panel;
 dock.location = "bottom";
-dock.height = 2 * Math.ceil(gridUnit * 3.9 / 2);   // iconos de unos 48 px
-dock.floating = true;
-dock.hiding = "none";
 dock.alignment = "center";
-try { dock.opacity = "translucent"; } catch (e) {}   // cristal con desenfoque, como en Mac
+// Dock dinámico: se esconde cuando una ventana lo tapa y vuelve al acercar el ratón abajo.
+// Se cambia con «aurora-dock inteligente | ocultar | fijo».
+dock.hiding = "__DOCK__";
 try { dock.lengthMode = "fit"; } catch (e) {}
-
-var tareas = dock.addWidget("org.kde.plasma.icontasks");
-tareas.currentConfigGroup = ["General"];
-tareas.writeConfig("launchers", __LANZADORES__);
-tareas.writeConfig("showOnlyCurrentDesktop", false);
-tareas.writeConfig("showOnlyCurrentActivity", true);
-tareas.writeConfig("groupingStrategy", 1);
-tareas.writeConfig("middleClickAction", "NewInstance");
-tareas.writeConfig("iconSpacing", 0);
-tareas.writeConfig("maxStripes", 1);
-tareas.writeConfig("indicateAudioStreams", true);
-
 var finales = [__FINALES__];
-if (finales.length) {
-    dock.addWidget("org.aurora.separador");
-    for (var f = 0; f < finales.length; f++) {
-        var acceso = dock.addWidget("org.kde.plasma.icon");
-        acceso.currentConfigGroup = ["General"];
-        acceso.writeConfig("url", finales[f]);
+
+if (estiloDock == "aurora") {
+    // alto de sobra para que los iconos crezcan con la lupa sin cortarse (el fondo de la barra es
+    // transparente: el cristal lo pinta el propio dock)
+    dock.height = 2 * Math.ceil(gridUnit * 11 / 2);
+    dock.floating = false;
+    var nuestro = dock.addWidget("org.aurora.dock");
+    nuestro.currentConfigGroup = ["General"];
+    nuestro.writeConfig("launchers", __LANZADORES__);
+    nuestro.writeConfig("finales", finales.length > 0);
+} else {
+    dock.height = 2 * Math.ceil(gridUnit * 3.9 / 2);   // iconos de unos 48 px
+    dock.floating = true;
+    try { dock.opacity = "translucent"; } catch (e) {}   // cristal con desenfoque, como en Mac
+    var tareas = dock.addWidget("org.kde.plasma.icontasks");
+    tareas.currentConfigGroup = ["General"];
+    tareas.writeConfig("launchers", __LANZADORES__);
+    tareas.writeConfig("showOnlyCurrentDesktop", false);
+    tareas.writeConfig("showOnlyCurrentActivity", true);
+    tareas.writeConfig("groupingStrategy", 1);
+    tareas.writeConfig("middleClickAction", "NewInstance");
+    tareas.writeConfig("iconSpacing", 0);
+    tareas.writeConfig("maxStripes", 1);
+    tareas.writeConfig("indicateAudioStreams", true);
+    if (finales.length) {
+        dock.addWidget("org.aurora.separador");
+        for (var f = 0; f < finales.length; f++) {
+            var acceso = dock.addWidget("org.kde.plasma.icon");
+            acceso.currentConfigGroup = ["General"];
+            acceso.writeConfig("url", finales[f]);
+        }
     }
 }
 

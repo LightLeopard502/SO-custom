@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Aspecto
+Comment=Modo claro u oscuro, estilo de los iconos y comportamiento del dock
+Exec=aurora-aspecto
+Icon=preferences-desktop-color
+Terminal=false
+Categories=Settings;
+Keywords=aspecto;tema;oscuro;claro;iconos;tintado;cristal;dock;apariencia;colores;
+StartupWMClass=aurora-aspecto

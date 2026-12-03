@@ -9,7 +9,7 @@
 #   - Ventanas con los 3 botones de colores a la izquierda (como en Mac).
 #   - Barra superior estilo Mac (menú de la app activa, iconos, hora).
 #   - Dock flotante abajo con iconos propios.
-#   - Auraxia: la IA del sistema (Super + Espacio).
+#   - Auraxia: la IA del sistema (Super + A). Buscador con 4 pestañas (Super + Espacio).
 #   - Widgets: IA local, Servidores (VPS), Proyectos (Git), notas y temporizador.
 #   - Atajos de Windows y Mac (Super+E, Super+V, Ctrl+Shift+Esc, Super+Shift+S...).
 #   - Abrir programas de Windows (.exe / .msi) con doble clic.
@@ -289,7 +289,10 @@ modulo_interfaz() {
     _aurora_copiar_dir "$AURORA_SRC/isla" "$AURORA_DST/isla"
     _aurora_copiar_dir "$AURORA_SRC/movil" "$AURORA_DST/movil"
     _aurora_copiar_dir "$AURORA_SRC/apps" "$AURORA_DST/apps"
+    _aurora_copiar_dir "$AURORA_SRC/aspecto" "$AURORA_DST/aspecto"
+    # Iconos vectoriales (SVG): nítidos a cualquier tamaño. «AuroraOscuro» = placas oscuras para el modo oscuro
     _aurora_copiar_dir "$AURORA_SRC/iconos/Aurora" /usr/local/share/icons/Aurora
+    _aurora_copiar_dir "$AURORA_SRC/iconos/AuroraOscuro" /usr/local/share/icons/AuroraOscuro
     # Cursor del ratón de Aurora (estilo Mac, nítido en 2K/4K). Va en /usr/share/icons porque es
     # donde lo buscan todos (también la pantalla de inicio de sesión y las apps GTK/Flatpak)
     _aurora_copiar_dir "$AURORA_SRC/cursores/AuroraCursor" /usr/share/icons/AuroraCursor
@@ -306,6 +309,9 @@ modulo_interfaz() {
     ejecutar sudo install -m 0755 "$AURORA_SRC"/bin/* /usr/local/bin/
     _aurora_iconos_barra
     ejecutar sudo gtk-update-icon-cache -f -q /usr/local/share/icons/Aurora || true
+    ejecutar sudo gtk-update-icon-cache -f -q /usr/local/share/icons/AuroraOscuro || true
+    # Plasma guarda los iconos ya dibujados: se borra esa copia para que salgan los nuevos (vectoriales)
+    ejecutar rm -rf "$HOME/.cache/icon-cache.kcache" "$HOME/.cache/plasmashell/qmlcache" 2>/dev/null || true
 
     # 3) Librería de Claude para el modo «Nube» de Auraxia (entorno aparte, no toca el Python del sistema)
     if [[ -x "$AURORA_DST/venv/bin/python3" ]] && "$AURORA_DST/venv/bin/python3" -c "import anthropic" 2>/dev/null; then
@@ -351,9 +357,13 @@ modulo_interfaz() {
 FIN
     fi
     local cambiar_iconos
-    for cambiar_iconos in /usr/lib/*/libexec/plasma-changeicons /usr/libexec/plasma-changeicons; do
-        [[ -x "$cambiar_iconos" ]] && { ejecutar "$cambiar_iconos" Aurora >/dev/null 2>&1 || true; break; }
-    done
+    # (solo si hace falta: esta herramienta de Plasma a veces se cierra con un aviso de fallo, sin
+    # consecuencias, y aurora-tema ya pone los iconos que tocan al final)
+    if [[ "$(kreadconfig6 --file kdeglobals --group Icons --key Theme 2>/dev/null)" != Aurora* ]]; then
+        for cambiar_iconos in /usr/lib/*/libexec/plasma-changeicons /usr/libexec/plasma-changeicons; do
+            [[ -x "$cambiar_iconos" ]] && { ejecutar "$cambiar_iconos" Aurora >/dev/null 2>&1 || true; break; }
+        done
+    fi
     _kw --file kdeglobals --group KDE --key AnimationDurationFactor 0.7
     _kw --file kdeglobals --group KDE --key SingleClick false
 
@@ -408,7 +418,13 @@ FIN
     _kw --file breezerc --group Style --key MenuOpacity 82
     # Menú del clic derecho en el escritorio más simple (como en Mac): se quitan las opciones técnicas.
     # Se deja «Entrar en el modo de edición»: desde ahí se mueven, añaden y quitan los widgets.
+    # OJO: si existe el grupo [ActionPlugins][0], Plasma ya no pone sus valores de fábrica, así que
+    # hay que decirle qué hace cada botón (sin esto el clic derecho del escritorio no hace nada).
     local opcion
+    _kw --file plasma-org.kde.plasma.desktop-appletsrc --group ActionPlugins --group 0 \
+        --key "RightButton;NoModifier" "org.kde.contextmenu"
+    _kw --file plasma-org.kde.plasma.desktop-appletsrc --group ActionPlugins --group 0 \
+        --key "MiddleButton;NoModifier" "org.kde.paste"
     _kw --file plasma-org.kde.plasma.desktop-appletsrc --group ActionPlugins --group 0 \
         --group "RightButton;NoModifier" --key "edit mode" true
     for opcion in "_display_settings" "_open_terminal" "_run_command" "_lock_screen" \
@@ -419,11 +435,15 @@ FIN
 
     # 7) Atajos de teclado (lo mejor de Windows y de Mac)
     info "Atajos de teclado..."
-    _kw --file kglobalshortcutsrc --group services --group auraxia.desktop --key _launch "Meta+Space"
+    # Super+Espacio: Buscador (apps, archivos, acciones, portapapeles y preguntar a Auraxia), como el Spotlight
+    # Super+A: Auraxia directamente
+    _kw --file kglobalshortcutsrc --group services --group aurora-buscar.desktop --key _launch "Meta+Space"
+    _kw --file kglobalshortcutsrc --group services --group auraxia.desktop --key _launch "Meta+A"
     _kw --file kglobalshortcutsrc --group services --group org.kde.dolphin.desktop --key _launch "Meta+E"
     # Pulsar solo la tecla Super (Windows) abre el lanzador de aplicaciones de Aurora
     _kw --file kwinrc --group ModifierOnlyShortcuts --key Meta "org.aurora.Apps,/Apps,org.aurora.Apps,alternar"
-    _kw --file kglobalshortcutsrc --group services --group aurora-apps.desktop --key _launch "Meta+A"
+    # (Aplicaciones ya se abre con la tecla Super sola; se quita su antiguo Super+A)
+    _kw --file kglobalshortcutsrc --group services --group aurora-apps.desktop --key _launch "none"
     _kw --file kglobalshortcutsrc --group services --group org.kde.plasma-systemmonitor.desktop --key _launch "Ctrl+Shift+Esc"
     _kw --file kglobalshortcutsrc --group services --group org.kde.spectacle.desktop --key RectangularRegionScreenShot $'Meta+Shift+S\tMeta+Shift+Print'
     _kw --file kglobalshortcutsrc --group services --group org.kde.krunner.desktop --key _launch $'Alt+Space\tAlt+F2\tSearch'
@@ -512,7 +532,20 @@ FIN
             poner_widgets=false
             info "Widgets: se respetan los que tienes ahora (no se vuelven a colocar)."
         fi
+        # Dock dinámico (se esconde si una ventana lo tapa); se respeta lo que elegiste con aurora-dock
+        local modo_dock=inteligente hiding_dock=dodgewindows
+        [[ -f "$HOME/.config/aurora/dock.conf" ]] && modo_dock="$(sed -n 's/^MODO=//p' "$HOME/.config/aurora/dock.conf")"
+        # Estilo: «aurora» = dock propio con lupa (lo normal); «clasico» = el de Plasma (aurora-dock clasico)
+        local estilo_dock=aurora
+        [[ -f "$HOME/.config/aurora/dock.conf" ]] && estilo_dock="$(sed -n 's/^ESTILO=//p' "$HOME/.config/aurora/dock.conf")"
+        [[ "$estilo_dock" == clasico ]] || estilo_dock=aurora
+        case "$modo_dock" in
+            ocultar) hiding_dock=autohide ;;
+            fijo) if [[ "$estilo_dock" == clasico ]]; then hiding_dock=none; else hiding_dock=windowscover; fi ;;
+        esac
         sed -e "s|__LANZADORES__|$lista_js|" \
+            -e "s|__DOCK__|$hiding_dock|" \
+            -e "s|__ESTILODOCK__|$estilo_dock|" \
             -e "s|__FINALES__|$finales_js|" \
             -e "s|__FONDO__|file:///usr/local/share/wallpapers/Aurora|" \
             -e "s|__WIDGETS__|$poner_widgets|" \
@@ -570,6 +603,8 @@ FIN
     _aurora_arranque
 
     # 14) Colores según la hora + recargar ventanas
+    # (si el usuario eligió iconos tintados o de cristal, se rehacen con los iconos nuevos)
+    ejecutar /usr/local/bin/aurora-iconos generar || true
     ejecutar /usr/local/bin/aurora-tema forzar || true
     ejecutar qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
 
@@ -586,7 +621,7 @@ FIN
     ok "Interfaz Aurora instalada"
     aviso "Cierra sesión y vuelve a entrar para que los atajos y las fuentes queden perfectos."
     info "Isla dinámica: música, volumen, descargas y Auraxia. Prueba: aurora-isla aviso \"Hola\" \"Soy la isla\""
-    info "Atajos: Super aplicaciones · Super+Espacio Auraxia · Alt+Espacio buscar · Super+E archivos · Super+V portapapeles"
+    info "Atajos: Super aplicaciones · Super+Espacio buscador · Super+A Auraxia · Super+E archivos · Super+V portapapeles"
     info "        Super+flechas colocar ventanas · Ctrl+Shift+Esc tareas · Super+Shift+S captura"
     info "Modo claro/oscuro: automático (8:00-20:00). Para cambiarlo: aurora-tema claro | oscuro | auto"
 }

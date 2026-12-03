@@ -112,6 +112,16 @@ def copiar_texto(texto):
     return False
 
 
+def tema_oscuro_ahora():
+    try:
+        for linea in (Path.home() / ".config/kdeglobals").read_text(errors="ignore").splitlines():
+            if linea.startswith("ColorScheme="):
+                return "oscuro" in linea.lower() or "dark" in linea.lower()
+    except OSError:
+        pass
+    return False
+
+
 def tam_legible(b):
     for u in ("B", "KB", "MB", "GB"):
         if b < 1024 or u == "GB":
@@ -125,6 +135,17 @@ def main_isla():
         wayland = True
         # Superficie «layer-shell»: encima de la barra, debajo de juegos/vídeos a pantalla completa
         os.environ.setdefault("QT_WAYLAND_SHELL_INTEGRATION", "layer-shell")
+        # ...pero solo para la isla: lo que se abre desde aquí (Auraxia, Archivos, el navegador...)
+        # tiene que ser una ventana normal. Si heredara la variable, saldría a pantalla completa
+        # sin poder moverse ni minimizarse.
+        limpio = {k: v for k, v in os.environ.items() if k != "QT_WAYLAND_SHELL_INTEGRATION"}
+        popen_original = subprocess.Popen.__init__
+
+        def popen_limpio(self, *a, **k):
+            if k.get("env") is None:
+                k["env"] = limpio
+            popen_original(self, *a, **k)
+        subprocess.Popen.__init__ = popen_limpio
     else:
         wayland = False
 
@@ -162,6 +183,8 @@ def main_isla():
             self.ia_pensando = False
             self.temporal_fin = 0         # hasta cuándo dura el estado temporal actual
             self.temporal = None
+            self.escondida_hasta = 0      # «Esconder la isla 10 minutos» (menú del clic derecho)
+            self.no_molestar = None       # permiso de «No molestar» (mientras la isla siga abierta)
             self.reloj = QTimer(self, interval=250, timeout=self._tic)
             self.reloj.start()
 
@@ -214,6 +237,75 @@ def main_isla():
         def mostrarEnReposo(self):
             return activo("MOSTRAR_SIEMPRE")
 
+        @pyqtProperty(bool, notify=cambio)
+        def escondida(self):
+            return time.time() < self.escondida_hasta
+
+        # --- menú del clic derecho: acciones útiles según lo que enseña la isla
+        @pyqtSlot(str, result="QVariantList")
+        def menu(self, vista):
+            m = []
+
+            def op(ident, texto, icono):
+                m.append({"id": ident, "texto": texto, "icono": icono})
+            silencio = bool(self._volumen.get("silencio"))
+            if vista in ("musica", "musicaGrande"):
+                op("play-pause", "Pausar" if self._musica.get("sonando") else "Reproducir",
+                   "pausa" if self._musica.get("sonando") else "play")
+                op("next", "Siguiente canción", "sig")
+                op("previous", "Canción anterior", "ant")
+                op("abrir-musica", "Abrir el reproductor", "musica")
+            elif vista in ("descarga", "descargaLista"):
+                if self._descarga.get("ruta"):
+                    op("abrir-descarga", "Abrir el archivo", "abrir")
+                    op("mostrar-descarga", "Mostrar en la carpeta", "carpeta")
+                op("carpeta-descargas", "Abrir Descargas", "bajar")
+            elif vista in ("ia", "iaLista"):
+                op("abrir-auraxia", "Abrir Auraxia", "auraxia")
+                if self.ia_completa or self._ia.get("texto"):
+                    op("copiar-ia", "Copiar la respuesta", "copiar")
+            elif vista == "llamada":
+                op("volver-llamada", "Volver a la llamada", "telefono")
+                op("micro", "Silenciar / activar el micro", "micro")
+            elif vista in ("aviso", "avisoBotones", "copiado", "volumen"):
+                op("cerrar", "Descartar", "cerrar")
+            elif vista == "progreso":
+                op("quitar-progreso", "Ocultar esta tarea", "cerrar")
+            elif vista == "foco":
+                op("quitar-foco", "Ocultar el Foco de la isla", "cerrar")
+            else:
+                op("abrir-auraxia", "Preguntar a Auraxia", "auraxia")
+                op("captura", "Hacer una captura", "foto")
+            # siempre: sonido, no molestar, tema y ajustes
+            op("silencio", "Activar el sonido" if silencio else "Silenciar el sonido",
+               "volumen" if silencio else "mudo")
+            op("no-molestar", "Quitar «No molestar»" if self.no_molestar is not None else "No molestar",
+               "luna")
+            op("tema", "Cambiar a modo " + ("claro" if tema_oscuro_ahora() else "oscuro"), "tema")
+            op("esconder", "Esconder la isla 10 minutos", "ojo")
+            op("ajustes", "Ajustes de la isla…", "ajustes")
+            return m
+
+        def _no_molestar(self):
+            """«No molestar» de Plasma (los avisos se guardan sin salir) mientras no lo quites."""
+            try:
+                from PyQt6.QtDBus import QDBusConnection, QDBusInterface
+                n = QDBusInterface("org.freedesktop.Notifications", "/org/freedesktop/Notifications",
+                                   "org.freedesktop.Notifications", QDBusConnection.sessionBus())
+                if self.no_molestar is None:
+                    r = n.call("Inhibit", "aurora-isla", "No molestar (desde la isla)", {})
+                    args = r.arguments()
+                    if args:
+                        self.no_molestar = args[0]
+                        self.avisar("No molestar", "Los avisos esperan en la campana hasta que lo quites",
+                                    "luna", "#6366f1", 2.5)
+                else:
+                    n.call("UnInhibit", self.no_molestar)
+                    self.no_molestar = None
+                    self.avisar("No molestar desactivado", "", "ok", "#22c55e", 2)
+            except Exception as e:
+                print("No molestar:", e, file=sys.stderr)
+
         # --- decidir qué se ve
         def temporal_(self, estado, seg):
             self.temporal = estado
@@ -253,6 +345,48 @@ def main_isla():
         # --- acciones desde QML
         @pyqtSlot(str)
         def accion(self, que):
+            nulo = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+            if que == "silencio":
+                subprocess.Popen(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "toggle"], **nulo)
+                return
+            if que == "micro":
+                subprocess.Popen(["pactl", "set-source-mute", "@DEFAULT_SOURCE@", "toggle"], **nulo)
+                return
+            if que == "no-molestar":
+                self._no_molestar()
+                return
+            if que == "tema":
+                subprocess.Popen(["aurora-tema", "alternar"], **nulo)
+                return
+            if que == "captura":
+                subprocess.Popen(["spectacle", "-r"], **nulo)
+                return
+            if que == "ajustes":
+                subprocess.Popen(["aurora-isla", "ajustes"], **nulo)
+                return
+            if que == "esconder":
+                self.escondida_hasta = time.time() + 600
+                self.temporal = None
+                self.cambio.emit()
+                QTimer.singleShot(601_000, self.cambio.emit)
+                return
+            if que == "abrir-musica":
+                subprocess.Popen(["gdbus", "call", "--session", "--dest", "org.mpris.MediaPlayer2.playerctld",
+                                  "--object-path", "/org/mpris/MediaPlayer2", "--method",
+                                  "org.mpris.MediaPlayer2.Raise"], **nulo)
+                return
+            if que == "carpeta-descargas" and self.dir_desc:
+                subprocess.Popen(["xdg-open", str(self.dir_desc)], **nulo)
+                return
+            if que == "mostrar-descarga" and self._descarga.get("ruta"):
+                subprocess.Popen(["dolphin", "--select", self._descarga["ruta"]], **nulo)
+                return
+            if que == "quitar-progreso":
+                self._progreso = {}
+                self.cambio.emit()
+            elif que == "quitar-foco":
+                self._foco = {}
+                self.cambio.emit()
             if que in ("play-pause", "next", "previous"):
                 subprocess.Popen(["playerctl", *JUGADOR, que], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             elif que == "abrir-descarga" and self._descarga.get("ruta"):
@@ -316,7 +450,9 @@ def main_isla():
         # --- mensajes de otros programas (Auraxia, aurora-isla aviso...)
         def mensaje(self, m):
             tipo = m.get("tipo")
-            if tipo == "aviso":
+            if tipo == "accion":     # lo usa el Centro de control (aurora-control): no molestar, etc.
+                self.accion(str(m.get("que", "")))
+            elif tipo == "aviso":
                 self.avisar(m.get("titulo", ""), m.get("texto", ""), m.get("icono", "bolt"),
                             m.get("color", "#8b5cff"), float(m.get("segundos", 4.5)))
             elif tipo == "progreso" and activo("TAREAS"):
@@ -651,6 +787,8 @@ def main():
     if a and a[0] in ("ajustes", "calendario"):
         import ajustes
         return ajustes.main(a[0])
+    if a and a[0] == "accion" and len(a) > 1:
+        return 0 if enviar({"tipo": "accion", "que": a[1]}) else 1
     if a and a[0] == "ia":
         enviar({"tipo": "ia", "estado": a[1] if len(a) > 1 else "fin", "texto": " ".join(a[2:])})
         return 0

@@ -39,8 +39,8 @@ Se instala con el módulo `interfaz` (forma parte de `./instalar.sh`, o solo ell
 
 | Atajo | Qué hace | Viene de |
 |---|---|---|
-| `Super + Espacio` | Abre / esconde **Auraxia** | Mac (Spotlight) |
-| `Alt + Espacio` | Buscador (apps, archivos, cálculos…) | Mac |
+| `Super + Espacio` | **Buscador** (apps, archivos, acciones, portapapeles) | Mac (Spotlight) |
+| `Super + A` | Abre / esconde **Auraxia** | — |
 | `Super + E` | Explorador de archivos | Windows |
 | `Super + V` | Historial del portapapeles | Windows |
 | `Super + ← / →` | Ventana a media pantalla | Windows |
@@ -101,6 +101,30 @@ interfaz/
 ├── aplicaciones/   ← lanzadores (.desktop)
 └── systemd/        ← temporizador del modo claro/oscuro automático
 ```
+
+## Novedades (2-dic, noche 2): dock con lupa y Centro de control
+
+- **Dock nuevo** (widget `org.aurora.dock`): lupa al pasar el ratón (el icono crece ~1,9 veces y los vecinos en curva suave), nombre en una etiqueta de cristal, rebote al abrir una app, punto bajo las abiertas, arrastrar para reordenar y clic derecho (nueva ventana, mantener/quitar del Dock, salir). Tiempos medidos fotograma a fotograma en un vídeo del Mac: la lupa entra en ~80 ms y sale en ~110 ms (curva ease-in-out); la etiqueta sale al instante y se va con un fundido de ~100 ms.
+  Si algo fallara: `aurora-dock clasico` vuelve al dock de Plasma (y `aurora-dock lupa` al nuevo).
+- **Centro de control** arriba a la derecha (dos interruptores): red, Bluetooth, música, No molestar, modo claro/oscuro, captura, brillo, sonido y atajos. «Editar controles…» para quitar o poner cada uno.
+- Iconos pequeños más nítidos en la isla, el buscador y el Centro de control (antes se dibujaban grandes y se encogían sin suavizar).
+- Isla: la vista grande de la música, con todo alineado y centrado.
+
+## Novedades (2-dic, noche): estilos de iconos y cristal unificado
+
+- **Ventana «Aspecto»** (en Aplicaciones > Sistema, o escribe «asp» en el buscador): modo claro/oscuro/automático con sus horas, estilo y color de los iconos, y dock. Todo sin terminal.
+- **Estilos de iconos** como en el Mac: `aurora-iconos normal`, `aurora-iconos tintado [color]` (violeta, azul, cian, verde, rosa, naranja, rojo, grafito o #RRGGBB) y `aurora-iconos cristal`. Cada uno tiene versión clara y oscura y sigue al modo del sistema.
+- **Cristal unificado**: ventanas emergentes de la barra (radio 18), widgets (radio 22) y bocadillos con las mismas esquinas, borde y transparencia.
+
+## Novedades (2-dic): iconos nítidos, buscador nuevo y arreglos
+
+- **Iconos en SVG** (vectoriales, nítidos a cualquier tamaño), con placa clara (tema «Aurora») y oscura («AuroraOscuro»); cambian solos con el modo. Se generan con `interfaz/herramientas/generar-iconos.py`.
+- **Modo oscuro arreglado**: ahora solo hay un reloj (el de Plasma, con las horas de `~/.config/aurora/tema.conf`). Antes había dos y se pisaban.
+- **Auraxia** es una ventana normal (se mueve, se redimensiona y recuerda su tamaño). `Super + A` la abre.
+- **Dock dinámico**: se aparta cuando una ventana lo tapa. Cambiar: `aurora-dock inteligente | ocultar | fijo`.
+- **Isla**: clic derecho = menú con acciones según lo que muestre (música, descargas…) más silencio, No molestar, tema, captura y esconder 10 min.
+- **Aplicaciones** ordenadas por categorías (Frecuentes, IA, Internet, Social, Productividad…), con filtros arriba.
+- **Buscador** (`Super + Espacio`) con 4 pestañas: Apps, Archivos, Acciones (atajos de letras, p. ej. `tr hola` traduce) y Portapapeles (8 horas, salta lo que parezca contraseña). Cambiar de pestaña: `Ctrl + 1…4` o `Tab`. Acciones propias en `~/.config/aurora/acciones.conf`.
 
 ## Novedades (1-dic, noche 2): Mi móvil y Dropbox
 

@@ -1,4 +1,6 @@
 #!/bin/bash
+# Siempre como ventana normal (nunca como «capa» de la isla o del lanzador)
+unset QT_WAYLAND_SHELL_INTEGRATION
 # WhatsApp de Aurora: WhatsApp Web como app propia (ventana sin pestañas ni barra de direcciones,
 # con su propio perfil de Chrome, así tu sesión de WhatsApp no se mezcla con tu navegador).
 # Si ya está abierto, trae su ventana al frente (no abre otra).
