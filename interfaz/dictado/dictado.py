@@ -112,6 +112,20 @@ class Reconocedor:
         import numpy as np
         audio = np.frombuffer(muestras, dtype=np.int16).astype(np.float32) / 32768.0
         conf = leer_conf()
+        try:
+            return self._transcribir(audio, conf)
+        except Exception as e:
+            # la gráfica falló al usarse (p. ej. falta una librería de CUDA): se sigue con el procesador
+            if getattr(self, "dispositivo", "cpu") != "cuda":
+                raise
+            print(f"Dictado: la gráfica falló ({e}); paso al procesador", file=sys.stderr)
+            from faster_whisper import WhisperModel
+            self.modelo = WhisperModel(conf.get("MODELO_CPU") or "small", device="cpu", compute_type="int8",
+                                       cpu_threads=max(2, (os.cpu_count() or 4) - 2))
+            self.dispositivo = "cpu"
+            return self._transcribir(audio, conf)
+
+    def _transcribir(self, audio, conf):
         trozos, _ = self.modelo.transcribe(
             audio, language=conf.get("IDIOMA") or "es", beam_size=5, vad_filter=True,
             initial_prompt=PISTA, condition_on_previous_text=False)
