@@ -129,12 +129,14 @@ def asegurar_directorio(tema, directorio, bloque, primero=False):
 
 
 def main():
-    d = ICONOS / "Aurora" / "scalable" / "places"
-    d.mkdir(parents=True, exist_ok=True)
-    for nombre, glifo in CARPETAS.items():
-        (d / f"{nombre}.svg").write_text(carpeta(glifo), encoding="utf-8")
-    asegurar_directorio("Aurora", "scalable/places",
-                        "[scalable/places]\nSize=64\nMinSize=25\nMaxSize=1024\nContext=Places\nType=Scalable\n")
+    # carpetas azules en los dos temas (sin esto, en modo oscuro salían los iconos de línea en grande)
+    for tema in ("Aurora", "AuroraOscuro"):
+        d = ICONOS / tema / "scalable" / "places"
+        d.mkdir(parents=True, exist_ok=True)
+        for nombre, glifo in CARPETAS.items():
+            (d / f"{nombre}.svg").write_text(carpeta(glifo), encoding="utf-8")
+        asegurar_directorio(tema, "scalable/places",
+                            "[scalable/places]\nSize=64\nMinSize=25\nMaxSize=1024\nContext=Places\nType=Scalable\n")
     for tema, color in (("Aurora", "#16152b"), ("AuroraOscuro", "#efeffb")):
         dl = ICONOS / tema / "lineas" / "places"
         dl.mkdir(parents=True, exist_ok=True)

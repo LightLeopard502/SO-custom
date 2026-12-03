@@ -4,7 +4,7 @@ Comment=Iconos de Aurora para el modo oscuro (placas oscuras); el resto, como Au
 Inherits=Aurora,Papirus-Dark,breeze-dark,hicolor
 FollowsColorScheme=true
 Example=aurora-files
-Directories=bandeja@2x/status,bandeja/status,scalable/apps,lineas/places,lineas@2x/places
+Directories=bandeja@2x/status,bandeja/status,scalable/apps,scalable/places,lineas/places,lineas@2x/places
 
 [scalable/apps]
 Size=64
@@ -41,4 +41,11 @@ Scale=2
 MinSize=16
 MaxSize=24
 Context=Status
+Type=Scalable
+
+[scalable/places]
+Size=64
+MinSize=25
+MaxSize=1024
+Context=Places
 Type=Scalable
