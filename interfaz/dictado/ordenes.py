@@ -115,19 +115,23 @@ def lanzar(*cmd):
         return False
 
 
+# como la isla: primero Spotify y, si no está abierto, el reproductor que haya
+JUGADOR = ["--player", "spotify,%any"]
+
+
 def musica(que):
-    lanzar("playerctl", *que.split())
+    lanzar("playerctl", *JUGADOR, *que.split())
 
 
 def cancion_tras(que, palabra):
     """Pasa de canción y devuelve «Siguiente · Título — Artista» (lo que suena ahora)."""
-    antes = sh("playerctl", "metadata", "--format", "{{title}}")
+    antes = sh("playerctl", *JUGADOR, "metadata", "--format", "{{title}}")
     musica(que)
     for _ in range(12):
         time.sleep(0.1)
-        ahora = sh("playerctl", "metadata", "--format", "{{title}}")
+        ahora = sh("playerctl", *JUGADOR, "metadata", "--format", "{{title}}")
         if ahora and ahora != antes:
-            artista = sh("playerctl", "metadata", "--format", "{{artist}}")
+            artista = sh("playerctl", *JUGADOR, "metadata", "--format", "{{artist}}")
             return f"{palabra} · {ahora}" + (f" — {artista}" if artista else "")
     return f"{palabra}"
 
@@ -203,9 +207,22 @@ def _app_o_web(objetivo):
 
 
 def _abrir_app(nombre):
+    """Abre la app y devuelve (texto, icono de la app) para la isla."""
     r = control_abrir(nombre)
     if r.startswith("No "):
         raise RuntimeError(r)
+    import control
+    stem = r.replace("Abierta la app ", "").strip()
+    icono, visible = "", nombre
+    for f, _ in control._apps().values():
+        if f.stem == stem:
+            txt = f.read_text(errors="ignore")
+            m = re.search(r"^Icon=(.+)$", txt, re.M)
+            icono = m.group(1).strip() if m else ""
+            m = re.search(r"^Name\[es\]=(.+)$", txt, re.M) or re.search(r"^Name=(.+)$", txt, re.M)
+            visible = m.group(1).strip() if m else nombre
+            break
+    return (f"{visible} abierto", icono)
 
 
 def interpretar(texto):
@@ -236,7 +253,7 @@ def interpretar(texto):
         return Accion(f"Buscando «{busca}» en Spotify", lambda: lanzar("xdg-open", url), "musica")
     if re.search(r"\b(que|cual) (cancion|tema) (es|suena|esta sonando)|como se llama (esta|la) cancion", t):
         def que_suena():
-            tit = sh("playerctl", "metadata", "--format", "{{title}} · {{artist}}")
+            tit = sh("playerctl", *JUGADOR, "metadata", "--format", "{{title}} · {{artist}}")
             if not tit:
                 raise RuntimeError("No está sonando nada")
             return tit
@@ -348,7 +365,11 @@ def hacer(texto, avisar, pedir_permiso, parar=None):
         except Exception as e:
             avisar({"estado": "error", "texto": str(e)[:90] or "No he podido hacerlo"})
             return
-        avisar({"estado": "hecho", "texto": (r if isinstance(r, str) and r else accion.hecho), "icono": accion.icono})
+        app = ""
+        if isinstance(r, tuple):
+            r, app = r
+        avisar({"estado": "hecho", "texto": (r if isinstance(r, str) and r else accion.hecho), "icono": accion.icono,
+                "app": app})
         return
     _con_ia(texto, avisar, pedir_permiso, parar)
 

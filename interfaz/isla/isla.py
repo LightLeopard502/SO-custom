@@ -26,6 +26,21 @@ from pathlib import Path
 # Los controles (play/pausa, siguiente...) van al mismo reproductor.
 JUGADOR = ["--player", "spotify"]
 
+
+def icono_pregunta(pregunta):
+    """Icono de la tarjeta «¿Lo hago?» según lo que se pregunta."""
+    import unicodedata
+    p = "".join(c for c in unicodedata.normalize("NFD", pregunta.lower()) if unicodedata.category(c) != "Mn")
+    if "reinici" in p:
+        return "reiniciar"
+    if "apag" in p or "sesion" in p:
+        return "apagar"
+    if "envi" in p or "mand" in p:
+        return "enviar"
+    if "borr" in p or "papelera" in p or "elimin" in p:
+        return "borrar"
+    return "alerta"
+
 DIR = Path(__file__).resolve().parent
 NOMBRE_SOCKET = f"aurora-isla-{os.getuid()}"
 PAUSA_MAX = 60 * 60   # segundos que una canción en pausa sigue en la isla antes de volver a Auraxia
@@ -190,6 +205,8 @@ def main_isla():
             self._entorno = {}            # clima y hora de otras ciudades
             self._dictado = {}            # dictado por voz (aurora-dictado): escuchando / escribiendo
             self._control = {}            # Auraxia usando el PC (modo «Control del PC»)
+            self._orden = {}              # órdenes por voz (Super+Mayús+D): escuchando / pensando / trabajando
+            self._confirmar = {}          # «¿Apago el ordenador?» de una orden por voz (hasta que respondas)
             self.botones = {}             # id -> función de los botones del aviso actual
             self.ia_completa = ""
             self.ventana = None
@@ -260,6 +277,14 @@ def main_isla():
         def control(self):
             return self._control
 
+        @pyqtProperty("QVariantMap", notify=cambio)
+        def orden(self):
+            return self._orden
+
+        @pyqtProperty("QVariantMap", notify=cambio)
+        def confirmar(self):
+            return self._confirmar
+
         @pyqtProperty(float, notify=cambio)
         def menuFin(self):
             return self._menu_fin
@@ -293,6 +318,12 @@ def main_isla():
                 op("carpeta-descargas", "Abrir Descargas", "bajar")
             elif vista in ("dictado", "dictadoHecho"):
                 op("parar-dictado", "Terminar el dictado", "micro")
+            elif vista in ("orden", "ordenHecha", "ordenConfirmar"):
+                if vista == "ordenConfirmar":
+                    op("orden-no", "Cancelar", "cerrar")
+                else:
+                    op("parar-orden", "Parar", "cerrar")
+                op("abrir-auraxia", "Abrir Auraxia", "auraxia")
             elif vista == "control":
                 op("parar-control", "Parar a Auraxia", "cerrar")
                 op("abrir-auraxia", "Abrir Auraxia", "auraxia")
@@ -360,8 +391,12 @@ def main_isla():
         def _decidir(self):
             # orden de importancia: aviso momentáneo > llamada > Auraxia > descargas y tareas
             # > Foco > música > reposo
-            if self.temporal:
+            if self._confirmar.get("id") and time.time() < self._confirmar.get("hasta", 0):
+                nuevo = "ordenConfirmar"         # una pregunta de seguridad gana a todo
+            elif self.temporal:
                 nuevo = self.temporal
+            elif self._orden.get("estado") in ("escuchando", "pensando", "trabajando"):
+                nuevo = "orden"
             elif self._dictado.get("estado") in ("escuchando", "escribiendo"):
                 nuevo = "dictado"
             elif self._control.get("activo"):
@@ -405,6 +440,21 @@ def main_isla():
                 return
             if que == "ajustes":
                 subprocess.Popen(["aurora-isla", "ajustes"], **nulo)
+                return
+            if que in ("orden-si", "orden-no"):
+                ident = self._confirmar.get("id")
+                if ident:
+                    subprocess.Popen(["aurora-dictado", "permiso", str(ident), "si" if que == "orden-si" else "no"], **nulo)
+                self._confirmar = {}
+                self.cambio.emit()
+                self._decidir()
+                return
+            if que == "parar-orden":
+                subprocess.Popen(["aurora-dictado", "parar-orden"], **nulo)
+                self._orden = {}
+                self._confirmar = {}
+                self.cambio.emit()
+                self._decidir()
                 return
             if que == "parar-dictado":
                 subprocess.Popen(["aurora-dictado", "parar"], **nulo)
@@ -562,6 +612,36 @@ def main_isla():
                     self._dictado = {}
                     self.cambio.emit()
                     self._decidir()
+            elif tipo == "orden":
+                # órdenes por voz (aurora-dictado orden): escuchando → pensando → trabajando → hecho
+                est = m.get("estado")
+                if est == "confirmar":
+                    seg = float(m.get("segundos", 20))
+                    self._confirmar = {"id": int(m.get("id", 0)), "pregunta": m.get("pregunta") or "¿Lo hago?",
+                                       "boton": m.get("boton") or "Sí", "detalle": m.get("detalle") or "",
+                                       "segundos": seg, "desde": time.time(), "hasta": time.time() + seg + 1,
+                                       "icono": icono_pregunta(m.get("pregunta") or "")}
+                    QTimer.singleShot(int(seg * 1000) + 1200, self._decidir)
+                    self._orden = {}
+                elif est in ("escuchando", "pensando", "trabajando"):
+                    self._confirmar = {}
+                    self._orden = {"estado": est, "niveles": m.get("niveles") or [], "seg": int(m.get("seg", 0)),
+                                   "texto": m.get("texto") or ""}
+                elif est in ("hecho", "error"):
+                    self._confirmar = {}
+                    self._orden = {"estado": est, "texto": m.get("texto") or ("Hecho" if est == "hecho" else "No he podido"),
+                                   "icono": m.get("icono") or ("ok" if est == "hecho" else "alerta"),
+                                   "app": m.get("app") or ""}
+                    if m.get("completa"):
+                        self.ia_completa = m["completa"]
+                    self.cambio.emit()
+                    self.temporal_("ordenHecha", 2.4 if est == "hecho" else 3.5)
+                    return
+                else:                               # «nada»: se quita sin más
+                    self._orden = {}
+                    self._confirmar = {}
+                self.cambio.emit()
+                self._decidir()
             elif tipo == "control":
                 # Auraxia usando el PC: la isla lo avisa con «Parar» mientras dure
                 if m.get("estado") == "marcha":
@@ -712,6 +792,23 @@ def main_isla():
 
     # ventana
     motor = QQmlApplicationEngine()
+    # iconos de apps del tema (image://icono/spotify): vectoriales, se dibujan al tamaño que se pide
+    from PyQt6.QtQuick import QQuickImageProvider
+    from PyQt6.QtGui import QIcon, QPixmap
+
+    class Iconos(QQuickImageProvider):
+        def __init__(self):
+            super().__init__(QQuickImageProvider.ImageType.Pixmap)
+
+        def requestPixmap(self, ident, pedido):
+            lado = max(pedido.width(), pedido.height(), 64) if pedido.isValid() else 64
+            nombre = ident.split("?")[0]
+            ico = QIcon(nombre) if nombre.startswith("/") else QIcon.fromTheme(nombre)
+            # sin icono: imagen vacía → la isla pone el círculo de «hecho» en su lugar
+            pm = ico.pixmap(lado, lado) if not ico.isNull() else QPixmap()
+            return pm, pm.size()
+
+    motor.addImageProvider("icono", Iconos())
     # estilo común de Aurora (cristal, colores, deslizadores...): módulo «Aurora»
     for comun in (Path("/usr/local/share/aurora/comun"), DIR.parent / "comun"):
         if (comun / "Aurora" / "qmldir").is_file():
