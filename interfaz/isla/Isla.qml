@@ -177,6 +177,7 @@ Item {
             Behavior on opacity { NumberAnimation { duration: raiz.capa === nombre ? 200 : 110; easing.type: Easing.InOutQuad } }
             Behavior on scale { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
         }
+        // Pastilla o círculo vectorial con suavizado (nítido en la RTX y también sin gráfica)
         component Texto: Text {
             color: "white"; font.family: "Inter"; font.pixelSize: 13; font.weight: Font.Medium
             elide: Text.ElideRight; maximumLineCount: 1
@@ -527,9 +528,9 @@ Item {
                 id: filaDict
                 anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 16; spacing: 10
                 readonly property bool escucha: isla.dictado.estado === "escuchando"
-                Rectangle {
-                    width: 24; height: 24; radius: 12; anchors.verticalCenter: parent.verticalCenter
-                    color: filaDict.escucha ? "#FF453A" : "transparent"
+                Forma {
+                    width: 24; height: 24; anchors.verticalCenter: parent.verticalCenter
+                    relleno: filaDict.escucha ? "#FF453A" : "transparent"
                     Icono { anchors.centerIn: parent; visible: filaDict.escucha; que: "micro"; lado: 14; grosor: 2.2 }
                     // escribiendo: anillo que gira
                     Shape {
@@ -560,7 +561,7 @@ Item {
                             Rectangle {
                                 required property int index
                                 readonly property var nv: isla.dictado.niveles || []
-                                width: 3.5; radius: 1.75; anchors.verticalCenter: parent.verticalCenter
+                                width: 3.5; radius: 1.75; antialiasing: true; anchors.verticalCenter: parent.verticalCenter
                                 height: 4 + 20 * Math.min(1, nv.length ? (nv[index % nv.length] || 0) : 0)
                                 Behavior on height { NumberAnimation { duration: 90; easing.type: Easing.OutQuad } }
                                 gradient: Gradient {
@@ -580,9 +581,8 @@ Item {
         Capa { nombre: "dictadoHecho"
             Row {
                 anchors.centerIn: parent; spacing: 9
-                Rectangle { width: 18; height: 18; radius: 9; anchors.verticalCenter: parent.verticalCenter
-                    gradient: Gradient { orientation: Gradient.Horizontal
-                        GradientStop { position: 0; color: "#3FE0FF" } GradientStop { position: 1; color: "#8B5CFF" } }
+                Forma { width: 18; height: 18; anchors.verticalCenter: parent.verticalCenter
+                    horizontal: true; colores: ["#3FE0FF", "#8B5CFF"]
                     Icono { anchors.centerIn: parent; que: "ok"; lado: 12; grosor: 2.6 } }
                 Texto { anchors.verticalCenter: parent.verticalCenter
                     text: (isla.dictado.palabras || 0) === 0 ? "No he oído nada"
@@ -601,10 +601,10 @@ Item {
                         NumberAnimation { to: 1; duration: 650; easing.type: Easing.InOutSine } } }
                 Texto { width: parent.width - 16 - parar.width - 18; anchors.verticalCenter: parent.verticalCenter
                     text: isla.control.texto || "Auraxia está usando el PC" }
-                Rectangle {
-                    id: parar; width: pararT.implicitWidth + 20; height: 22; radius: 11
+                Forma {
+                    id: parar; width: pararT.implicitWidth + 20; height: 22
                     anchors.verticalCenter: parent.verticalCenter
-                    color: pulsaParar.pressed ? "#5b3fc4" : (hoverParar.hovered ? "#4a3596" : Qt.rgba(165/255, 139/255, 1, 0.22))
+                    relleno: pulsaParar.pressed ? "#5b3fc4" : (hoverParar.hovered ? "#4a3596" : Qt.rgba(165/255, 139/255, 1, 0.22))
                     Texto { id: pararT; anchors.centerIn: parent; text: "Parar"; color: "#d6caff"; font.pixelSize: 12; font.weight: Font.DemiBold }
                     HoverHandler { id: hoverParar }
                     TapHandler { id: pulsaParar; onTapped: isla.accion("parar-control") }

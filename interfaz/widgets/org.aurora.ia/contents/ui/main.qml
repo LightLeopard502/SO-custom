@@ -99,15 +99,11 @@ PlasmoidItem {
                 }
             }
             Item { Layout.fillHeight: true }
-            Rectangle {
+            Forma {
                 implicitWidth: boton.implicitWidth + Kirigami.Units.gridUnit * 1.4
                 implicitHeight: boton.implicitHeight + Kirigami.Units.smallSpacing * 2.5
-                radius: height / 2
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: "#8B5CFF" }
-                    GradientStop { position: 1; color: "#B24CF5" }
-                }
+                horizontal: true
+                colores: ["#8B5CFF", "#B24CF5"]
                 opacity: zonaBoton.pressed ? 0.8 : 1
                 PC3.Label { id: boton; anchors.centerIn: parent; text: "Preguntar  ·  Super+A"; color: "white"; font.weight: Font.DemiBold }
                 MouseArea { id: zonaBoton; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: exe.lanzar("auraxia --mostrar") }

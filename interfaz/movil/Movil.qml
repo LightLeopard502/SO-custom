@@ -80,8 +80,8 @@ Window {
         Behavior on color { ColorAnimation { duration: 150 } }
         Row {
             anchors.fill: parent; anchors.margins: 18; spacing: 16
-            Rectangle { width: 54; height: 54; radius: 15; anchors.verticalCenter: parent.verticalCenter
-                gradient: Gradient { GradientStop { position: 0; color: "#3fe0ff" } GradientStop { position: 1; color: "#8b5cff" } }
+            Forma { width: 54; height: 54; radio: 15; anchors.verticalCenter: parent.verticalCenter
+                colores: ["#3fe0ff", "#8b5cff"]
                 Dibujo { anchors.centerIn: parent; que: op.icono; lado: 28 } }
             Column {
                 width: parent.width - 70 - 20; anchors.verticalCenter: parent.verticalCenter; spacing: 4

@@ -37,15 +37,12 @@ PlasmoidItem {
             Layout.fillWidth: true
             height: 6; radius: 3
             color: Qt.alpha(Kirigami.Theme.textColor, 0.12)
-            Rectangle {
-                width: Math.max(height, parent.width * Math.min(1, valor)); height: parent.height; radius: 3
+            Forma {
+                width: Math.max(height, parent.width * Math.min(1, valor)); height: parent.height
                 Behavior on width { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: "#3FE0FF" }
-                    GradientStop { position: 0.6; color: "#8B5CFF" }
-                    GradientStop { position: 1; color: "#E040FB" }
-                }
+                horizontal: true
+                colores: ["#3FE0FF", "#8B5CFF", "#E040FB"]
+                posiciones: [0, 0.6, 1]
             }
         }
         PC3.Label { text: texto; horizontalAlignment: Text.AlignRight; Layout.preferredWidth: Kirigami.Units.gridUnit * 5.5; font.features: { "tnum": 1 } }
