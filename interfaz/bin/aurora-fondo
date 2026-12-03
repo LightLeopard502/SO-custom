@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""aurora-fondo — fondo de pantalla dinámico de Aurora (cambia con la luz del día)
+
+  aurora-fondo                 pone el fondo que toca ahora (lo usa el temporizador cada 10 min;
+                               entre dos momentos los mezcla poco a poco, sin saltos)
+  aurora-fondo dinamico        activa el fondo dinámico (8 momentos del día, con fundido)
+  aurora-fondo clasico         vuelve al fondo aurora de siempre (día / noche)
+  aurora-fondo estado          dice qué fondo hay y qué momento del día es
+  aurora-fondo forzar          lo vuelve a poner aunque ya estuviera
+  aurora-fondo probar MOMENTO  enseña un momento concreto (1-madrugada ... 8-noche) para verlo
+
+Las horas siguen la salida y la puesta de sol de cada mes (en España): en diciembre anochece
+antes que en junio. También cambia el fondo de la pantalla de bloqueo.
+Configuración: ~/.config/aurora/fondo.conf
+"""
+import datetime as dt
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+CONF = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "aurora" / "fondo.conf"
+ESTADO = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "aurora" / "fondo-actual"
+CARPETAS = [Path("/usr/local/share/aurora/fondo-dinamico"),
+            Path(__file__).resolve().parent.parent / "fondos" / "dinamico"]
+CLASICO = "/usr/local/share/wallpapers/Aurora"
+
+# salida y puesta de sol (hora local, a mediados de cada mes) en el centro de España
+SOL = {1: (8.6, 18.1), 2: (8.25, 18.7), 3: (7.7, 19.2), 4: (7.85, 20.75), 5: (7.1, 21.25), 6: (6.75, 21.75),
+       7: (7.0, 21.7), 8: (7.5, 21.2), 9: (8.0, 20.5), 10: (8.5, 19.7), 11: (8.1, 18.0), 12: (8.55, 17.85)}
+
+
+def leer_conf():
+    conf = {"FONDO": "dinamico"}
+    try:
+        for l in CONF.read_text().splitlines():
+            if "=" in l and not l.lstrip().startswith("#"):
+                k, v = l.split("=", 1)
+                conf[k.strip()] = v.strip()
+    except OSError:
+        pass
+    return conf
+
+
+def guardar_conf(fondo):
+    CONF.parent.mkdir(parents=True, exist_ok=True)
+    CONF.write_text("# Fondo de pantalla: dinamico (cambia con la hora) o clasico (aurora día/noche)\n"
+                    f"FONDO={fondo}\n")
+
+
+def puntos(mes):
+    """Momentos del día en los que el fondo es «puro»; entre dos, se mezclan poco a poco."""
+    sale, pone = SOL[mes]
+    mediodia = (sale + pone) / 2
+    return [
+        (sale - 3.5, "8-noche"),
+        (sale - 1.75, "1-madrugada"),
+        (sale, "2-amanecer"),
+        ((sale + 1 + mediodia - 2) / 2, "3-manana"),
+        (mediodia, "4-mediodia"),
+        ((mediodia + 2 + pone - 1.25) / 2, "5-tarde"),
+        (pone - 0.35, "6-atardecer"),
+        (pone + 1.0, "7-anochecer"),
+        (pone + 2.2, "8-noche"),
+        (sale - 3.5 + 24, "8-noche"),
+    ]
+
+
+def mezcla_ahora(ahora=None):
+    """Devuelve (momento_a, momento_b, t): el fondo de ahora es a mezclado con b en proporción t."""
+    ahora = ahora or dt.datetime.now()
+    pts = puntos(ahora.month)
+    h = ahora.hour + ahora.minute / 60
+    if h < pts[0][0]:
+        h += 24
+    for (t0, a), (t1, b) in zip(pts, pts[1:]):
+        if t0 <= h < t1:
+            t = (h - t0) / (t1 - t0)
+            t = t * t * (3 - 2 * t)          # suave al empezar y al acabar
+            return a, b, round(t, 3)
+    return "8-noche", "8-noche", 0.0
+
+
+def momento(ahora=None):
+    a, b, t = mezcla_ahora(ahora)
+    return a if t < 0.5 else b
+
+
+def carpeta():
+    for c in CARPETAS:
+        if (c / "4-mediodia.jpg").is_file():
+            return c
+    return None
+
+
+def aplicar(ruta, forzar=False):
+    ESTADO.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        if not forzar and ESTADO.read_text().strip() == str(ruta):
+            return True
+    except OSError:
+        pass
+    ok = False
+    # escritorio (Plasma hace el fundido entre la imagen de antes y la nueva)
+    if shutil.which("plasma-apply-wallpaperimage"):
+        r = subprocess.run(["plasma-apply-wallpaperimage", str(ruta)], capture_output=True, text=True)
+        ok = r.returncode == 0
+    # pantalla de bloqueo
+    kw = shutil.which("kwriteconfig6") or shutil.which("kwriteconfig5")
+    if kw:
+        subprocess.run([kw, "--file", "kscreenlockerrc", "--group", "Greeter", "--group", "Wallpaper",
+                        "--group", "org.kde.image", "--group", "General", "--key", "Image",
+                        ("file://" + str(ruta)) if not str(ruta).startswith("file:") else str(ruta)])
+    if ok:
+        ESTADO.write_text(str(ruta))
+    # enlace fijo al fondo de ahora: lo usan el lanzador de apps y la pantalla de apagar
+    enlace = ESTADO.parent / "fondo.jpg"
+    try:
+        enlace.unlink(missing_ok=True)
+        if str(ruta).endswith(".jpg"):
+            enlace.symlink_to(ruta)
+    except OSError:
+        pass
+    return ok
+
+
+def main():
+    a = sys.argv[1:]
+    orden = a[0] if a else "ahora"
+    if orden in ("-h", "--help", "ayuda"):
+        print(__doc__)
+        return 0
+    if orden == "estado":
+        conf = leer_conf()
+        a, b, t = mezcla_ahora()
+        print(f"Fondo: {conf['FONDO']}  ·  ahora: {a} → {b} ({round(t * 100)} %)")
+        return 0
+    if orden == "clasico":
+        guardar_conf("clasico")
+        aplicar(CLASICO, forzar=True)
+        print("Fondo aurora de siempre (día / noche).")
+        return 0
+    if orden == "dinamico":
+        guardar_conf("dinamico")
+        orden = "forzar"
+    c = carpeta()
+    if orden == "probar" and len(a) > 1 and c:
+        return 0 if aplicar(c / f"{a[1]}.jpg", forzar=True) else 1
+    if leer_conf().get("FONDO") != "dinamico":
+        return 0
+    if not c:
+        print("No encuentro las imágenes del fondo dinámico.", file=sys.stderr)
+        return 1
+    return 0 if aplicar(imagen_mezclada(c), forzar=(orden == "forzar")) else 1
+
+
+def imagen_mezclada(c):
+    """Imagen de este momento: mezcla de las dos versiones más cercanas (cambia poco a poco)."""
+    a, b, t = mezcla_ahora()
+    if t <= 0.02 or a == b:
+        return c / f"{a}.jpg"
+    if t >= 0.98:
+        return c / f"{b}.jpg"
+    try:
+        from PIL import Image
+    except ImportError:          # sin Pillow: la más cercana
+        return c / f"{momento()}.jpg"
+    cache = ESTADO.parent / "fondo"
+    cache.mkdir(parents=True, exist_ok=True)
+    nombre = cache / f"{a}_{b}_{int(t * 1000):03d}.jpg"
+    if not nombre.exists():
+        with Image.open(c / f"{a}.jpg") as ia, Image.open(c / f"{b}.jpg") as ib:
+            Image.blend(ia.convert("RGB"), ib.convert("RGB"), t).save(nombre, quality=90)
+        # se borran las mezclas viejas (solo se guarda la actual y la anterior, para el fundido)
+        viejas = sorted(cache.glob("*.jpg"), key=lambda f: f.stat().st_mtime)[:-2]
+        for f in viejas:
+            f.unlink(missing_ok=True)
+    return nombre
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -177,6 +177,7 @@ def main_isla():
             self.botones = {}             # id -> función de los botones del aviso actual
             self.ia_completa = ""
             self.ventana = None
+            self.indicador = None         # indicador de volumen/brillo (indicador.py)
             self.base_musica = False      # hay música (sonando o pausada hace poco)
             self.pausa_desde = 0
             self.descargando = False
@@ -543,7 +544,11 @@ def main_isla():
                 self._volumen = nuevo
                 self.cambio.emit()
                 if mostrar and cambio_real:
-                    self.temporal_("volumen", 1.8)
+                    if self.indicador is not None:
+                        # arriba a la derecha (indicador de Aurora), no en la isla
+                        self.indicador.mostrar("volumen", nuevo["valor"], nuevo["silencio"])
+                    else:
+                        self.temporal_("volumen", 1.8)
 
         # --- descargas (Chrome, Firefox... dejan un archivo temporal mientras descargan)
         def revisar_descargas(self):
@@ -606,9 +611,15 @@ def main_isla():
     app.setApplicationName("Isla de Aurora")
     app.setDesktopFileName("aurora-isla")
     isla = Isla()
+    isla.setParent(app)       # que lo guarde Qt (si no, a veces QML lo ve vacío al arrancar)
 
     # ventana
     motor = QQmlApplicationEngine()
+    # estilo común de Aurora (cristal, colores, deslizadores...): módulo «Aurora»
+    for comun in (Path("/usr/local/share/aurora/comun"), DIR.parent / "comun"):
+        if (comun / "Aurora" / "qmldir").is_file():
+            motor.addImportPath(str(comun))
+            break
     motor.rootContext().setContextProperty("isla", isla)
     motor.rootContext().setContextProperty("enWayland", wayland)
     motor.load(QUrl.fromLocalFile(str(DIR / ("IslaWayland.qml" if wayland else "IslaX11.qml"))))
@@ -618,6 +629,14 @@ def main_isla():
     ventana = motor.rootObjects()[0]
     isla.ventana = ventana
     ventana.show()
+
+    # indicador de volumen y brillo (arriba a la derecha); si fallara, el volumen sale en la isla
+    if activo("VOLUMEN"):
+        try:
+            import indicador
+            isla.indicador = indicador.arrancar(app, motor, isla, wayland, DIR, tema_oscuro_ahora)
+        except Exception as e:
+            print("Indicador de volumen/brillo:", e, file=sys.stderr)
 
     if not wayland:
         # En X11 la ventana va fuera del gestor de ventanas: se centra a mano arriba de la

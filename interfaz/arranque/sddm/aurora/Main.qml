@@ -96,7 +96,7 @@ Rectangle {
                 clip: true
                 Text {
                     anchors.centerIn: parent
-                    visible: foto.status !== Image.Ready
+                    visible: foto.status !== Image.Ready || GraphicsInfo.api === GraphicsInfo.Software
                     text: raiz.nombreVisible.length ? raiz.nombreVisible.charAt(0).toUpperCase() : "?"
                     color: raiz.tinta; font.family: "Inter"; font.pixelSize: 44; font.weight: Font.DemiBold
                 }
@@ -106,7 +106,7 @@ Rectangle {
                     // la cara genérica de SDDM no se usa: se enseña la inicial
                     source: raiz.cara.length && raiz.cara.indexOf("/usr/share/") < 0 ? raiz.cara : ""
                     fillMode: Image.PreserveAspectCrop
-                    visible: status === Image.Ready
+                    visible: status === Image.Ready && GraphicsInfo.api !== GraphicsInfo.Software   // sin gráfica: la inicial
                     layer.enabled: true
                     layer.effect: OpacityMask { maskSource: Rectangle { width: foto.width; height: foto.height; radius: width / 2 } }
                 }

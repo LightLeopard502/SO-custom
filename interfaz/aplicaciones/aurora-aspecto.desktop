@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Aspecto
+Name=Aspecto de Aurora
 Comment=Modo claro u oscuro, estilo de los iconos y comportamiento del dock
 Exec=aurora-aspecto
 Icon=preferences-desktop-color

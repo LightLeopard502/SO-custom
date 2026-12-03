@@ -22,3 +22,4 @@ fi
 touch "$dir/widgets-colocados"
 rm -f "$auto"
 command -v aurora-tema >/dev/null && aurora-tema forzar || true
+command -v aurora-fondo >/dev/null && aurora-fondo forzar || true

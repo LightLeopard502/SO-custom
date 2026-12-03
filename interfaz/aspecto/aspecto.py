@@ -4,6 +4,7 @@
   - Modo claro, oscuro o automático (y a qué hora cambia)        -> aurora-tema
   - Estilo de los iconos: color, tintado (con su color) o cristal  -> aurora-iconos
   - Cómo se comporta el dock                                       -> aurora-dock
+  - Fondo dinámico (cambia con la luz del día) o el clásico         -> aurora-fondo
 
 Se abre desde Aplicaciones («Aspecto»), desde el buscador o con: aurora-aspecto
 """
@@ -20,6 +21,7 @@ DIR = Path(__file__).resolve().parent
 CONF = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "aurora"
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "aurora" / "aspecto"
 FONDOS = [Path("/usr/local/share/wallpapers/Aurora/contents"), DIR.parent / "fondos/Aurora/contents"]
+DINAMICO = [Path("/usr/local/share/aurora/fondo-dinamico"), DIR.parent / "fondos/dinamico"]
 MUESTRA = ["aurora-files", "aurora-web", "aurora-music", "aurora-settings"]   # iconos de la vista previa
 
 
@@ -63,6 +65,25 @@ def fondo(oscuro):
     return ""
 
 
+def miniatura(nombre):
+    """Miniatura (480 px) de una imagen del fondo dinámico, para que la ventana abra rápido."""
+    for d in DINAMICO:
+        f = d / f"{nombre}.jpg"
+        if f.is_file():
+            try:
+                from PIL import Image
+                CACHE.mkdir(parents=True, exist_ok=True)
+                m = CACHE / f"fondo-{nombre}.jpg"
+                if not m.exists() or m.stat().st_mtime < f.stat().st_mtime:
+                    with Image.open(f) as im:
+                        im.thumbnail((480, 270))
+                        im.save(m, quality=88)
+                return m.as_uri()
+            except Exception:  # noqa: BLE001  (sin Pillow: la imagen grande)
+                return f.as_uri()
+    return ""
+
+
 def main():
     from PyQt6.QtCore import QObject, QTimer, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
     from PyQt6.QtGui import QGuiApplication, QIcon
@@ -89,6 +110,7 @@ def main():
             self._estilo = i["ESTILO"] if i["ESTILO"] in ("normal", "tintado", "cristal") else "normal"
             self._color = i["COLOR"].upper()
             self._dock = leer_conf("dock.conf", {"MODO": "inteligente"})["MODO"]
+            self._fondo = leer_conf("fondo.conf", {"FONDO": "dinamico"})["FONDO"]
             self._oscuro = self._esta_oscuro()
 
         @staticmethod
@@ -173,11 +195,24 @@ def main():
                 return [{"nombre": k, "hex": v} for k, v in self._mod.COLORES.items()]
             return []
 
-        @pyqtProperty(str, constant=True)
-        def fondoClaro(self): return fondo(False)
+        @pyqtProperty(str, notify=cambiado)
+        def fondo(self): return self._fondo
+
+        @pyqtProperty("QVariantList", constant=True)
+        def momentos(self):
+            """4 momentos del fondo dinámico para la vista previa (amanecer, mediodía, atardecer, noche)."""
+            return [miniatura(n) for n in ("2-amanecer", "4-mediodia", "6-atardecer", "8-noche")]
+
+        @pyqtProperty(str, notify=cambiado)
+        def fondoClaro(self):
+            return (miniatura("4-mediodia") if self._fondo == "dinamico" else "") or fondo(False)
+
+        @pyqtProperty(str, notify=cambiado)
+        def fondoOscuro(self):
+            return (miniatura("8-noche") if self._fondo == "dinamico" else "") or fondo(True)
 
         @pyqtProperty(str, constant=True)
-        def fondoOscuro(self): return fondo(True)
+        def fondoClasico(self): return fondo(False)
 
         # --- acciones ------------------------------------------------------------------
         @pyqtSlot(str)
@@ -234,17 +269,30 @@ def main():
                     f"ESTILO={c['ESTILO']}\nCOLOR={self._color}\n")
 
         @pyqtSlot(str)
+        def ponerFondo(self, m):
+            if m == self._fondo:
+                return
+            self._fondo = m
+            self.cambiado.emit()
+            self._lanzar("aurora-fondo", m)
+
+        @pyqtSlot(str)
         def ponerDock(self, m):
             self._dock = m
             self.cambiado.emit()
             self._lanzar("aurora-dock", m)
 
     app = QGuiApplication(sys.argv)
-    app.setApplicationName("Aspecto")
+    app.setApplicationName("Aspecto de Aurora")
     app.setDesktopFileName("aurora-aspecto")
     app.setWindowIcon(QIcon.fromTheme("preferences-desktop-theme"))
     aspecto = Aspecto()
+    aspecto.setParent(app)    # que lo guarde Qt (si no, a veces QML lo ve vacío al arrancar)
     motor = QQmlApplicationEngine()
+    for comun in (Path("/usr/local/share/aurora/comun"), DIR.parent / "comun"):   # estilo común de Aurora
+        if (comun / "Aurora" / "qmldir").is_file():
+            motor.addImportPath(str(comun))
+            break
     motor.rootContext().setContextProperty("aspecto", aspecto)
     motor.load(QUrl.fromLocalFile(str(DIR / "Aspecto.qml")))
     if not motor.rootObjects():

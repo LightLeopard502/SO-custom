@@ -537,6 +537,10 @@ def principal(oculto, primera=""):
 
         @pyqtProperty(str, notify=cambioFondo)
         def fondo(self):
+            # fondo dinámico: el que se ve ahora en el escritorio (enlace que mantiene aurora-fondo)
+            actual = Path.home() / ".cache/aurora/fondo.jpg"
+            if actual.exists():
+                return "file://" + str(actual.resolve())
             for carpeta in (["images_dark", "images"] if self.oscuro else ["images"]):
                 for f in sorted((FONDOS / carpeta).glob("*.jpg"), reverse=True):
                     return "file://" + str(f)
@@ -746,6 +750,7 @@ def principal(oculto, primera=""):
             self.cambioArchivos.emit()
 
     lanzador = Lanzador()
+    lanzador.setParent(app)   # que lo guarde Qt (si no, a veces QML lo ve vacío al arrancar)
     motor = QQmlApplicationEngine()
     iconos = Iconos()       # guardado en una variable: si Python lo borra, los iconos no salen
     motor.addImageProvider("icono", iconos)

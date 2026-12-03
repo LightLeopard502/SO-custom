@@ -102,6 +102,34 @@ interfaz/
 └── systemd/        ← temporizador del modo claro/oscuro automático
 ```
 
+## Novedades (3-dic): pulido final
+
+- **Fondo dinámico**: un paisaje propio de Aurora (cumbre nevada y lago) en 8 momentos del día
+  (madrugada, amanecer, mañana, mediodía, tarde, atardecer, anochecer y noche con aurora boreal).
+  Cada 10 minutos `aurora-fondo` mezcla un poco la versión actual con la siguiente, así que la luz
+  cambia poco a poco, sin saltos. Las horas siguen la salida y la puesta de sol de cada mes.
+  Se elige en **Aspecto de Aurora → Fondo de pantalla** (Dinámico / Clásico) o con
+  `aurora-fondo dinamico | clasico | estado`. Las imágenes salen de
+  `interfaz/herramientas/generar-fondo-dinamico.py` (todo procedural, sin fotos de nadie).
+- **Indicador de volumen y brillo**: una tarjeta de cristal pequeña arriba a la derecha, debajo de la
+  barra, con un deslizador fino. Sale al cambiar el volumen o el brillo (teclas, rueda, otra app) y se
+  va sola; el volumen se puede mover con el ratón. El indicador de Plasma (abajo en el centro) se apaga.
+  Lo lleva la isla (`interfaz/isla/indicador.py`); se quita en `aurora-isla ajustes` → Volumen.
+- **Pantalla de bloqueo**: reloj de Aurora (fecha arriba y hora grande con la letra Sora) y el mismo
+  fondo que el escritorio. `aurora-bloqueo sincronizar | quitar | probar`. Se rehace sola después de
+  cada actualización de Kubuntu; si Plasma cambiara su pantalla de bloqueo, se deja la de Plasma.
+- **Cristal y controles coherentes**: un estilo común (`interfaz/comun/Aurora`: colores, cristal,
+  radios, interruptores, deslizadores, botones y animaciones) que usan Aspecto, el indicador y el
+  lanzador; el centro de control, Auraxia y los widgets usan los mismos valores.
+- **Animaciones**: abrir y cerrar ventanas con zoom suave, minimizar con la lámpara mágica y fondo
+  oscurecido cuando una ventana pide contraseña. Las de Aurora usan las mismas duraciones y curvas.
+- **Lanzador de apps**: «Todas» enseña una fila de frecuentes y debajo todas las apps por orden
+  alfabético en una cuadrícula llena (sin huecos); las categorías se ven con los filtros de arriba.
+- **Máquinas virtuales**: en una máquina virtual (o sin aceleración 3D) se quitan el desenfoque y
+  las animaciones largas, y el lanzador, Aspecto y la pantalla de apagar usan una versión sin
+  efectos especiales que se ve bien igual (antes alguna parte podía salir en blanco).
+- Letra **Sora** incluida (títulos y reloj), ventana renombrada a **Aspecto de Aurora**.
+
 ## Novedades (2-dic, noche 2): dock con lupa y Centro de control
 
 - **Dock nuevo** (widget `org.aurora.dock`): lupa al pasar el ratón (el icono crece ~1,9 veces y los vecinos en curva suave), nombre en una etiqueta de cristal, rebote al abrir una app, punto bajo las abiertas, arrastrar para reordenar y clic derecho (nueva ventana, mantener/quitar del Dock, salir). Tiempos medidos fotograma a fotograma en un vídeo del Mac: la lupa entra en ~80 ms y sale en ~110 ms (curva ease-in-out); la etiqueta sale al instante y se va con un fundido de ~100 ms.

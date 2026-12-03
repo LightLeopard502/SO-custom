@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Window
 import QtQuick.Effects
+import Aurora
 
 // Ventana «Aspecto» de Aurora: modo claro/oscuro, estilo de iconos y dock, sin terminal.
 Window {
@@ -8,16 +9,19 @@ Window {
     width: 820; height: 1000
     minimumWidth: 700; minimumHeight: 560
     visible: true
-    title: "Aspecto"
+    title: "Aspecto de Aurora"
 
+    // colores del estilo común de Aurora (los mismos que el centro de control y el indicador)
     readonly property bool o: aspecto.oscuro
-    readonly property color cFondo: o ? "#16151F" : "#F3F3F8"
+    readonly property bool sinGrafica: GraphicsInfo.api === GraphicsInfo.Software
+    Binding { target: Estilo; property: "oscuro"; value: aspecto.oscuro }
+    readonly property color cFondo: Estilo.fondo
     readonly property color cTarjeta: o ? Qt.rgba(1, 1, 1, 0.05) : "#FFFFFF"
-    readonly property color cBorde: o ? Qt.rgba(1, 1, 1, 0.09) : Qt.rgba(0, 0, 0, 0.08)
-    readonly property color cTexto: o ? "#F2F2FA" : "#17172A"
-    readonly property color cSuave: o ? "#9C9CB8" : "#6A6A82"
-    readonly property color cAcento: o ? "#A58BFF" : "#7B4DFF"
-    readonly property color cHover: o ? Qt.rgba(1, 1, 1, 0.06) : Qt.rgba(0, 0, 0, 0.04)
+    readonly property color cBorde: Estilo.borde
+    readonly property color cTexto: Estilo.texto
+    readonly property color cSuave: Estilo.suave
+    readonly property color cAcento: Estilo.acento
+    readonly property color cHover: Estilo.hover
     color: cFondo
     Behavior on color { ColorAnimation { duration: 300 } }
 
@@ -30,7 +34,7 @@ Window {
     component Seccion: Rectangle {
         default property alias contenido: col.data
         width: parent.width; height: col.implicitHeight + 40
-        radius: 18; color: ventana.cTarjeta; border.color: ventana.cBorde
+        radius: Estilo.radioTarjeta; color: ventana.cTarjeta; border.color: ventana.cBorde
         Column { id: col; x: 20; y: 20; width: parent.width - 40; spacing: 14 }
     }
 
@@ -48,10 +52,17 @@ Window {
             width: parent.width; height: 118; radius: 14; clip: true
             color: "transparent"
             border.width: 0
-            layer.enabled: true
+            // esquinas redondeadas con máscara si hay gráfica; sin gráfica (máquina virtual) se tapan
+            // las esquinas con un marco del color de la tarjeta, que también queda bien
+            layer.enabled: !ventana.sinGrafica
             layer.effect: MultiEffect {
                 maskEnabled: true; maskSource: mascara
             }
+        }
+        Rectangle {
+            visible: ventana.sinGrafica
+            x: -8; y: -8; width: marco.width + 16; height: marco.height + 16; radius: 22
+            color: "transparent"; border.width: 8; border.color: ventana.cTarjeta
         }
         Item {
             id: mascara; visible: false; layer.enabled: true
@@ -134,7 +145,7 @@ Window {
                 }
                 Column {
                     anchors.verticalCenter: parent.verticalCenter; spacing: 2
-                    Text { text: "Aspecto"; color: ventana.cTexto; font.family: "Sora"; font.pixelSize: 24; font.weight: Font.DemiBold }
+                    Text { text: "Aspecto de Aurora"; color: ventana.cTexto; font.family: "Sora"; font.pixelSize: 24; font.weight: Font.DemiBold }
                     Nota { text: "Cómo se ve Aurora. Los cambios se aplican al momento." }
                 }
             }
@@ -246,6 +257,48 @@ Window {
                 }
             }
 
+            // ---------- Fondo ----------
+            Seccion {
+                Titulo { text: "Fondo de pantalla" }
+                Row {
+                    spacing: 24
+                    Opcion {
+                        nombre: "Dinámico"; detalle: "La luz cambia con la hora"
+                        elegida: aspecto.fondo === "dinamico"; onElegir: aspecto.ponerFondo("dinamico")
+                        // 4 franjas: amanecer, mediodía, atardecer y noche
+                        Row {
+                            anchors.fill: parent
+                            Repeater {
+                                model: aspecto.momentos
+                                Item {
+                                    required property string modelData
+                                    required property int index
+                                    width: parent.width / 4; height: parent.height; clip: true
+                                    Image {
+                                        x: -index * parent.width; width: parent.width * 4; height: parent.height
+                                        fillMode: Image.PreserveAspectCrop; asynchronous: true
+                                        source: parent.modelData; sourceSize.width: 480
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Opcion {
+                        nombre: "Clásico"; detalle: "Aurora boreal, de día y de noche"
+                        elegida: aspecto.fondo !== "dinamico"; onElegir: aspecto.ponerFondo("clasico")
+                        Image {
+                            anchors.fill: parent; fillMode: Image.PreserveAspectCrop; asynchronous: true
+                            source: aspecto.fondoClasico; sourceSize.width: 400
+                        }
+                    }
+                }
+                Nota {
+                    width: parent.width
+                    visible: aspecto.fondo === "dinamico"
+                    text: "Un paisaje de Aurora que pasa poco a poco del amanecer a la noche (y con aurora boreal de madrugada). También se ve en la pantalla de bloqueo."
+                }
+            }
+
             // ---------- Dock ----------
             Seccion {
                 Titulo { text: "Dock" }
@@ -295,7 +348,7 @@ Window {
 
             Nota {
                 width: parent.width
-                text: "También desde la terminal: aurora-tema, aurora-iconos y aurora-dock."
+                text: "También desde la terminal: aurora-tema, aurora-iconos, aurora-fondo y aurora-dock."
                 horizontalAlignment: Text.AlignHCenter
             }
         }

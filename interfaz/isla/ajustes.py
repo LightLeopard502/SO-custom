@@ -15,7 +15,7 @@ WA_APP = Path("/usr/local/share/applications/aurora-whatsapp.desktop")
 OPCIONES = [
     ("MOSTRAR_SIEMPRE", "Isla siempre visible (aunque no pase nada)"),
     ("MUSICA", "Música que suena (Spotify, Chrome, VLC...)"),
-    ("VOLUMEN", "Volumen al cambiarlo"),
+    ("VOLUMEN", "Volumen y brillo al cambiarlos (arriba a la derecha)"),
     ("WHATSAPP", "Mensajes de WhatsApp"),
     ("LLAMADAS", "Llamada de WhatsApp en curso"),
     ("IA", "Auraxia pensando y su respuesta (con botón Copiar)"),

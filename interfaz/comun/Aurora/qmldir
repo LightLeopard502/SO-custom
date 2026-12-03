@@ -1,0 +1,7 @@
+module Aurora
+singleton Estilo 1.0 Estilo.qml
+Cristal 1.0 Cristal.qml
+Interruptor 1.0 Interruptor.qml
+Conmutador 1.0 Conmutador.qml
+Deslizador 1.0 Deslizador.qml
+Boton 1.0 Boton.qml

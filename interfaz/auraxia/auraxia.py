@@ -367,10 +367,10 @@ class Auraxia(QWidget):
 
     def _estilo(self):
         o = self.oscuro
-        texto = "#efeffb" if o else "#16152b"
+        texto = "#F2F2FA" if o else "#1D1D2B"     # colores del estilo común de Aurora
         suave = "#9a9ac0" if o else "#5f5f7e"
         caja = "rgba(255,255,255,0.06)" if o else "rgba(255,255,255,0.75)"
-        borde = "rgba(255,255,255,0.12)" if o else "rgba(40,20,120,0.12)"
+        borde = "rgba(255,255,255,0.10)" if o else "rgba(0,0,0,0.07)"
         acento = "#a58bff" if o else "#7b4dff"
         self.setStyleSheet(f"""
             QWidget {{ color:{texto}; font-family:'Inter','Noto Sans',sans-serif; font-size:14px; }}
@@ -393,7 +393,7 @@ class Auraxia(QWidget):
         """Fondo de Aurora con un velo de color muy suave (cian → magenta) y una línea de luz arriba.
         Las esquinas redondeadas y la sombra las pone el sistema, como en cualquier ventana."""
         p = QPainter(self)
-        fondo = QColor(22, 22, 38) if self.oscuro else QColor(250, 250, 253)
+        fondo = QColor(22, 21, 42) if self.oscuro else QColor(250, 250, 253)
         p.fillRect(self.rect(), fondo)
         brillo = QLinearGradient(0, 0, self.width(), self.height())
         brillo.setColorAt(0, QColor(63, 224, 255, 20 if self.oscuro else 14))

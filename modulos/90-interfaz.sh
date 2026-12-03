@@ -228,6 +228,9 @@ _aurora_copia_seguridad() {
 # Vuelve a dejar el escritorio como estaba antes de instalar Aurora.
 cd "$(dirname "$0")" || exit 1
 systemctl --user disable --now aurora-tema.timer 2>/dev/null
+systemctl --user disable --now aurora-fondo.timer 2>/dev/null
+sudo rm -f /etc/apt/apt.conf.d/99-aurora-bloqueo; sudo /usr/local/bin/aurora-bloqueo quitar 2>/dev/null
+kwriteconfig6 --file plasmarc --group OSD --key Enabled true
 rm -f "$HOME/.config/autostart/aurora-isla.desktop"; aurora-isla salir 2>/dev/null
 rm -f "$HOME/.config/autostart/aurora-apps-inicio.desktop"; aurora-apps salir 2>/dev/null
 rm -f "$HOME/.config/autostart/aurora-whatsapp.desktop"
@@ -278,7 +281,8 @@ modulo_interfaz() {
                  python3-pyqt6 python3-venv kdialog libnotify-bin xdg-utils git fonts-noto-color-emoji \
                  python3-pyqt6.qtqml python3-pyqt6.qtquick qml6-module-org-kde-layershell \
                  qml6-module-qtquick-shapes playerctl pulseaudio-utils xdg-user-dirs \
-                 pipewire-bin upower wl-clipboard python3-icalendar python3-dateutil
+                 pipewire-bin upower wl-clipboard python3-icalendar python3-dateutil \
+                 python3-pil dbus-bin qml6-module-qtcore qml6-module-qtquick-effects
 
     # 2) Archivos de Aurora en el sistema (para todos los usuarios del PC)
     info "Copiando temas, iconos, fondo, widgets y Auraxia..."
@@ -290,6 +294,14 @@ modulo_interfaz() {
     _aurora_copiar_dir "$AURORA_SRC/movil" "$AURORA_DST/movil"
     _aurora_copiar_dir "$AURORA_SRC/apps" "$AURORA_DST/apps"
     _aurora_copiar_dir "$AURORA_SRC/aspecto" "$AURORA_DST/aspecto"
+    # estilo común (cristal, colores, interruptores, deslizadores) que usan todas las ventanas de Aurora
+    _aurora_copiar_dir "$AURORA_SRC/comun" "$AURORA_DST/comun"
+    # letra Sora (títulos y reloj; licencia libre OFL) para todo el sistema
+    _aurora_copiar_dir "$AURORA_SRC/fuentes" /usr/local/share/fonts/aurora
+    ejecutar sudo fc-cache -f /usr/local/share/fonts/aurora >/dev/null 2>&1 || true
+    _aurora_copiar_dir "$AURORA_SRC/bloqueo" "$AURORA_DST/bloqueo"
+    # fondo dinámico: el paisaje de Aurora en 8 momentos del día (aurora-fondo los va mezclando)
+    _aurora_copiar_dir "$AURORA_SRC/fondos/dinamico" "$AURORA_DST/fondo-dinamico"
     # Iconos vectoriales (SVG): nítidos a cualquier tamaño. «AuroraOscuro» = placas oscuras para el modo oscuro
     _aurora_copiar_dir "$AURORA_SRC/iconos/Aurora" /usr/local/share/icons/Aurora
     _aurora_copiar_dir "$AURORA_SRC/iconos/AuroraOscuro" /usr/local/share/icons/AuroraOscuro
@@ -382,9 +394,26 @@ FIN
     _kw --file kwinrc --group Plugins --key squashEnabled false
     # Alt+Tab como en Windows (cuadrícula con miniaturas)
     _kw --file kwinrc --group TabBox --key LayoutName "thumbnail_grid"
+    # Animaciones de ventanas, todas de la misma familia: abrir/cerrar con zoom suave (scale),
+    # minimizar con la «lámpara mágica» y oscurecer el fondo cuando una ventana pide la contraseña
+    _kw --file kwinrc --group Plugins --key scaleEnabled true
+    _kw --file kwinrc --group Plugins --key glideEnabled false
+    _kw --file kwinrc --group Plugins --key fadeEnabled false
+    _kw --file kwinrc --group Plugins --key dimscreenEnabled true
+    _kw --file kwinrc --group Effect-magiclamp --key AnimationDuration 300
     # Arrastrar una ventana al borde la coloca en media pantalla / maximiza (como Windows)
     _kw --file kwinrc --group Windows --key ElectricBorderMaximize true
     _kw --file kwinrc --group Windows --key ElectricBorderTiling true
+
+    # 6a) Máquina virtual (o PC sin aceleración gráfica): efectos más ligeros para que vaya fluido.
+    #     El desenfoque detrás de menús y paneles es lo que más cuesta sin gráfica de verdad.
+    if systemd-detect-virt --vm --quiet 2>/dev/null; then
+        info "Máquina virtual detectada: efectos ligeros (sin desenfoque y animaciones más cortas)."
+        _kw --file kwinrc --group Plugins --key blurEnabled false
+        _kw --file kwinrc --group Plugins --key magiclampEnabled false
+        _kw --file kdeglobals --group KDE --key AnimationDurationFactor 0.5
+        _kw --file breezerc --group Style --key MenuOpacity 100
+    fi
 
     # 6b) Esquinas redondeadas en TODAS las ventanas (también Chrome, VS Code, Claude...)
     #     Efecto «Rounded Corners» de KWin, del repositorio de su autor (se actualiza con Kubuntu)
@@ -415,7 +444,7 @@ FIN
     _kw --file kdeglobals --group KDE --key AutomaticLookAndFeel true
 
     # 6e) Menús de clic derecho y desplegables translúcidos (con desenfoque detrás, como en Mac)
-    _kw --file breezerc --group Style --key MenuOpacity 82
+    systemd-detect-virt --vm --quiet 2>/dev/null || _kw --file breezerc --group Style --key MenuOpacity 82
     # Menú del clic derecho en el escritorio más simple (como en Mac): se quitan las opciones técnicas.
     # Se deja «Entrar en el modo de edición»: desde ahí se mueven, añaden y quitan los widgets.
     # OJO: si existe el grupo [ActionPlugins][0], Plasma ya no pone sus valores de fábrica, así que
@@ -595,9 +624,38 @@ FIN
     if [[ "${AURORA_WHATSAPP_INICIO:-0}" == "1" ]]; then
         ejecutar cp "$AURORA_SRC/aplicaciones/aurora-whatsapp.desktop" "$HOME/.config/autostart/aurora-whatsapp.desktop"
     fi
-    # El volumen ya lo enseña la isla: se quita el aviso de volumen de Plasma para que no salga doble
+    # Volumen y brillo: los enseña el indicador de Aurora (arriba a la derecha, lo lleva la isla).
+    # Se apaga el indicador de Plasma (el del centro de abajo) para que no salgan dos.
     _kw --file plasmaparc --group General --key VolumeOsd false
     _kw --file plasmaparc --group General --key MuteOsd false
+    _kw --file plasmarc --group OSD --key Enabled false
+
+    # 12b) Fondo dinámico (la luz del paisaje cambia poco a poco con la hora del día)
+    info "Fondo dinámico..."
+    ejecutar install -m 0644 "$AURORA_SRC"/systemd/aurora-fondo.{service,timer} "$HOME/.config/systemd/user/"
+    if [[ "${MODO_SIMULAR:-0}" == "0" && ! -f "$HOME/.config/aurora/fondo.conf" ]]; then
+        mkdir -p "$HOME/.config/aurora"
+        printf '# Fondo de pantalla: dinamico (cambia con la hora) o clasico (aurora día/noche)\nFONDO=dinamico\n' \
+            >"$HOME/.config/aurora/fondo.conf"
+    fi
+    if systemctl --user show-environment >/dev/null 2>&1; then
+        ejecutar systemctl --user daemon-reload
+        ejecutar systemctl --user enable --now aurora-fondo.timer || true
+    else
+        ejecutar install -d "$HOME/.config/systemd/user/timers.target.wants"
+        ejecutar ln -sf "$HOME/.config/systemd/user/aurora-fondo.timer" "$HOME/.config/systemd/user/timers.target.wants/aurora-fondo.timer"
+    fi
+
+    # 12c) Pantalla de bloqueo: reloj de Aurora (y el mismo fondo que el escritorio)
+    info "Pantalla de bloqueo de Aurora..."
+    ejecutar sudo /usr/local/bin/aurora-bloqueo sincronizar || aviso "No se pudo poner el reloj de Aurora en la pantalla de bloqueo."
+    if [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
+        ejecutar "crear /etc/apt/apt.conf.d/99-aurora-bloqueo (rehace la pantalla de bloqueo tras cada actualización)"
+    else
+        printf '%s\n' '// Aurora: tras actualizar Kubuntu, rehace la pantalla de bloqueo con el reloj de Aurora' \
+            'DPkg::Post-Invoke { "if [ -x /usr/local/bin/aurora-bloqueo ]; then /usr/local/bin/aurora-bloqueo sincronizar >/dev/null 2>&1 || true; fi"; };' \
+            | sudo tee /etc/apt/apt.conf.d/99-aurora-bloqueo >/dev/null
+    fi
 
     # 13) Encendido, inicio de sesión y pantalla de carga
     _aurora_arranque
@@ -606,6 +664,9 @@ FIN
     # (si el usuario eligió iconos tintados o de cristal, se rehacen con los iconos nuevos)
     ejecutar /usr/local/bin/aurora-iconos generar || true
     ejecutar /usr/local/bin/aurora-tema forzar || true
+    if [[ "${MODO_SIMULAR:-0}" == "0" ]] && qdbus6 org.kde.plasmashell /PlasmaShell >/dev/null 2>&1; then
+        /usr/local/bin/aurora-fondo forzar >/dev/null 2>&1 || true
+    fi
     ejecutar qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
 
     # La isla se arranca al final, cuando la barra y las ventanas ya se han recolocado
