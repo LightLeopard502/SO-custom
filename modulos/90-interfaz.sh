@@ -37,7 +37,7 @@ _aurora_copiar_dir() {
 _aurora_estilo_ventanas() {
     info "Menús y ventanas con el estilo de Aurora..."
     local t
-    for t in Aurora AuroraDark; do
+    for t in Aurora AuroraDark AuroraEscritorio AuroraEscritorioDark; do
         # Kvantum solo busca sus temas en /usr/share/Kvantum (o en la carpeta de cada usuario)
         _aurora_copiar_dir "$AURORA_SRC/kvantum/$t" "/usr/share/Kvantum/$t"
     done
@@ -516,6 +516,11 @@ FIN
     #     globales y aurora-tema). Sin Kvantum instalado se queda el estilo de KDE.
     if [[ -d /usr/share/Kvantum/Aurora ]] || [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
         _kw --file "$HOME/.config/Kvantum/kvantum.kvconfig" --group General --key theme "Aurora"
+        # el menú del clic derecho del escritorio (plasmashell) no puede ser transparente: su propio
+        # tema, sin sombra (si no, sale un recuadro oscuro alrededor)
+        if [[ -d /usr/share/Kvantum/AuroraEscritorio ]] || [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
+            _kw --file "$HOME/.config/Kvantum/kvantum.kvconfig" --group Applications --key AuroraEscritorio "plasmashell"
+        fi
         if /usr/local/bin/aurora-tema estado 2>/dev/null | grep -q "^Ahora: oscuro"; then
             _kw --file kdeglobals --group KDE --key widgetStyle "kvantum-dark"
         else
