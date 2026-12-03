@@ -859,22 +859,28 @@ Item {
             }
         }
 
+        // volumen (o brillo, si se mueve desde el Centro de control)
         Capa { nombre: "volumen"
             Row {
+                id: filaNivel
                 anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 10
+                readonly property bool brillo: isla.nivel.que === "brillo"
+                readonly property bool mudo: isla.nivel.que !== "brillo" && isla.volumen.silencio === true
+                readonly property int valor: brillo ? (isla.nivel.valor || 0) : (isla.volumen.valor || 0)
                 Item { width: 15; height: 15; anchors.verticalCenter: parent.verticalCenter
-                    opacity: isla.volumen.silencio ? 0.4 : 1
-                    Icono { que: "volumen"; lado: 15 }
-                    Icono { que: "ondasVol"; lado: 15; visible: !isla.volumen.silencio } }
-                Rectangle {
-                    width: parent.width - 15 - 38 - 20; height: 5; radius: 2.5; color: Qt.rgba(1, 1, 1, 0.2)
+                    opacity: filaNivel.mudo ? 0.4 : 1
+                    Icono { que: filaNivel.brillo ? "sol" : "volumen"; lado: 15; grosor: filaNivel.brillo ? 1.8 : 2 }
+                    Icono { que: "ondasVol"; lado: 15; visible: !filaNivel.brillo && !filaNivel.mudo } }
+                Forma {
+                    width: parent.width - 15 - 38 - 20; height: 5; radio: 2.5; relleno: Qt.rgba(1, 1, 1, 0.2)
                     anchors.verticalCenter: parent.verticalCenter
-                    Rectangle { height: parent.height; radius: 2.5; color: isla.volumen.silencio ? "#6b6b85" : "white"
-                        width: parent.width * Math.min(1, (isla.volumen.valor || 0) / 100)
+                    Forma { height: parent.height; radio: 2.5; relleno: filaNivel.mudo ? "#6b6b85" : "white"
+                        width: Math.max(5, parent.width * Math.min(1, filaNivel.valor / 100))
                         Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } } }
                 }
                 Texto { width: 28; horizontalAlignment: Text.AlignRight; anchors.verticalCenter: parent.verticalCenter
-                    text: isla.volumen.silencio ? "—" : (isla.volumen.valor || 0) }
+                    font.features: { "tnum": 1 }
+                    text: filaNivel.mudo ? "—" : filaNivel.valor }
             }
         }
 

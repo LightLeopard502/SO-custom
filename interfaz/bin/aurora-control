@@ -37,6 +37,21 @@ def lanzar(*orden):
         pass
 
 
+def avisar_isla(m):
+    """Enseña el cambio en la isla del centro (con el Centro de control abierto, el indicador de
+    arriba a la derecha queda tapado por el propio panel). Sin isla en marcha no pasa nada."""
+    import socket
+    import tempfile
+    ruta = os.path.join(tempfile.gettempdir(), f"aurora-isla-{os.getuid()}")
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+            s.settimeout(0.3)
+            s.connect(ruta)
+            s.sendall((json.dumps(m, ensure_ascii=False) + "\n").encode())
+    except OSError:
+        pass
+
+
 # --- sonido ----------------------------------------------------------------------------------
 def volumen():
     s = sh("wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@")
@@ -206,13 +221,19 @@ def main():
     if orden == "estado":
         print(json.dumps(estado(), ensure_ascii=False))
     elif orden == "volumen" and len(a) > 1:
-        poner_volumen(a[1])
+        v = max(0, min(100, int(float(a[1]))))
+        avisar_isla({"tipo": "nivel", "que": "volumen", "valor": v, "silencio": False})
+        poner_volumen(v)
     elif orden == "mudo":
         mudo()
+        v, silencio = volumen()
+        avisar_isla({"tipo": "nivel", "que": "volumen", "valor": v, "silencio": silencio})
     elif orden == "salida" and len(a) > 1:
         poner_salida(a[1])
     elif orden == "brillo" and len(a) > 1:
-        poner_brillo(a[1])
+        v = max(1, min(100, int(float(a[1]))))
+        avisar_isla({"tipo": "nivel", "que": "brillo", "valor": v})
+        poner_brillo(v)
     elif orden == "wifi":
         sh("nmcli", "radio", "wifi", "off" if red()["wifi"] else "on", t=5)
     elif orden == "bluetooth":

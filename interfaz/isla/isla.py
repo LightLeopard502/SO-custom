@@ -206,6 +206,8 @@ def main_isla():
             self._dictado = {}            # dictado por voz (aurora-dictado): escuchando / escribiendo
             self._control = {}            # Auraxia usando el PC (modo «Control del PC»)
             self._orden = {}              # órdenes por voz (Super+Mayús+D): escuchando / pensando / trabajando
+            self._nivel = {}              # volumen o brillo cambiado desde el Centro de control
+            self.nivel_hasta = 0          # mientras tanto, el indicador de arriba a la derecha no sale
             self._confirmar = {}          # «¿Apago el ordenador?» de una orden por voz (hasta que respondas)
             self.botones = {}             # id -> función de los botones del aviso actual
             self.ia_completa = ""
@@ -280,6 +282,10 @@ def main_isla():
         @pyqtProperty("QVariantMap", notify=cambio)
         def orden(self):
             return self._orden
+
+        @pyqtProperty("QVariantMap", notify=cambio)
+        def nivel(self):
+            return self._nivel
 
         @pyqtProperty("QVariantMap", notify=cambio)
         def confirmar(self):
@@ -612,6 +618,20 @@ def main_isla():
                     self._dictado = {}
                     self.cambio.emit()
                     self._decidir()
+            elif tipo == "nivel":
+                # volumen o brillo movido en el Centro de control: su panel tapa el indicador de arriba
+                # a la derecha, así que se enseña en la isla (al subir y al bajar)
+                que = "brillo" if m.get("que") == "brillo" else "volumen"
+                try:
+                    valor = max(0, min(100, int(m.get("valor", 0))))
+                except (TypeError, ValueError):
+                    valor = 0
+                self._nivel = {"que": que, "valor": valor, "silencio": bool(m.get("silencio"))}
+                if que == "volumen":
+                    self._volumen = {"valor": valor, "silencio": bool(m.get("silencio"))}
+                self.nivel_hasta = time.time() + 1.5
+                self.cambio.emit()
+                self.temporal_("volumen", 1.8)
             elif tipo == "orden":
                 # órdenes por voz (aurora-dictado orden): escuchando → pensando → trabajando → hecho
                 est = m.get("estado")
@@ -720,7 +740,10 @@ def main_isla():
                 cambio_real = bool(self._volumen.get("valor") or self._volumen.get("silencio")) or not mostrar
                 self._volumen = nuevo
                 self.cambio.emit()
-                if mostrar and cambio_real:
+                if mostrar and cambio_real and time.time() < self.nivel_hasta:
+                    pass                # ya lo enseña la isla (cambio desde el Centro de control)
+                elif mostrar and cambio_real:
+                    self._nivel = {}
                     if self.indicador is not None:
                         # arriba a la derecha (indicador de Aurora), no en la isla
                         self.indicador.mostrar("volumen", nuevo["valor"], nuevo["silencio"])
