@@ -83,6 +83,12 @@ reloj.writeConfig("customDateFormat", "ddd d MMM");
 reloj.writeConfig("showSeconds", "Never");
 reloj.writeConfig("use24hFormat", 2);
 reloj.writeConfig("autoFontAndSize", false);   // mismo tamaño que el resto de la barra
+// misma letra que la maqueta: Inter, un poco gruesa (como el resto de la barra)
+reloj.writeConfig("fontFamily", "Inter");
+reloj.writeConfig("fontWeight", 500);
+reloj.writeConfig("fontStyleName", "Medium");
+reloj.writeConfig("boldText", false);
+reloj.writeConfig("fontSize", 10);
 
 // 3) Dock, como el del Mac: cristal redondeado, lupa al pasar el ratón, nombre en una etiqueta de
 //    cristal, rebote al abrir, un punto bajo las apps abiertas y una rayita antes de Descargas y Papelera.
