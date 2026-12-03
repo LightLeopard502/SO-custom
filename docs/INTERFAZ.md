@@ -112,8 +112,10 @@ interfaz/
   «Mostrar el escritorio» pasa a Super+Ctrl+D. Si algún atajo se pierde, `aurora-atajos` los vuelve a poner (`aurora-atajos ver` enseña cómo están).
 - **Órdenes por voz para Auraxia (Super+Mayús+D):** dices lo que quieres y Auraxia lo hace: «abre Spotify»,
   «siguiente canción», «pausa», «sube el volumen», «volumen al 40», «brillo al 70», «modo oscuro», «abre YouTube»,
-  «busca recetas de pasta», «escribe hola qué tal», «bloquea el PC»... También vale empezar el dictado normal
-  (Super+D) con «Auraxia, ...». Las órdenes de siempre se hacen al momento con reglas (`interfaz/dictado/ordenes.py`);
+  «busca recetas de pasta», «escribe hola qué tal», «bloquea el PC»... Con el dictado normal (Super+D) las
+  órdenes cortas y claras también se hacen («Abre Spotify», «Siguiente canción»; frase de 7 palabras como mucho,
+  que empieza por un verbo de orden y, si es abrir una app, que esa app exista); lo demás se escribe. También vale
+  empezar con «Auraxia, ...». Para desactivarlo: ORDENES_AUTO=0 en ~/.config/aurora/dictado.conf. Las órdenes de siempre se hacen al momento con reglas (`interfaz/dictado/ordenes.py`);
   el resto lo hace la IA local con el control del PC. Apagar, reiniciar, cerrar sesión, borrar o enviar se
   preguntan SIEMPRE en la isla (di «sí» o pulsa el botón; sin respuesta en 20 s no se hace).
   Probar sin ejecutar nada: `python3 /usr/local/share/aurora/dictado/ordenes.py "abre spotify"`.

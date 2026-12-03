@@ -188,16 +188,8 @@ def _quitar_acentos(t):
     return "".join(c for c in unicodedata.normalize("NFD", t.lower()) if unicodedata.category(c) != "Mn")
 
 
-def abrir(que):
-    que = que.strip().strip('"\'')
-    ruta = Path(os.path.expanduser(que))
-    if re.match(r"^[a-z]+://", que) or re.match(r"^www\.", que):
-        url = que if "://" in que else "https://" + que
-        subprocess.Popen(["xdg-open", url], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        return f"Abierta la web {url}"
-    if ruta.exists():
-        subprocess.Popen(["xdg-open", str(ruta)], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        return f"Abierto {ruta}"
+def buscar_app(que):
+    """El .desktop de la app que mejor encaja con el nombre (o None si no hay ninguna)."""
     buscado = _quitar_acentos(que)
     mejor, nota = None, 0
     for nombre, (f, texto) in _apps().items():
@@ -211,6 +203,20 @@ def abrir(que):
             n = 1
         if n > nota:
             mejor, nota = f, n
+    return mejor
+
+
+def abrir(que):
+    que = que.strip().strip('"\'')
+    ruta = Path(os.path.expanduser(que))
+    if re.match(r"^[a-z]+://", que) or re.match(r"^www\.", que):
+        url = que if "://" in que else "https://" + que
+        subprocess.Popen(["xdg-open", url], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return f"Abierta la web {url}"
+    if ruta.exists():
+        subprocess.Popen(["xdg-open", str(ruta)], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return f"Abierto {ruta}"
+    mejor = buscar_app(que)
     if not mejor:
         return f"No encuentro ninguna app que se llame «{que}»."
     lanzador = shutil.which("kioclient") or shutil.which("kioclient6")
