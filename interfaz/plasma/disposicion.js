@@ -55,6 +55,9 @@ bandeja.writeConfig("hiddenItems", ["Claude_status_icon_1", "Claude_status_icon_
 bandeja.writeConfig("iconSpacing", 1);
 bandeja.writeConfig("scaleIconsToFit", false);
 
+// rayita fina entre los iconos de estado y los botones de Aurora (como en la maqueta)
+barra.addWidget("org.aurora.separador");
+
 // Lupa (buscar apps y archivos) y Auraxia, como la lupa y Siri del Mac
 var lupa = barra.addWidget("org.aurora.boton");
 lupa.currentConfigGroup = ["General"];
