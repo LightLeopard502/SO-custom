@@ -21,8 +21,10 @@ import sys
 import time
 from pathlib import Path
 
-# Los controles (play/pausa, siguiente...) van al último reproductor usado, a través de playerctld
-JUGADOR = ["--player", "playerctld"] if shutil.which("playerctld") else []
+# Qué reproductores enseña la isla (isla.conf REPRODUCTORES): de serie solo Spotify, así no sale
+# música de Chrome, del móvil, etc. Con REPRODUCTORES=todos enseña el último usado (playerctld).
+# Los controles (play/pausa, siguiente...) van al mismo reproductor.
+JUGADOR = ["--player", "spotify"]
 
 DIR = Path(__file__).resolve().parent
 NOMBRE_SOCKET = f"aurora-isla-{os.getuid()}"
@@ -64,7 +66,7 @@ def leer_conf_defecto():
     return {"MOSTRAR_SIEMPRE": "1", "MUSICA": "1", "VOLUMEN": "1", "DESCARGAS": "1",
             "SERVIDORES": "1", "IA": "1", "WHATSAPP": "1", "LLAMADAS": "1", "PRIVACIDAD": "1",
             "TAREAS": "1", "GPU": "1", "FOCO": "1", "BATERIA": "1", "BLUETOOTH": "1",
-            "CAPTURAS": "1", "PORTAPAPELES": "1", "CLIMA": "1", "CIUDAD": "",
+            "CAPTURAS": "1", "PORTAPAPELES": "1", "CLIMA": "1", "CIUDAD": "", "REPRODUCTORES": "spotify",
             "CIUDADES": "Nueva York=America/New_York,Tokio=Asia/Tokyo", "CALENDARIO_URL": ""}
 
 
@@ -428,7 +430,8 @@ def main_isla():
                 QTimer.singleShot(601_000, self.cambio.emit)
                 return
             if que == "abrir-musica":
-                subprocess.Popen(["gdbus", "call", "--session", "--dest", "org.mpris.MediaPlayer2.playerctld",
+                destino = "playerctld" if JUGADOR == ["--player", "playerctld"] else "spotify"
+                subprocess.Popen(["gdbus", "call", "--session", "--dest", f"org.mpris.MediaPlayer2.{destino}",
                                   "--object-path", "/org/mpris/MediaPlayer2", "--method",
                                   "org.mpris.MediaPlayer2.Raise"], **nulo)
                 return
@@ -771,15 +774,21 @@ def main_isla():
 
     # música
     if activo("MUSICA") and shutil.which("playerctl"):
-        # playerctld recuerda qué reproductor se usó el último (Spotify, Chrome, VLC...):
-        # la isla enseña siempre ese, aunque haya otros abiertos en pausa
-        if shutil.which("playerctld"):
+        global JUGADOR
+        quien = (leer_conf().get("REPRODUCTORES") or "spotify").strip().lower()
+        if quien == "todos" and shutil.which("playerctld"):
+            # playerctld recuerda qué reproductor se usó el último (Spotify, Chrome, VLC...)
             subprocess.Popen(["playerctld", "daemon"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            JUGADOR = ["--player", "playerctld"]
+        elif quien != "todos":
+            JUGADOR = ["--player", quien.replace(" ", "")]
+        else:
+            JUGADOR = []
         fmt = "\x1f".join(["{{status}}", "{{title}}", "{{artist}}", "{{mpris:artUrl}}",
                            "{{mpris:length}}", "{{playerName}}"])
         pm = QProcess(app)
-        argumentos_pm = (["--player", "playerctld"] if shutil.which("playerctld") else []) + \
-            ["--follow", "metadata", "--format", fmt]
+        # si Spotify no está abierto no llega nada (y al cerrarlo llega una línea vacía): la isla vuelve a Auraxia
+        argumentos_pm = JUGADOR + ["--follow", "metadata", "--format", fmt]
 
         def leer_pm():
             while pm.canReadLine():

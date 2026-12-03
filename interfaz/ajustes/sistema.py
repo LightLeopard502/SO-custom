@@ -731,6 +731,10 @@ def usuarios():
     grupos = sh("id", "-nG").split()
     cara = next((f for f in (HOME / ".face.icon", HOME / ".face",
                              Path(f"/var/lib/AccountsService/icons/{usuario}")) if f.is_file()), None)
+    # la foto de serie de Kubuntu (el logo de KDE) no se enseña: van las iniciales
+    if cara and subprocess.run(["aurora-avatar", "es-de-serie", str(cara)],
+                               capture_output=True).returncode == 0:
+        cara = None
     return {"usuario": usuario, "nombre": nombre or usuario, "admin": "sudo" in grupos or "wheel" in grupos,
             "foto": miniatura(cara, 256) if cara else "", "iniciales": _iniciales(nombre or usuario)}
 
