@@ -37,7 +37,7 @@ _aurora_copiar_dir() {
 _aurora_estilo_ventanas() {
     info "Menús y ventanas con el estilo de Aurora..."
     local t
-    for t in Aurora AuroraDark AuroraEscritorio AuroraEscritorioDark; do
+    for t in Aurora AuroraDark AuroraEscritorio AuroraEscritorioDark AuroraArchivos AuroraArchivosDark; do
         # Kvantum solo busca sus temas en /usr/share/Kvantum (o en la carpeta de cada usuario)
         _aurora_copiar_dir "$AURORA_SRC/kvantum/$t" "/usr/share/Kvantum/$t"
     done
@@ -521,6 +521,10 @@ FIN
         if [[ -d /usr/share/Kvantum/AuroraEscritorio ]] || [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
             _kw --file "$HOME/.config/Kvantum/kvantum.kvconfig" --group Applications --key AuroraEscritorio "plasmashell"
         fi
+        # Archivos con su propio tono: barra lateral más clara que los archivos y selección suave
+        if [[ -d /usr/share/Kvantum/AuroraArchivos ]] || [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
+            _kw --file "$HOME/.config/Kvantum/kvantum.kvconfig" --group Applications --key AuroraArchivos "dolphin"
+        fi
         if /usr/local/bin/aurora-tema estado 2>/dev/null | grep -q "^Ahora: oscuro"; then
             _kw --file kdeglobals --group KDE --key widgetStyle "kvantum-dark"
         else
@@ -556,6 +560,21 @@ FIN
     _kw --file dolphinrc --group PlacesPanel --key IconSize 16
     _kw --file dolphinrc --group IconsMode --key IconSize 64
     _kw --file dolphinrc --group General --key ShowZoomSlider false
+    # sin el circulito de «seleccionar» encima de cada icono (la selección es la pastilla violeta)
+    _kw --file dolphinrc --group General --key ShowSelectionToggle false
+    _kw --file dolphinrc --group General --key ShowSpaceInfo false
+    # Barra de arriba como la maqueta: ‹ › ruta · cuadrícula/lista/detalles · buscar · ⋯
+    # (si ya la habías cambiado tú a mano, se guarda una copia)
+    if [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
+        ejecutar "poner la barra de herramientas de Archivos como la maqueta"
+    else
+        local rc="$HOME/.local/share/kxmlgui5/dolphin/dolphinui.rc"
+        mkdir -p "$(dirname "$rc")"
+        if [[ -f "$rc" ]] && ! grep -q "maqueta de Aurora" "$rc"; then
+            cp "$rc" "$rc.antes-de-aurora"
+        fi
+        cp "$AURORA_SRC/plasma/archivos/dolphinui.rc" "$rc"
+    fi
     # Barra lateral: Favoritos, Ubicaciones y Etiquetas (sin «Remoto», «Recientes» ni «Buscar»)
     if [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
         ejecutar "ordenar la barra lateral del explorador (aurora-lugares) y repetirlo al entrar"

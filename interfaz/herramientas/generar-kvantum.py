@@ -42,6 +42,17 @@ TEMAS = {
 # Variantes para el escritorio (plasmashell): mismas piezas, menús sin transparencia ni sombra
 TEMAS["AuroraEscritorio"] = dict(TEMAS["Aurora"], escritorio=True)
 TEMAS["AuroraEscritorioDark"] = dict(TEMAS["AuroraDark"], escritorio=True)
+# En Wayland (la sesión normal) los menús de las apps tampoco pueden ser transparentes: la sombra
+# y las esquinas grandes salían como un recuadro oscuro alrededor. Todos los menús van macizos, con
+# la esquina pequeña (como el del escritorio, que ya se ve bien).
+for _t in ("Aurora", "AuroraDark"):
+    TEMAS[_t]["escritorio"] = True
+# Variantes para Archivos (Dolphin), como su maqueta: barra lateral y barra de arriba un tono más
+# claras que la zona de archivos, y la selección suave (violeta clarito) en vez de violeta macizo.
+TEMAS["AuroraArchivos"] = dict(TEMAS["Aurora"], ventana="#eeedf7", base="#ffffff", alterno="#f7f6fc",
+                               seleccion=0.16, sel_texto="#16152b")
+TEMAS["AuroraArchivosDark"] = dict(TEMAS["AuroraDark"], ventana="#25243d", base="#1b1a31", alterno="#201f37",
+                                   seleccion=0.30, sel_texto="#ffffff")
 
 
 def f(x):
@@ -264,10 +275,18 @@ def generar(nombre, c):
 
     # listas y vistas de archivos: resaltado redondeado
     caja(L, "itemview-focused", 4, (c["hover"], c["hover_a"]))
-    caja(L, "itemview-pressed", 4, (ACENTO, 1))
-    caja(L, "itemview-toggled", 4, (ACENTO, 1))
-    caja(L, "itemview-toggled-inactive", 4, (ACENTO, 0.62))
-    caja(L, "itemview-pressed-inactive", 4, (ACENTO, 0.62))
+    if c.get("seleccion"):
+        # selección suave y más redonda (Archivos): violeta clarito con un borde finito
+        sa = c["seleccion"]
+        caja(L, "itemview-pressed", 7, (ACENTO, sa * 1.25), (ACENTO, 0.35), 1)
+        caja(L, "itemview-toggled", 7, (ACENTO, sa), (ACENTO, 0.28), 1)
+        caja(L, "itemview-toggled-inactive", 7, (ACENTO, sa * 0.7), (ACENTO, 0.18), 1)
+        caja(L, "itemview-pressed-inactive", 7, (ACENTO, sa * 0.7), (ACENTO, 0.18), 1)
+    else:
+        caja(L, "itemview-pressed", 4, (ACENTO, 1))
+        caja(L, "itemview-toggled", 4, (ACENTO, 1))
+        caja(L, "itemview-toggled-inactive", 4, (ACENTO, 0.62))
+        caja(L, "itemview-pressed-inactive", 4, (ACENTO, 0.62))
     vacio(L, "itemview-normal")
     # cabeceras de columnas (vista de lista)
     caja(L, "header-normal", 1, (c["base"], 1), (B, c["sep_a"]), 1, lados="b")
@@ -453,7 +472,7 @@ button.text.color={texto}
 disabled.text.color={desact}
 tooltip.base.color={tip}
 tooltip.text.color={tip_texto}
-highlight.text.color=#ffffff
+highlight.text.color={sel_texto}
 link.color={acento}
 link.visited.color=#9b59d0
 progress.indicator.text.color={texto}
@@ -767,8 +786,8 @@ text.margin.left=2
 text.margin.right=2
 text.normal.color={texto}
 text.focus.color={texto}
-text.press.color=#ffffff
-text.toggle.color=#ffffff
+text.press.color={sel_texto}
+text.toggle.color={sel_texto}
 min_height=+0.6font
 frame.expansion=0
 
@@ -944,6 +963,7 @@ def main():
             menu_sombra=0 if c.get("escritorio") else 16,
             menu_marco=4 if c.get("escritorio") else 9,
             acento=ACENTO,
+            sel_texto=c.get("sel_texto", "#ffffff"),
             acento_inact="#9d80ff" if not c["oscuro"] else "#5b45a8",
             claro="#ffffff" if not c["oscuro"] else "#3a3958",
             medioclaro=mezcla(c["ventana"], "#ffffff" if not c["oscuro"] else "#5a5980", 0.4),
