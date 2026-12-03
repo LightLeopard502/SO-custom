@@ -31,9 +31,29 @@ accion() {
     fi
 }
 
+# liberar CÓDIGO COMPONENTE_PROPIO: quita esa tecla a cualquier otra acción que la tenga
+liberar() {
+    local codigo="$1" propio="$2" salida comp acc
+    salida=$(busctl --user --json=short call "$DEST" "$RUTA" "$IFZ" globalShortcutsByKey '(ai)i' 1 "$codigo" 0 2>/dev/null) || return 0
+    # cada atajo: (uniqueName, friendlyName, componentUniqueName, componentFriendlyName, ...)
+    python3 - "$salida" "$propio" <<'PY' | while IFS=$'\t' read -r comp acc; do
+import json, sys
+try:
+    for a in json.loads(sys.argv[1])["data"][0]:
+        if isinstance(a[2], str) and a[2] and a[2] != sys.argv[2]:
+            print(f"{a[2]}\t{a[0]}")
+except Exception:
+    pass
+PY
+        [[ -n "$comp" ]] && busctl --user call "$DEST" "$RUTA" "$IFZ" setForeignShortcutKeys 'asa(ai)' \
+            4 "$comp" "$acc" "" "" 0 >/dev/null 2>&1 && echo "aurora-atajos: Super+Mayús+D quitado de $comp / $acc"
+    done
+}
+
 ver() {
     local comp acc
-    for par in "kwin|Show Desktop" "aurora-dictado.desktop|_launch" "aurora-captura.desktop|_launch" \
+    for par in "kwin|Show Desktop" "aurora-dictado.desktop|_launch" "aurora-ordenes.desktop|_launch" \
+               "aurora-captura.desktop|_launch" \
                "org.kde.spectacle.desktop|RectangularRegionScreenShot"; do
         comp=${par%%|*}; acc=${par#*|}
         printf '%-55s ' "$comp / $acc"
@@ -63,6 +83,10 @@ aplicar() {
     # 2) Dar a Aurora: Super+D dictado por voz, Super+Mayús+S captura inteligente
     accion aurora-dictado.desktop "Dictado por voz" _launch "Dictado por voz" $((META | K_D)) || fallo=1
     accion aurora-captura.desktop "Captura inteligente" _launch "Captura inteligente" $((META | SHIFT | K_S)) || fallo=1
+    # Super+Mayús+D: órdenes por voz para Auraxia («abre Spotify», «siguiente canción»...).
+    # Plasma no usa esta tecla, pero si alguna app la hubiera cogido, se le quita antes.
+    liberar $((META | SHIFT | K_D)) aurora-ordenes.desktop
+    accion aurora-ordenes.desktop "Órdenes por voz" _launch "Órdenes por voz" $((META | SHIFT | K_D)) || fallo=1
     return $fallo
 }
 

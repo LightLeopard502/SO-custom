@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""Dictado por voz de Aurora (Super+D).
+"""Dictado por voz de Aurora (Super+D) y órdenes por voz para Auraxia (Super+Mayús+D).
 
   aurora-dictado            empieza a escuchar; si ya está escuchando, termina y escribe
+  aurora-dictado orden      escucha una ORDEN («abre Spotify», «siguiente canción») y Auraxia la hace
+  aurora-dictado permiso N si|no   responde a «¿Lo hago?» (lo usan los botones de la isla)
   aurora-dictado parar      termina y escribe lo que hayas dicho
   aurora-dictado cancelar   termina sin escribir nada
   aurora-dictado probar     transcribe 5 segundos y lo enseña en la terminal (para probar el micro)
@@ -10,6 +12,8 @@ Hablas y el texto aparece donde esté el cursor, en cualquier app (WhatsApp, Chr
 la terminal...). Termina solo cuando te callas 2 segundos. Funciona sin internet: el
 reconocimiento de voz (Whisper) corre en tu gráfica NVIDIA; sin gráfica, en el procesador.
 La isla enseña «Escuchando…» con la onda de tu voz, y luego «Escrito · N palabras».
+Si empiezas el dictado diciendo «Auraxia, ...» («Auraxia, abre Spotify») se toma como orden.
+Lo peligroso (apagar, borrar, enviar...) se pregunta en la isla: pulsa «Sí» o di «sí».
 El modelo se queda cargado 10 minutos tras el último uso (así la siguiente vez es al momento)
 y luego se libera la memoria de la gráfica.
 Configuración: ~/.config/aurora/dictado.conf (IDIOMA=es, MODELO=..., SILENCIO=2)
@@ -36,6 +40,10 @@ MAXIMO = 180            # 3 minutos como mucho por dictado
 LIBERAR = 600           # se libera la gráfica tras 10 minutos sin usarlo
 # Frase de ejemplo: Whisper copia su estilo (con tildes, mayúsculas, comas y signos de pregunta)
 PISTA = "Hola, ¿qué tal? Te escribo para confirmar la reunión de mañana. Perfecto, muchas gracias."
+# Para órdenes: nombres de apps y webs bien escritos (Whisper copia cómo se escriben)
+PISTA_ORDEN = ("Auraxia, abre Spotify. Siguiente canción. Pausa. Sube el volumen. Abre YouTube. "
+               "Abre Visual Studio Code. Pon el modo oscuro. Abre WhatsApp. Abre Chrome. Sí.")
+ESPERA_PERMISO = 20     # segundos para responder a «¿Lo hago?» (si no, no se hace)
 
 
 def leer_conf():
@@ -103,7 +111,7 @@ class Reconocedor:
                 self.error = f"No se pudo cargar el reconocimiento de voz: {e}"
         self.listo.set()
 
-    def transcribir(self, muestras):
+    def transcribir(self, muestras, pista=PISTA):
         # la primera vez puede estar aún descargando el modelo (con internet lento)
         if not self.listo.wait(600):
             raise RuntimeError("El reconocimiento de voz aún se está preparando. Prueba en un momento.")
@@ -113,7 +121,7 @@ class Reconocedor:
         audio = np.frombuffer(muestras, dtype=np.int16).astype(np.float32) / 32768.0
         conf = leer_conf()
         try:
-            return self._transcribir(audio, conf)
+            return self._transcribir(audio, conf, pista)
         except Exception as e:
             # la gráfica falló al usarse (p. ej. falta una librería de CUDA): se sigue con el procesador
             if getattr(self, "dispositivo", "cpu") != "cuda":
@@ -123,12 +131,12 @@ class Reconocedor:
             self.modelo = WhisperModel(conf.get("MODELO_CPU") or "small", device="cpu", compute_type="int8",
                                        cpu_threads=max(2, (os.cpu_count() or 4) - 2))
             self.dispositivo = "cpu"
-            return self._transcribir(audio, conf)
+            return self._transcribir(audio, conf, pista)
 
-    def _transcribir(self, audio, conf):
+    def _transcribir(self, audio, conf, pista=PISTA):
         trozos, _ = self.modelo.transcribe(
             audio, language=conf.get("IDIOMA") or "es", beam_size=5, vad_filter=True,
-            initial_prompt=PISTA, condition_on_previous_text=False)
+            initial_prompt=pista, condition_on_previous_text=False)
         return " ".join(t.text.strip() for t in trozos).strip()
 
 
@@ -165,25 +173,36 @@ def rms(trozo):
 
 
 # ------------------------------------------------------------------ servicio
-def servicio():
+def servicio(modo_inicial="texto"):
     from PyQt6.QtCore import QCoreApplication, QProcess, QTimer
     from PyQt6.QtNetwork import QLocalServer
+    import ordenes
 
     app = QCoreApplication(sys.argv[:1])
     app.setApplicationName("aurora-dictado")
     reconocedor = Reconocedor()
+    # modo: «texto» (se escribe), «orden» (Auraxia lo hace) o «respuesta» (sí/no a «¿Lo hago?»)
     estado = {"grabando": False, "audio": bytearray(), "inicio": 0, "voz": 0, "silencio_desde": 0,
-              "ultimo_uso": time.time(), "cancelar": False, "pendiente": b""}
+              "ultimo_uso": time.time(), "cancelar": False, "pendiente": b"", "modo": "texto",
+              "escuchar_respuesta": False, "ocupado": False}
+    permisos = {"n": 0, "id": None, "si": None, "ev": threading.Event()}
+    parar = threading.Event()
     proc = QProcess(app)
 
-    def empezar():
+    def isla_orden(m):
+        enviar_isla({"tipo": "orden", **m})
+
+    def empezar(modo="texto"):
         cmd = comando_grabar()
         if not cmd:
             enviar_isla({"tipo": "aviso", "titulo": "Dictado", "texto": "No encuentro el micrófono (falta pw-record)"})
             return
         estado.update(grabando=True, audio=bytearray(), inicio=time.time(), voz=0, silencio_desde=0,
-                      cancelar=False, pendiente=b"")
-        enviar_isla({"tipo": "dictado", "estado": "escuchando", "niveles": [0] * 16, "seg": 0})
+                      cancelar=False, pendiente=b"", modo=modo)
+        if modo == "texto":
+            enviar_isla({"tipo": "dictado", "estado": "escuchando", "niveles": [0] * 16, "seg": 0})
+        elif modo == "orden":
+            isla_orden({"estado": "escuchando", "niveles": [0] * 16, "seg": 0})
         proc.start(cmd[0], cmd[1:])
 
     def leer():
@@ -194,6 +213,10 @@ def servicio():
         estado["pendiente"] += datos
 
     def tic():
+        # «¿Lo hago?» pedido desde el hilo de la orden: se escucha la respuesta (sí / no) aquí
+        if estado["escuchar_respuesta"] and not estado["grabando"]:
+            estado["escuchar_respuesta"] = False
+            empezar("respuesta")
         if not estado["grabando"]:
             return
         trozo, estado["pendiente"] = estado["pendiente"], b""
@@ -205,15 +228,59 @@ def servicio():
                 estado["silencio_desde"] = 0
             elif estado["voz"] and not estado["silencio_desde"]:
                 estado["silencio_desde"] = ahora
-            enviar_isla({"tipo": "dictado", "estado": "escuchando", "niveles": niveles(trozo),
-                         "seg": int(ahora - estado["inicio"])})
+            m = {"estado": "escuchando", "niveles": niveles(trozo), "seg": int(ahora - estado["inicio"])}
+            if estado["modo"] == "texto":
+                enviar_isla({"tipo": "dictado", **m})
+            elif estado["modo"] == "orden":
+                isla_orden(m)
         silencio = float(leer_conf().get("SILENCIO") or 2)
+        if estado["modo"] != "texto":
+            silencio = min(silencio, 1.2)          # las órdenes son cortas: se responde antes
+        sin_hablar = 6 if estado["modo"] == "respuesta" else SIN_HABLAR
         if estado["voz"] and estado["silencio_desde"] and ahora - estado["silencio_desde"] > silencio:
             terminar()
-        elif not estado["voz"] and ahora - estado["inicio"] > SIN_HABLAR:
+        elif not estado["voz"] and ahora - estado["inicio"] > sin_hablar:
             terminar()
-        elif ahora - estado["inicio"] > MAXIMO:
+        elif ahora - estado["inicio"] > (15 if estado["modo"] != "texto" else MAXIMO):
             terminar()
+
+    def pedir_permiso(pregunta, boton, detalle):
+        """Lo llama el hilo de la orden: la isla pregunta y se espera a «Sí»/«Cancelar» o a la voz."""
+        permisos["n"] += 1
+        permisos.update(id=permisos["n"], si=None)
+        permisos["ev"].clear()
+        isla_orden({"estado": "confirmar", "id": permisos["id"], "pregunta": pregunta, "boton": boton,
+                    "detalle": detalle[:80], "segundos": ESPERA_PERMISO})
+        estado["escuchar_respuesta"] = True
+        permisos["ev"].wait(ESPERA_PERMISO)
+        estado["escuchar_respuesta"] = False
+        if estado["grabando"] and estado["modo"] == "respuesta":
+            estado["cancelar"] = True
+        si = bool(permisos["si"])
+        permisos["id"] = None
+        return si
+
+    def responder(ident, si):
+        if permisos["id"] is not None and (ident is None or ident == permisos["id"]):
+            permisos["si"] = si
+            permisos["ev"].set()
+            if estado["grabando"] and estado["modo"] == "respuesta":
+                terminar(cancelar=True)
+
+    def hacer_orden(texto):
+        estado["ocupado"] = True
+        parar.clear()
+        isla_orden({"estado": "pensando", "texto": texto[:80]})
+
+        def avisar(m):
+            isla_orden(m)
+        try:
+            ordenes.hacer(texto, avisar, pedir_permiso, parar)
+        except Exception as e:
+            isla_orden({"estado": "error", "texto": f"No he podido: {e}"[:100]})
+        finally:
+            estado["ocupado"] = False
+            estado["ultimo_uso"] = time.time()
 
     def terminar(cancelar=False):
         if not estado["grabando"]:
@@ -223,18 +290,43 @@ def servicio():
         proc.terminate()
         if not proc.waitForFinished(800):
             proc.kill()
+        modo = estado["modo"]
         audio = bytes(estado["audio"])
-        if cancelar or not estado["voz"] or len(audio) < TASA * 2 * 0.4:
-            enviar_isla({"tipo": "dictado", "estado": "hecho" if not cancelar else "nada", "palabras": 0})
-            return
-        enviar_isla({"tipo": "dictado", "estado": "escribiendo"})
+        cancelar = cancelar or estado["cancelar"]
+        if cancelar or not estado["voz"] or len(audio) < TASA * 2 * 0.3:
+            if modo == "texto":
+                enviar_isla({"tipo": "dictado", "estado": "hecho" if not cancelar else "nada", "palabras": 0})
+            elif modo == "orden":
+                isla_orden({"estado": "nada" if cancelar else "error", "texto": "No te he oído"})
+            return                      # «respuesta» sin oír nada: se sigue esperando al botón
+        if modo == "texto":
+            enviar_isla({"tipo": "dictado", "estado": "escribiendo"})
+        elif modo == "orden":
+            isla_orden({"estado": "pensando", "texto": ""})
 
         def trabajo():
             try:
-                texto = reconocedor.transcribir(audio)
+                texto = reconocedor.transcribir(audio, PISTA if modo == "texto" else PISTA_ORDEN)
             except Exception as e:
-                enviar_isla({"tipo": "dictado", "estado": "nada"})
+                if modo == "texto":
+                    enviar_isla({"tipo": "dictado", "estado": "nada"})
+                else:
+                    isla_orden({"estado": "nada"})
                 enviar_isla({"tipo": "aviso", "titulo": "Dictado", "texto": str(e)[:160]})
+                return
+            if modo == "respuesta":
+                r = ordenes.es_respuesta(texto)
+                if r is not None:
+                    responder(None, r)
+                return
+            es_orden, resto = ordenes.quitar_palabra_clave(texto)
+            if modo == "orden" or es_orden:
+                if not resto:
+                    isla_orden({"estado": "error", "texto": "No te he oído"})
+                    return
+                if modo == "texto":
+                    enviar_isla({"tipo": "dictado", "estado": "nada"})
+                hacer_orden(resto)
                 return
             if texto:
                 import escribir
@@ -248,8 +340,8 @@ def servicio():
     reloj = QTimer(app, interval=80, timeout=tic)
     reloj.start()
     # se libera la gráfica tras un rato sin usarlo
-    QTimer(app, interval=30_000, timeout=lambda: (not estado["grabando"] and time.time() - estado["ultimo_uso"] > LIBERAR)
-           and app.quit()).start()
+    QTimer(app, interval=30_000, timeout=lambda: (not estado["grabando"] and not estado["ocupado"]
+           and time.time() - estado["ultimo_uso"] > LIBERAR) and app.quit()).start()
 
     QLocalServer.removeServer(NOMBRE_SOCKET)
     servidor = QLocalServer(app)
@@ -260,18 +352,34 @@ def servicio():
         c.waitForReadyRead(300)
         orden = bytes(c.readAll()).decode(errors="ignore").strip()
         c.disconnectFromServer()
-        if orden == "alternar":
-            terminar() if estado["grabando"] else empezar()
+        partes = orden.split()
+        if orden in ("alternar", "orden"):
+            modo = "texto" if orden == "alternar" else "orden"
+            if estado["grabando"] and estado["modo"] != "respuesta":
+                terminar()
+            elif permisos["id"] is not None:
+                pass                    # esperando «¿Lo hago?»: se responde con la voz o los botones
+            else:
+                if estado["grabando"]:
+                    terminar(cancelar=True)
+                empezar(modo)
         elif orden == "parar":
             terminar()
         elif orden == "cancelar":
             terminar(cancelar=True)
+        elif orden == "parar-orden":
+            parar.set()
+            responder(None, False)
+        elif partes and partes[0] == "permiso" and len(partes) == 3:
+            responder(int(partes[1]) if partes[1].isdigit() else None, partes[2] in ("si", "sí", "1", "true"))
         elif orden == "salir":
+            parar.set()
+            responder(None, False)
             terminar(cancelar=True)
             app.quit()
 
     servidor.newConnection.connect(conexion)
-    empezar()
+    empezar(modo_inicial)
     return app.exec()
 
 
@@ -313,12 +421,16 @@ def main():
         return 0
     if a and a[0] == "probar":
         return probar()
-    if a and a[0] in ("parar", "cancelar", "salir"):
+    if a and a[0] in ("parar", "cancelar", "salir", "parar-orden"):
         mandar(a[0])
         return 0
-    if mandar("alternar"):
+    if a and a[0] == "permiso" and len(a) == 3:
+        mandar(" ".join(a))
         return 0
-    return servicio()
+    modo = "orden" if a and a[0] == "orden" else "texto"
+    if mandar("alternar" if modo == "texto" else "orden"):
+        return 0
+    return servicio(modo)
 
 
 if __name__ == "__main__":

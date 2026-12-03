@@ -58,6 +58,9 @@ Item {
         "dictado":       [400, 36, 18],
         "dictadoHecho":  [300, 30, 15],
         "control":       [400, 30, 15],
+        "orden":         [420, 36, 18],
+        "ordenHecha":    [300, 30, 15],
+        "ordenConfirmar": [470, 128, 32],
         "oculta":        [50, 10, 5]
     })
     // con el ratón encima en reposo: Auraxia + tiempo y hora de otras ciudades (si están)
@@ -75,7 +78,18 @@ Item {
                            : vista === "reposoEncima" && hayEntorno ? [420, 70, 26]
                            : vista === "reposo" && nPuntos ? [(menuTapa ? 56 : 112) + nPuntos * 12, 30, 15]
                            : vista === "reposo" && menuTapa ? [64, 30, 15]
+                           // órdenes por voz: el ancho se ajusta a lo que dice
+                           : vista === "orden" && isla.orden.estado === "pensando"
+                             ? [Math.max(260, Math.min(480, medidaOrden.width + 84)), 30, 15]
+                           : vista === "orden" && isla.orden.estado === "trabajando"
+                             ? [Math.max(380, Math.min(520, medidaOrden.width + 130)), 30, 15]
+                           : vista === "ordenHecha" ? [Math.max(220, Math.min(540, medidaHecha.width + 76)), 30, 15]
                            : (tam[vista] || tam["reposo"])
+
+    TextMetrics { id: medidaOrden; font.family: "Inter"; font.pixelSize: 14; font.weight: Font.Medium
+        text: isla.orden.estado === "pensando" ? "«" + (isla.orden.texto || "Pensando…") + "»" : (isla.orden.texto || "") }
+    TextMetrics { id: medidaHecha; font.family: "Inter"; font.pixelSize: 14; font.weight: Font.DemiBold
+        text: isla.orden.texto || "" }
 
     // muelle con un rebote muy ligero (cambia de forma rápido y se asienta sin bailar)
     component Muelle: NumberAnimation { duration: 400; easing.type: Easing.OutBack; easing.overshoot: 0.7 }
@@ -167,6 +181,8 @@ Item {
                 else if (vista === "aviso" || vista === "avisoBotones" || vista === "copiado") isla.accion("cerrar")
                 else if (vista === "llamada") isla.accion("volver-llamada")
                 else if (vista === "dictado") isla.accion("parar-dictado")
+                else if (vista === "orden" && isla.orden.estado === "escuchando") isla.accion("parar-dictado")
+                else if (vista === "ordenHecha") isla.accion("cerrar")
                 else if (vista === "musica") raiz.abierta = true
             }
         }
@@ -268,6 +284,16 @@ Item {
                     "abrir":   "M13.5 4.5 H19.5 V10.5 M19.5 4.5 L11 13 M17.5 14 V19.5 H4.5 V6.5 H10",
                     "carpeta": "M3.5 7 A1.5 1.5 0 0 1 5 5.5 H9.5 L11.5 7.5 H19 A1.5 1.5 0 0 1 20.5 9 V17.5 A1.5 1.5 0 0 1 19 19 H5 A1.5 1.5 0 0 1 3.5 17.5 Z",
                     "cerrar":  "M7 7 L17 17 M17 7 L7 17",
+                    "apagar":  "M7.6 7.4 A6.6 6.6 0 1 0 16.4 7.4 M12 3.8 V11.6",
+                    "reiniciar": "M19 12 A7 7 0 1 1 16.9 7 M17.6 3.4 V7.6 H13.4",
+                    "enviar":  "M4 11.5 L20 4.5 L14.8 20 L11.4 13 Z M11.4 13 L20 4.5",
+                    "borrar":  "M5 7 H19 M9.5 7 V4.5 H14.5 V7 M7 7 L8 20 H16 L17 7 M10.5 10.5 V16.5 M13.5 10.5 V16.5",
+                    "candado": "M7 11 H17 V19.5 H7 Z M9 11 V8 A3 3 0 0 1 15 8 V11",
+                    "wifi":    "M3.5 9.5 A12 12 0 0 1 20.5 9.5 M6.5 12.8 A7.6 7.6 0 0 1 17.5 12.8 M9.4 16 A3.4 3.4 0 0 1 14.6 16 M12 19 V19.1",
+                    "bluetooth": "M7 7.5 L17 16.5 L12 20.5 V3.5 L17 7.5 L7 16.5",
+                    "web":     "M20.5 12 A8.5 8.5 0 1 1 3.5 12 A8.5 8.5 0 1 1 20.5 12 Z M3.5 12 H20.5 M12 3.5 C9.3 6.3 9.3 17.7 12 20.5 C14.7 17.7 14.7 6.3 12 3.5 Z",
+                    "escribir": "M4 20 L5 15.5 L15.5 5 L19 8.5 L8.5 19 Z M13.5 7 L17 10.5",
+                    "reloj":   "M20.5 12 A8.5 8.5 0 1 1 3.5 12 A8.5 8.5 0 1 1 20.5 12 Z M12 7 V12 L15 14",
                     "micro":   "M9 6.5 A3 3 0 0 1 15 6.5 V11.5 A3 3 0 0 1 9 11.5 Z M5.5 11 A6.5 6.5 0 0 0 18.5 11 M12 17.5 V20.5",
                     "mudo":    "M4 9.5 h3.5 L12 6 v12 L7.5 14.5 H4 Z M16 9.5 L21 14.5 M21 9.5 L16 14.5",
                     "luna":    "M19.5 14.5 A8 8 0 1 1 9.5 4.5 A6.5 6.5 0 0 0 19.5 14.5 Z",
@@ -617,6 +643,198 @@ Item {
             }
         }
 
+
+        // ---------- órdenes por voz (Super+Mayús+D): te escucho → «lo que has dicho» → hecho
+        Capa { nombre: "orden"
+            Item {
+                anchors.fill: parent
+                readonly property string est: isla.orden.estado || ""
+                // te escucho: mariposa que late con un halo + onda con la voz real + tiempo
+                Row {
+                    id: filaOrden
+                    visible: parent.est === "escuchando"
+                    anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 16; spacing: 10
+                    Item {
+                        width: 24; height: 24; anchors.verticalCenter: parent.verticalCenter
+                        Forma { anchors.fill: parent; relleno: Qt.rgba(139/255, 92/255, 1, 0.35)
+                            radio: 12; opacity: 0.8
+                            SequentialAnimation on opacity { running: raiz.vista === "orden" && filaOrden.visible; loops: Animation.Infinite
+                                NumberAnimation { to: 0.3; duration: 700; easing.type: Easing.InOutSine }
+                                NumberAnimation { to: 0.9; duration: 700; easing.type: Easing.InOutSine } } }
+                        Image { anchors.centerIn: parent; source: raiz.mariposa; width: 20; height: 20; sourceSize: Qt.size(80, 80)
+                            smooth: true; mipmap: true
+                            SequentialAnimation on scale { running: raiz.vista === "orden" && filaOrden.visible; loops: Animation.Infinite
+                                NumberAnimation { to: 1.1; duration: 700; easing.type: Easing.InOutSine }
+                                NumberAnimation { to: 1.0; duration: 700; easing.type: Easing.InOutSine } } }
+                    }
+                    Texto { id: ordenT; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 14; font.weight: Font.DemiBold
+                        text: "Te escucho…" }
+                    Item {
+                        width: parent.width - 24 - ordenT.implicitWidth - ordenS.implicitWidth - 30; height: 24
+                        anchors.verticalCenter: parent.verticalCenter
+                        Row {
+                            anchors.centerIn: parent; spacing: 3
+                            Repeater {
+                                model: 16
+                                Rectangle {
+                                    required property int index
+                                    readonly property var nv: isla.orden.niveles || []
+                                    width: 3.5; radius: 1.75; antialiasing: true; anchors.verticalCenter: parent.verticalCenter
+                                    height: 4 + 20 * Math.min(1, nv.length ? (nv[index % nv.length] || 0) : 0)
+                                    Behavior on height { NumberAnimation { duration: 90; easing.type: Easing.OutQuad } }
+                                    gradient: Gradient {
+                                        GradientStop { position: 0; color: "#3FE0FF" }
+                                        GradientStop { position: 0.55; color: "#8B5CFF" }
+                                        GradientStop { position: 1; color: "#E040FB" }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Texto { id: ordenS; anchors.verticalCenter: parent.verticalCenter; color: "#9a9ab5"; font.pixelSize: 12
+                        font.features: { "tnum": 1 }
+                        text: { const s = isla.orden.seg || 0; return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2) } }
+                }
+                // te ha entendido: anillo que gira + «lo que has dicho»
+                Row {
+                    visible: parent.est === "pensando"
+                    anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14; spacing: 10
+                    Shape {
+                        anchors.verticalCenter: parent.verticalCenter; width: 18; height: 18
+                        preferredRendererType: Shape.CurveRenderer
+                        RotationAnimation on rotation { running: raiz.vista === "orden"; from: 0; to: 360; duration: 1000; loops: Animation.Infinite }
+                        ShapePath { strokeColor: Qt.rgba(1, 1, 1, 0.2); strokeWidth: 2.4; fillColor: "transparent"
+                            PathAngleArc { centerX: 9; centerY: 9; radiusX: 7.5; radiusY: 7.5; startAngle: 0; sweepAngle: 360 } }
+                        ShapePath { strokeColor: "#A58BFF"; strokeWidth: 2.4; fillColor: "transparent"; capStyle: ShapePath.RoundCap
+                            PathAngleArc { centerX: 9; centerY: 9; radiusX: 7.5; radiusY: 7.5; startAngle: -90; sweepAngle: 110 } }
+                    }
+                    Texto { width: parent.width - 28; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight
+                        font.pixelSize: 14; color: "#d8d6ee"
+                        text: isla.orden.texto ? "«" + isla.orden.texto + "»" : "Pensando…" }
+                }
+                // órdenes largas: Auraxia hace los pasos con la IA del PC; «Parar» lo corta
+                Row {
+                    visible: parent.est === "trabajando"
+                    anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 14; spacing: 9
+                    Image { source: raiz.mariposa; width: 16; height: 16; sourceSize: Qt.size(64, 64); smooth: true; mipmap: true
+                        anchors.verticalCenter: parent.verticalCenter
+                        SequentialAnimation on opacity { running: raiz.vista === "orden"; loops: Animation.Infinite
+                            NumberAnimation { to: 0.45; duration: 650; easing.type: Easing.InOutSine }
+                            NumberAnimation { to: 1; duration: 650; easing.type: Easing.InOutSine } } }
+                    Texto { width: parent.width - 16 - pararO.width - 18; anchors.verticalCenter: parent.verticalCenter
+                        elide: Text.ElideRight; font.pixelSize: 14; font.weight: Font.DemiBold
+                        text: isla.orden.texto || "Auraxia está en ello…" }
+                    Forma {
+                        id: pararO; width: pararOT.implicitWidth + 20; height: 22
+                        anchors.verticalCenter: parent.verticalCenter
+                        relleno: pulsaPararO.pressed ? "#5b3fc4" : (hoverPararO.hovered ? "#4a3596" : Qt.rgba(165/255, 139/255, 1, 0.22))
+                        Texto { id: pararOT; anchors.centerIn: parent; text: "Parar"; color: "#d6caff"; font.pixelSize: 12; font.weight: Font.DemiBold }
+                        HoverHandler { id: hoverPararO; cursorShape: Qt.PointingHandCursor }
+                        TapHandler { id: pulsaPararO; onTapped: isla.accion("parar-orden") }
+                    }
+                }
+            }
+        }
+        // hecho: icono de la app (o de lo que se ha hecho) + frase corta; si no ha podido, en naranja
+        Capa { nombre: "ordenHecha"
+            Row {
+                anchors.centerIn: parent; spacing: 9
+                readonly property string ico: isla.orden.icono || "ok"
+                readonly property bool fallo: isla.orden.estado === "error"
+                readonly property bool conApp: !fallo && !!isla.orden.app
+                readonly property bool appVisible: conApp && icoApp.status === Image.Ready
+                Image { id: icoApp; visible: parent.conApp && status === Image.Ready; width: 20; height: 20
+                    anchors.verticalCenter: parent.verticalCenter
+                    source: parent.conApp ? "image://icono/" + isla.orden.app : ""; sourceSize: Qt.size(64, 64)
+                    smooth: true; mipmap: true }
+                Image { visible: !parent.fallo && parent.ico === "auraxia"; width: 18; height: 18; anchors.verticalCenter: parent.verticalCenter
+                    source: raiz.mariposa; sourceSize: Qt.size(72, 72); smooth: true; mipmap: true }
+                Forma { visible: !parent.appVisible && (parent.fallo || parent.ico !== "auraxia")
+                    width: 18; height: 18; anchors.verticalCenter: parent.verticalCenter
+                    horizontal: true
+                    colores: parent.fallo ? ["#FF9F0A", "#FF9F0A"] : ["#3FE0FF", "#8B5CFF"]
+                    Icono { anchors.centerIn: parent; grosor: 2.4
+                        readonly property string q: parent.parent.fallo ? "alerta"
+                            : ({"siguiente": "sig", "anterior": "ant", "pausa": "pausa", "play": "play", "musica": "musica",
+                                "mudo": "mudo", "volumen": "volumen", "brillo": "sol", "oscuro": "luna", "claro": "sol",
+                                "luna": "luna", "carpeta": "carpeta", "captura": "foto", "web": "web", "app": "abrir",
+                                "wifi": "wifi", "bluetooth": "bluetooth", "candado": "candado", "escribir": "escribir",
+                                "reloj": "reloj", "apagar": "apagar", "reiniciar": "reiniciar", "salir": "apagar",
+                                "no": "cerrar"})[parent.parent.ico] || "ok"
+                        que: q
+                        lado: (q === "sig" || q === "ant" || q === "play" || q === "pausa") ? 10 : 12 }
+                }
+                Texto { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 14; font.weight: Font.DemiBold
+                    text: { const t = isla.orden.texto || ""; const i = t.indexOf(" · "); return i > 0 ? t.slice(0, i) : t } }
+                // «Siguiente · Canción — Artista»: lo que suena, más suave
+                Texto { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 14; color: "#a9a9c8"
+                    readonly property string t: isla.orden.texto || ""
+                    visible: t.indexOf(" · ") > 0
+                    text: visible ? "· " + t.slice(t.indexOf(" · ") + 3) : "" }
+            }
+        }
+        // antes de algo serio (apagar, borrar, enviar...): pregunta; se responde con la voz o los botones
+        Capa { nombre: "ordenConfirmar"
+            Item {
+                id: conf
+                anchors.fill: parent; anchors.margins: 16; anchors.leftMargin: 18; anchors.rightMargin: 18
+                property real ahora: Date.now() / 1000
+                Timer { interval: 200; repeat: true; running: raiz.vista === "ordenConfirmar"; triggeredOnStart: true
+                    onTriggered: conf.ahora = Date.now() / 1000 }
+                readonly property real total: isla.confirmar.segundos || 20
+                readonly property real quedan: Math.max(0, total - (ahora - (isla.confirmar.desde || ahora)))
+                readonly property bool rojo: ["apagar", "reiniciar", "borrar"].indexOf(isla.confirmar.icono || "") >= 0
+                Row {
+                    spacing: 13; width: parent.width
+                    Forma {
+                        id: cuadroC; width: 42; height: 42; radio: 12
+                        relleno: conf.rojo ? "#FF453A" : "#8b5cff"
+                        Icono { anchors.centerIn: parent; lado: 22; grosor: 2.4; que: isla.confirmar.icono || "alerta" }
+                    }
+                    Column {
+                        width: parent.width - 42 - 13; anchors.verticalCenter: parent.verticalCenter; spacing: 4
+                        Texto { width: parent.width; elide: Text.ElideRight; text: isla.confirmar.pregunta || "¿Lo hago?"
+                            font.pixelSize: 15; font.weight: Font.DemiBold }
+                        Row {
+                            spacing: 6
+                            Icono { que: "micro"; lado: 13; grosor: 1.8; tinta: "#FF453A"; anchors.verticalCenter: parent.verticalCenter
+                                SequentialAnimation on opacity { running: raiz.vista === "ordenConfirmar"; loops: Animation.Infinite
+                                    NumberAnimation { to: 0.4; duration: 650; easing.type: Easing.InOutSine }
+                                    NumberAnimation { to: 1; duration: 650; easing.type: Easing.InOutSine } } }
+                            Texto { text: "Di «sí» o pulsa un botón"; font.pixelSize: 13; font.weight: Font.Normal; color: "#c5c5df" }
+                        }
+                    }
+                }
+                // cuenta atrás: si no respondes, no se hace
+                Column {
+                    anchors.left: parent.left; anchors.bottom: parent.bottom; anchors.bottomMargin: 2; spacing: 5
+                    Texto { text: "Se cancela en " + Math.ceil(conf.quedan) + " s"; font.pixelSize: 11; color: "#8c8cab"
+                        font.features: { "tnum": 1 } }
+                    Forma { width: 150; height: 4; radio: 2; relleno: Qt.rgba(1, 1, 1, 0.14)
+                        Forma { width: Math.max(4, 150 * conf.quedan / conf.total); height: 4; radio: 2; relleno: "#c5c5df" } }
+                }
+                Row {
+                    anchors.bottom: parent.bottom; anchors.right: parent.right; spacing: 8
+                    BotonConf { texto: "Cancelar"; onPulsado: isla.accion("orden-no") }
+                    BotonConf { texto: isla.confirmar.boton || "Sí"; principal: true; onPulsado: isla.accion("orden-si") }
+                }
+            }
+        }
+        component BotonConf: Forma {
+            property string texto
+            property bool principal: false
+            signal pulsado()
+            height: 30; radio: 15
+            width: Math.max(96, etC.implicitWidth + 36)
+            relleno: principal ? ((["apagar", "reiniciar", "borrar"].indexOf(isla.confirmar.icono || "") >= 0) ? "#FF453A" : "#8b5cff")
+                               : (sobreC.hovered ? Qt.rgba(1, 1, 1, 0.22) : Qt.rgba(1, 1, 1, 0.13))
+            scale: pulsaC.pressed ? 0.94 : 1
+            Behavior on scale { NumberAnimation { duration: 120 } }
+            Texto { id: etC; anchors.centerIn: parent; text: parent.texto; font.pixelSize: 13; font.weight: Font.DemiBold }
+            HoverHandler { id: sobreC; cursorShape: Qt.PointingHandCursor }
+            TapHandler { id: pulsaC; onTapped: parent.pulsado() }
+        }
+
         // temporizador Foco
         Capa { nombre: "foco"
             Row {
@@ -641,22 +859,28 @@ Item {
             }
         }
 
+        // volumen (o brillo, si se mueve desde el Centro de control)
         Capa { nombre: "volumen"
             Row {
+                id: filaNivel
                 anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 10
+                readonly property bool brillo: isla.nivel.que === "brillo"
+                readonly property bool mudo: isla.nivel.que !== "brillo" && isla.volumen.silencio === true
+                readonly property int valor: brillo ? (isla.nivel.valor || 0) : (isla.volumen.valor || 0)
                 Item { width: 15; height: 15; anchors.verticalCenter: parent.verticalCenter
-                    opacity: isla.volumen.silencio ? 0.4 : 1
-                    Icono { que: "volumen"; lado: 15 }
-                    Icono { que: "ondasVol"; lado: 15; visible: !isla.volumen.silencio } }
-                Rectangle {
-                    width: parent.width - 15 - 38 - 20; height: 5; radius: 2.5; color: Qt.rgba(1, 1, 1, 0.2)
+                    opacity: filaNivel.mudo ? 0.4 : 1
+                    Icono { que: filaNivel.brillo ? "sol" : "volumen"; lado: 15; grosor: filaNivel.brillo ? 1.8 : 2 }
+                    Icono { que: "ondasVol"; lado: 15; visible: !filaNivel.brillo && !filaNivel.mudo } }
+                Forma {
+                    width: parent.width - 15 - 38 - 20; height: 5; radio: 2.5; relleno: Qt.rgba(1, 1, 1, 0.2)
                     anchors.verticalCenter: parent.verticalCenter
-                    Rectangle { height: parent.height; radius: 2.5; color: isla.volumen.silencio ? "#6b6b85" : "white"
-                        width: parent.width * Math.min(1, (isla.volumen.valor || 0) / 100)
+                    Forma { height: parent.height; radio: 2.5; relleno: filaNivel.mudo ? "#6b6b85" : "white"
+                        width: Math.max(5, parent.width * Math.min(1, filaNivel.valor / 100))
                         Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } } }
                 }
                 Texto { width: 28; horizontalAlignment: Text.AlignRight; anchors.verticalCenter: parent.verticalCenter
-                    text: isla.volumen.silencio ? "—" : (isla.volumen.valor || 0) }
+                    font.features: { "tnum": 1 }
+                    text: filaNivel.mudo ? "—" : filaNivel.valor }
             }
         }
 

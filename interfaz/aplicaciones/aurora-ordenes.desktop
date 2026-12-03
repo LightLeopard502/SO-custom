@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Órdenes por voz
+GenericName=Dile a Auraxia qué hacer
+Comment=Di «abre Spotify» o «siguiente canción» y Auraxia lo hace (Super+Mayús+D)
+Exec=aurora-dictado orden
+Icon=auraxia
+Terminal=false
+Categories=Utility;Accessibility;
+Keywords=voz;orden;ordenes;auraxia;asistente;hablar;micro;spotify;
+NoDisplay=false
+X-KDE-Shortcuts=Meta+Shift+D
