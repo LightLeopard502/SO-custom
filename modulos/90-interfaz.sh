@@ -336,6 +336,12 @@ modulo_interfaz() {
         fi
     fi
     ejecutar sudo install -m 0755 "$AURORA_SRC"/bin/* /usr/local/bin/
+    # foto de perfil: si es la de serie (el logo de KDE), tus iniciales sobre el degradado de Auraxia
+    if [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
+        ejecutar "aurora-avatar"
+    else
+        /usr/local/bin/aurora-avatar || aviso "No se pudo poner la foto de perfil de Aurora."
+    fi
     _aurora_iconos_barra
     ejecutar sudo gtk-update-icon-cache -f -q /usr/local/share/icons/Aurora || true
     ejecutar sudo gtk-update-icon-cache -f -q /usr/local/share/icons/AuroraOscuro || true

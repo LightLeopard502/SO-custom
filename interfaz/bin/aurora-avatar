@@ -1,0 +1,155 @@
+#!/usr/bin/python3
+"""Foto de perfil de Aurora.
+
+Kubuntu pone de foto de usuario el logo de KDE (el «engranaje»). Si tu foto es esa (o una de las
+que trae el sistema, o no tienes ninguna), Aurora pone en su lugar tus iniciales sobre el degradado
+de Auraxia, dibujadas con suavizado. Sale igual en el inicio de sesión, el bloqueo, Ajustes y el
+menú de apagar. Si ya pusiste una foto tuya, no se toca.
+
+  aurora-avatar            pone las iniciales si la foto es la de serie (al instalar)
+  aurora-avatar forzar     pone las iniciales aunque tengas foto
+  aurora-avatar es-de-serie RUTA   dice (código de salida 0) si esa foto es una de las del sistema
+"""
+import hashlib
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+HOME = Path.home()
+USUARIO = os.environ.get("USER") or HOME.name
+CARA = HOME / ".face.icon"
+DESTINO = HOME / ".local" / "share" / "aurora" / "avatar.png"
+COLORES = ["#3FE0FF", "#8B5CFF", "#E040FB"]          # degradado de Auraxia (cian → violeta → magenta)
+POSICIONES = [0.0, 0.55, 1.0]
+CARPETAS_DE_SERIE = ["/usr/share/plasma/avatars", "/usr/share/sddm/faces", "/usr/share/pixmaps/faces",
+                     "/usr/share/kubuntu-default-settings", "/usr/share/icons/breeze"]
+
+
+def _hash(ruta):
+    try:
+        return hashlib.sha1(Path(ruta).read_bytes()).hexdigest()
+    except OSError:
+        return None
+
+
+def _hashes_de_serie():
+    vistos = set()
+    for carpeta in CARPETAS_DE_SERIE:
+        for raiz, _, archivos in os.walk(carpeta):
+            for a in archivos:
+                if a.lower().endswith((".png", ".jpg", ".jpeg", ".svg", ".face.icon")) or a.endswith(".face"):
+                    h = _hash(os.path.join(raiz, a))
+                    if h:
+                        vistos.add(h)
+    return vistos
+
+
+def es_de_serie(ruta):
+    ruta = Path(ruta)
+    if not ruta.is_file():
+        return True
+    real = ruta.resolve()
+    if str(real).startswith("/usr/share/"):
+        return True
+    return _hash(real) in _hashes_de_serie()
+
+
+def foto_actual():
+    for f in (CARA, HOME / ".face", Path(f"/var/lib/AccountsService/icons/{USUARIO}")):
+        if f.is_file():
+            return f
+    return None
+
+
+def nombre_completo():
+    try:
+        linea = subprocess.run(["getent", "passwd", USUARIO], capture_output=True, text=True).stdout
+        n = linea.split(":")[4].split(",")[0].strip()
+        return n or USUARIO
+    except Exception:
+        return USUARIO
+
+
+def iniciales(n):
+    p = [x for x in re.split(r"[\s._-]+", n) if x]
+    return (p[0][0] + (p[1][0] if len(p) > 1 else "")).upper() if p else "?"
+
+
+def dibujar(texto, ruta, lado=512):
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PyQt6.QtCore import QPointF, QRectF, Qt
+    from PyQt6.QtGui import (QColor, QFont, QFontDatabase, QGuiApplication, QImage, QLinearGradient,
+                             QPainter, QPainterPath)
+    app = QGuiApplication.instance() or QGuiApplication([])
+    familia = "Sora"
+    for f in ("/usr/local/share/fonts/aurora/Sora-Variable.ttf",
+              str(Path(__file__).resolve().parent.parent / "fuentes" / "Sora-Variable.ttf")):
+        if Path(f).is_file():
+            n = QFontDatabase.applicationFontFamilies(QFontDatabase.addApplicationFont(f))
+            familia = n[0] if n else familia
+            break
+    img = QImage(lado, lado, QImage.Format.Format_ARGB32_Premultiplied)
+    img.fill(Qt.GlobalColor.transparent)
+    p = QPainter(img)
+    p.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.TextAntialiasing
+                     | QPainter.RenderHint.SmoothPixmapTransform)
+    grad = QLinearGradient(QPointF(0, 0), QPointF(0, lado))      # de arriba abajo, como en Ajustes
+    for pos, color in zip(POSICIONES, COLORES):
+        grad.setColorAt(pos, QColor(color))
+    circulo = QPainterPath()
+    circulo.addEllipse(QRectF(0, 0, lado, lado))
+    p.fillPath(circulo, grad)
+    fuente = QFont(familia)
+    fuente.setPixelSize(int(lado * (0.38 if len(texto) > 1 else 0.46)))
+    fuente.setWeight(QFont.Weight.DemiBold)
+    try:                                   # Sora es variable: se le pide el grosor directamente (Qt 6.7+)
+        fuente.setVariableAxis(QFont.Tag("wght"), 600)
+    except Exception:
+        pass
+    p.setFont(fuente)
+    p.setPen(QColor("white"))
+    p.drawText(QRectF(0, 0, lado, lado), Qt.AlignmentFlag.AlignCenter, texto)
+    p.end()
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    img.save(str(ruta), "PNG")
+
+
+def poner(ruta):
+    # ~/.face.icon: lo usan el inicio de sesión, el bloqueo, el menú de apagar y Ajustes
+    try:
+        if CARA.is_symlink() or CARA.exists():
+            CARA.unlink()
+        CARA.write_bytes(ruta.read_bytes())
+    except OSError as e:
+        print(f"aurora-avatar: no se pudo escribir {CARA}: {e}", file=sys.stderr)
+    # AccountsService: lo usa la pantalla de inicio de sesión (y Plasma) para cada usuario
+    try:
+        uid = os.getuid()
+        subprocess.run(["busctl", "--system", "call", "org.freedesktop.Accounts",
+                        f"/org/freedesktop/Accounts/User{uid}", "org.freedesktop.Accounts.User",
+                        "SetIconFile", "s", str(CARA)], capture_output=True, timeout=10)
+    except Exception:
+        pass
+
+
+def main():
+    orden = sys.argv[1] if len(sys.argv) > 1 else "auto"
+    if orden == "es-de-serie":
+        sys.exit(0 if es_de_serie(sys.argv[2]) else 1)
+    if orden not in ("auto", "forzar"):
+        print(__doc__)
+        sys.exit(2)
+    actual = foto_actual()
+    if orden == "auto" and actual and not es_de_serie(actual):
+        print("aurora-avatar: ya tienes una foto tuya; no se cambia.")
+        return
+    texto = iniciales(nombre_completo())
+    dibujar(texto, DESTINO)
+    poner(DESTINO)
+    print(f"aurora-avatar: foto de perfil con tus iniciales ({texto}).")
+
+
+if __name__ == "__main__":
+    main()
