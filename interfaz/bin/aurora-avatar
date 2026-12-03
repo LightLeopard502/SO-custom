@@ -53,7 +53,40 @@ def es_de_serie(ruta):
     real = ruta.resolve()
     if str(real).startswith("/usr/share/"):
         return True
-    return _hash(real) in _hashes_de_serie()
+    if _hash(real) in _hashes_de_serie():
+        return True
+    return _parece_logo_kde(real)
+
+
+def _parece_logo_kde(ruta):
+    # El instalador de Kubuntu a veces guarda el logo de KDE (engranaje blanco sobre círculo azul)
+    # redimensionado, y entonces no coincide con ninguna foto del sistema. Se reconoce por los
+    # colores: casi todo azul KDE y blanco (con fondo transparente o negro). Una foto de verdad nunca es así.
+    try:
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PyQt6.QtGui import QGuiApplication, QImage, QColor
+        QGuiApplication.instance() or QGuiApplication([])
+        img = QImage(str(ruta))
+        if img.isNull():
+            return False
+        img = img.scaled(64, 64)
+        azul = blanco = vacio = total = 0
+        for y in range(img.height()):
+            for x in range(img.width()):
+                c = QColor(img.pixelColor(x, y))
+                total += 1
+                if c.alpha() < 40 or c.valueF() < 0.15:     # transparente o fondo negro
+                    vacio += 1
+                    continue
+                h, s, v = c.hsvHueF(), c.hsvSaturationF(), c.valueF()
+                if s < 0.15 and v > 0.85:
+                    blanco += 1
+                elif 0.52 <= h <= 0.62 and s > 0.45 and v > 0.55:
+                    azul += 1
+        visibles = max(1, total - vacio)
+        return azul / visibles > 0.35 and (azul + blanco) / visibles > 0.85
+    except Exception:
+        return False
 
 
 def foto_actual():
