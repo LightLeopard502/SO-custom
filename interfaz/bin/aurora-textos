@@ -1,0 +1,215 @@
+#!/usr/bin/env python3
+"""
+aurora-textos — textos más cortos y sencillos en los menús de Aurora.
+
+KDE trae textos largos y técnicos («Entrar en el modo de edición», «Pegar contenido del
+portapapeles...», «Control+Mayúsculas+D»). Este programa hace una copia de las traducciones
+al español con esos textos cambiados y la deja en /usr/local/share/locale, que el sistema
+mira antes que /usr/share/locale. Los archivos originales de Kubuntu NO se tocan.
+
+Para los atajos («Ctrl+V» en vez de «Control+V») cambia la traducción de Qt; de esa se
+guarda el original al lado (qtbase_es.qm.aurora-original) y se puede volver atrás.
+
+Uso (como root):
+  aurora-textos              aplica los cambios (se repite sin problema; lo lanza apt tras actualizar)
+  aurora-textos quitar       vuelve a los textos de fábrica
+"""
+import glob
+import hashlib
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+
+ORIGEN = os.environ.get("AURORA_TEXTOS_ORIGEN", "/usr/share/locale")
+DESTINO = os.environ.get("AURORA_TEXTOS_DESTINO", "/usr/local/share/locale")
+IDIOMAS = ("es", "es_ES")
+
+# (catálogo o «*» para todos, texto de fábrica, texto de Aurora). El texto de fábrica puede ser
+# una expresión regular si empieza por «re:».
+CAMBIOS = [
+    ("*", "Entrar en el modo de edición", "Editar widgets"),
+    ("*", "Salir del modo de edición", "Terminar de editar"),
+    ("*", "Escritorio e imagen de fondo", "Cambiar fondo…"),
+    ("*", "re:^Configurar el escritorio y (la )?imagen de fondo(\\.\\.\\.|…)?$", "Cambiar fondo…"),
+    ("*", "re:^Pegar contenido del portapapeles(\\.\\.\\.|…)?$", "Pegar"),
+    ("*", "Crear nuevo", "Nuevo"),
+    ("plasma_applet_org.kde.desktopcontainment", "Iconos", "Ordenar y tamaño"),
+    ("plasma_containmentactions_contextmenu", "re:^Configurar (las preferencias de )?(la )?pantalla.*$", "Ajustes de pantalla"),
+    ("plasma_containmentactions_contextmenu", "re:^(Preferencias|Ajustes) de (la )?pantalla.*$", "Ajustes de pantalla"),
+    # barra lateral del explorador y de los diálogos de abrir/guardar
+    ("re:^kio[56]?$", "Lugares", "Favoritos"),
+    ("re:^kio[56]?$", "Dispositivos", "Ubicaciones"),
+    ("re:^kio[56]?$", "Dispositivos extraíbles", "Ubicaciones"),
+]
+
+# Atajos de teclado: así se escriben las teclas en los menús
+TECLAS = {"Ctrl": "Ctrl", "Shift": "⇧", "Meta": "Super", "Alt": "Alt"}
+
+
+# ---------- archivos .mo (traducciones de KDE) ----------
+def leer_mo(ruta):
+    datos = open(ruta, "rb").read()
+    magia = struct.unpack("<I", datos[:4])[0]
+    fmt = "<" if magia == 0x950412DE else ">"
+    _, n, o_orig, o_trad = struct.unpack(fmt + "4I", datos[4:20])
+    pares = []
+    for i in range(n):
+        lo, po = struct.unpack(fmt + "2I", datos[o_orig + 8 * i:o_orig + 8 * i + 8])
+        lt, pt = struct.unpack(fmt + "2I", datos[o_trad + 8 * i:o_trad + 8 * i + 8])
+        pares.append((datos[po:po + lo], datos[pt:pt + lt]))
+    return pares
+
+
+def escribir_mo(ruta, pares):
+    pares = sorted(pares, key=lambda p: p[0])
+    n = len(pares)
+    o_orig = 28
+    o_trad = o_orig + 8 * n
+    pos = o_trad + 8 * n
+    tabla_o, tabla_t, cuerpo = b"", b"", b""
+    for orig, _ in pares:
+        tabla_o += struct.pack("<2I", len(orig), pos + len(cuerpo))
+        cuerpo += orig + b"\0"
+    for _, trad in pares:
+        tabla_t += struct.pack("<2I", len(trad), pos + len(cuerpo))
+        cuerpo += trad + b"\0"
+    cab = struct.pack("<7I", 0x950412DE, 0, n, o_orig, o_trad, 0, pos + len(cuerpo))
+    tmp = ruta + ".tmp"
+    with open(tmp, "wb") as fh:
+        fh.write(cab + tabla_o + tabla_t + cuerpo)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, ruta)
+
+
+def coincide(patron, texto):
+    if patron.startswith("re:"):
+        return re.match(patron[3:], texto) is not None
+    return patron == texto
+
+
+def cambios_para(catalogo):
+    return [(viejo, nuevo) for cat, viejo, nuevo in CAMBIOS if cat == "*" or coincide(cat, catalogo)]
+
+
+def traducciones():
+    hechos = 0
+    for idioma in IDIOMAS:
+        carpeta = os.path.join(ORIGEN, idioma, "LC_MESSAGES")
+        if not os.path.isdir(carpeta):
+            continue
+        destino = os.path.join(DESTINO, idioma, "LC_MESSAGES")
+        for ruta in glob.glob(os.path.join(carpeta, "*.mo")):
+            catalogo = os.path.basename(ruta)[:-3]
+            reglas = cambios_para(catalogo)
+            salida = os.path.join(destino, os.path.basename(ruta))
+            try:
+                pares = leer_mo(ruta)
+            except Exception:
+                continue
+            nuevos, cambiado = [], False
+            for orig, trad in pares:
+                texto = trad.decode("utf-8", "replace")
+                for viejo, nuevo in reglas:
+                    # en plurales hay varias formas separadas por \0: se mira cada una
+                    formas = texto.split("\0")
+                    if any(coincide(viejo, fm) for fm in formas):
+                        texto = "\0".join(nuevo if coincide(viejo, fm) else fm for fm in formas)
+                        cambiado = True
+                nuevos.append((orig, texto.encode("utf-8")))
+            if cambiado:
+                os.makedirs(destino, exist_ok=True)
+                escribir_mo(salida, nuevos)
+                hechos += 1
+            elif os.path.exists(salida) and _es_nuestra(salida):
+                os.remove(salida)   # ya no hace falta (KDE cambió ese texto)
+    # marca para saber qué copias son de Aurora
+    for idioma in IDIOMAS:
+        d = os.path.join(DESTINO, idioma, "LC_MESSAGES")
+        if os.path.isdir(d):
+            open(os.path.join(d, ".aurora"), "w").write("Copias de traducciones con los textos de Aurora (aurora-textos)\n")
+    return hechos
+
+
+def _es_nuestra(ruta):
+    return os.path.exists(os.path.join(os.path.dirname(ruta), ".aurora"))
+
+
+# ---------- atajos de teclado (traducción de Qt) ----------
+def herramienta(nombre):
+    for d in ("/usr/lib/qt6/bin", "/usr/lib/x86_64-linux-gnu/qt6/bin", "/usr/lib/aarch64-linux-gnu/qt6/bin", "/usr/bin"):
+        p = os.path.join(d, nombre)
+        if os.access(p, os.X_OK):
+            return p
+    return shutil.which(nombre)
+
+
+def md5(ruta):
+    return hashlib.md5(open(ruta, "rb").read()).hexdigest()
+
+
+def atajos():
+    lconvert = herramienta("lconvert")
+    if not lconvert:
+        return 0
+    hechos = 0
+    for qm in glob.glob("/usr/share/qt*/translations/qtbase_es.qm"):
+        copia, marca = qm + ".aurora-original", qm + ".aurora-md5"
+        # si el archivo actual no es el nuestro (primera vez o lo actualizó Kubuntu), se guarda como original
+        if not (os.path.exists(marca) and open(marca).read().strip() == md5(qm)):
+            shutil.copy2(qm, copia)
+        with tempfile.TemporaryDirectory() as tmp:
+            ts = os.path.join(tmp, "q.ts")
+            if subprocess.run([lconvert, "-if", "qm", "-i", copia, "-of", "ts", "-o", ts], capture_output=True).returncode != 0:
+                continue
+            xml = open(ts, encoding="utf-8").read()
+
+            def cambiar_contexto(m):
+                bloque = m.group(0)
+                for tecla, texto in TECLAS.items():
+                    bloque = re.sub(
+                        r"(<source>%s</source>\s*(?:<[^t][^>]*>[^<]*</[^>]+>\s*)*<translation)[^>]*>[^<]*(</translation>)" % re.escape(tecla),
+                        lambda mm: mm.group(1) + ">" + texto + mm.group(2), bloque)
+                return bloque
+
+            nuevo = re.sub(r"<context>\s*<name>QShortcut</name>.*?</context>", cambiar_contexto, xml, flags=re.S)
+            open(ts, "w", encoding="utf-8").write(nuevo)
+            salida = os.path.join(tmp, "q.qm")
+            if subprocess.run([lconvert, "-if", "ts", "-i", ts, "-of", "qm", "-o", salida], capture_output=True).returncode == 0 and os.path.getsize(salida) > 1000:
+                shutil.copyfile(salida, qm)
+                os.chmod(qm, 0o644)
+                open(marca, "w").write(md5(qm) + "\n")
+                hechos += 1
+    return hechos
+
+
+def quitar():
+    for idioma in IDIOMAS:
+        d = os.path.join(DESTINO, idioma, "LC_MESSAGES")
+        if os.path.exists(os.path.join(d, ".aurora")):
+            shutil.rmtree(d)
+    for copia in glob.glob("/usr/share/qt*/translations/qtbase_es.qm.aurora-original"):
+        qm = copia[: -len(".aurora-original")]
+        shutil.copy2(copia, qm)
+        os.remove(copia)
+        if os.path.exists(qm + ".aurora-md5"):
+            os.remove(qm + ".aurora-md5")
+    print("Textos de fábrica restaurados (se ven al volver a entrar en la sesión).")
+
+
+def main():
+    if os.geteuid() != 0:
+        os.execvp("sudo", ["sudo", sys.argv[0]] + sys.argv[1:])
+    if len(sys.argv) > 1 and sys.argv[1] == "quitar":
+        quitar()
+        return
+    n = traducciones()
+    a = atajos()
+    print(f"Textos de Aurora: {n} traducciones cambiadas" + (", atajos cortos (Ctrl+V)" if a else ""))
+
+
+if __name__ == "__main__":
+    main()

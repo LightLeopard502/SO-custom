@@ -1,4 +1,6 @@
 import QtQuick
+import QtQuick.Effects
+import QtQuick.Window
 
 // Dock de Aurora: lupa suave al pasar el ratón (como el del Mac), etiqueta de cristal con el nombre,
 // rebote al abrir una app, punto bajo las apps abiertas y raya antes de Descargas y Papelera.
@@ -16,6 +18,9 @@ Item {
     property var gemelo: ({})
     function vis(i) { return i >= n || !oculto[i] }                // tras la raya: [{ nombre, fuente, id }]
     property bool oscuro: false
+    property url fondo: ""                 // fondo de pantalla de ahora (para el cristal esmerilado)
+    // sin gráfica (máquina virtual sin 3D) los efectos no se dibujan: entonces, cristal liso
+    readonly property bool conEfectos: GraphicsInfo.api !== GraphicsInfo.Software
     property real base: 52                 // tamaño normal de los iconos
     property real aumento: 1.9             // cuánto crece el icono bajo el ratón (1 = sin lupa). Medido en el vídeo: ~1,9
     property real alcance: 3.6             // a cuántos iconos alrededor llega la lupa (medido: ~3,6)
@@ -86,10 +91,59 @@ Item {
         return md < base * 0.75 ? mejor : -1
     }
 
-    // en oscuro, un cristal algo más claro y con borde visible: así no se pierde sobre un fondo negro
-    readonly property color cCristal: oscuro ? Qt.rgba(0.22, 0.22, 0.30, 0.62) : Qt.rgba(1, 1, 1, 0.42)
+    // Con el fondo desenfocado detrás, el cristal es un velo suave (deja ver los colores del fondo);
+    // sin él, un cristal más tapado. En oscuro, algo más claro y con borde: así no se pierde en negro.
+    readonly property bool esmerilado: vidrio.visible
+    readonly property color cCristal: esmerilado
+        ? (oscuro ? Qt.rgba(0.16, 0.15, 0.26, 0.34) : Qt.rgba(1, 1, 1, 0.26))
+        : (oscuro ? Qt.rgba(0.22, 0.22, 0.30, 0.62) : Qt.rgba(1, 1, 1, 0.42))
     readonly property color cBorde: oscuro ? Qt.rgba(1, 1, 1, 0.26) : Qt.rgba(1, 1, 1, 0.70)
     readonly property color cPunto: oscuro ? Qt.rgba(1, 1, 1, 0.85) : Qt.rgba(0, 0, 0, 0.62)
+
+    // sombra suave (debajo de todo: no oscurece el cristal)
+    Rectangle {
+        x: cristal.x + 4; y: cristal.y + 6; width: cristal.width - 8; height: cristal.height
+        radius: cristal.radius; color: Qt.rgba(0, 0, 0, dock.oscuro ? 0.30 : 0.10)
+    }
+
+    // --- cristal esmerilado: el fondo de pantalla, desenfocado, recortado con la forma del dock ---
+    // (KWin no puede desenfocar detrás del dock porque su barra es transparente para dejar crecer
+    //  los iconos; como el dock está sobre el escritorio, se pinta aquí el mismo fondo desenfocado)
+    Item {
+        id: vidrio
+        visible: dock.fondo != "" && dock.conEfectos && imgFondo.status === Image.Ready
+        x: cristal.x; y: cristal.y; width: cristal.width; height: cristal.height
+        clip: true
+        layer.enabled: visible
+        layer.effect: MultiEffect {
+            maskEnabled: true; maskSource: mascaraVidrio
+            maskThresholdMin: 0.5; maskSpreadAtMin: 1.0
+        }
+        Image {
+            id: imgFondo
+            source: dock.fondo
+            cache: false; asynchronous: true
+            sourceSize.width: 1280
+            fillMode: Image.PreserveAspectCrop
+            width: Screen.width; height: Screen.height
+            // se coloca donde está en la pantalla, para que coincida con el fondo de verdad
+            x: { cristal.x; cristal.width; dock.width; return Screen.virtualX - vidrio.mapToGlobal(0, 0).x }
+            y: { cristal.y; cristal.height; dock.height; return Screen.virtualY - vidrio.mapToGlobal(0, 0).y }
+            layer.enabled: true
+            layer.effect: MultiEffect { blurEnabled: true; blur: 1.0; blurMax: 64; saturation: 0.35 }
+        }
+        // el fondo cambia poco a poco durante el día (aurora-fondo, cada 10 min)
+        Timer {
+            interval: 600000; repeat: true; running: true
+            onTriggered: { imgFondo.source = ""; imgFondo.source = dock.fondo }
+        }
+    }
+    Item {
+        id: mascaraVidrio
+        visible: false; layer.enabled: true
+        width: cristal.width; height: cristal.height
+        Rectangle { anchors.fill: parent; radius: cristal.radius; color: "black" }
+    }
 
     // --- cristal ---
     Rectangle {
@@ -106,11 +160,6 @@ Item {
             anchors.fill: parent; anchors.margins: 1; radio: parent.radius - 1
             colores: [Qt.rgba(1, 1, 1, dock.oscuro ? 0.16 : 0.35), Qt.rgba(1, 1, 1, 0)]
             posiciones: [0, 0.45]
-        }
-        // sombra suave
-        Rectangle {
-            z: -1; anchors.fill: parent; anchors.topMargin: 6; anchors.leftMargin: 4; anchors.rightMargin: 4; anchors.bottomMargin: -6
-            radius: parent.radius; color: Qt.rgba(0, 0, 0, dock.oscuro ? 0.30 : 0.10)
         }
     }
 

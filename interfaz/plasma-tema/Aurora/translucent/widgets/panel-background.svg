@@ -1,14 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="400" height="600">
 <style id="current-color-scheme" type="text/css">.ColorScheme-Background { color:#eff0f1; } .ColorScheme-Text { color:#232629; }</style>
-<rect id="north-topleft" x="0" y="0" width="1" height="1" class="ColorScheme-Background" fill="currentColor" fill-opacity="0.3"/>
-<rect id="north-top" x="1" y="0" width="4" height="1" class="ColorScheme-Background" fill="currentColor" fill-opacity="0.3"/>
-<rect id="north-topright" x="5" y="0" width="1" height="1" class="ColorScheme-Background" fill="currentColor" fill-opacity="0.3"/>
-<rect id="north-left" x="0" y="1" width="1" height="4" class="ColorScheme-Background" fill="currentColor" fill-opacity="0.3"/>
-<rect id="north-right" x="5" y="1" width="1" height="4" class="ColorScheme-Background" fill="currentColor" fill-opacity="0.3"/>
-<rect id="north-bottomleft" x="0" y="5" width="1" height="1" class="ColorScheme-Background" fill="currentColor" fill-opacity="0.3"/>
-<rect id="north-bottom" x="1" y="5" width="4" height="1" class="ColorScheme-Background" fill="currentColor" fill-opacity="0.3"/>
-<rect id="north-bottomright" x="5" y="5" width="1" height="1" class="ColorScheme-Background" fill="currentColor" fill-opacity="0.3"/>
-<rect id="north-center" x="1" y="1" width="4" height="4" class="ColorScheme-Background" fill="currentColor" fill-opacity="0.3"/>
+<rect id="north-topleft" x="0" y="0" width="1" height="1" class="ColorScheme-Background" fill="currentColor" fill-opacity="0.42"/>
+<rect id="north-top" x="1" y="0" width="4" height="1" class="ColorScheme-Background" fill="currentColor" fill-opacity="0.42"/>
+<rect id="north-topright" x="5" y="0" width="1" height="1" class="ColorScheme-Background" fill="currentColor" fill-opacity="0.42"/>
+<rect id="north-left" x="0" y="1" width="1" height="4" class="ColorScheme-Background" fill="currentColor" fill-opacity="0.42"/>
+<rect id="north-right" x="5" y="1" width="1" height="4" class="ColorScheme-Background" fill="currentColor" fill-opacity="0.42"/>
+<rect id="north-bottomleft" x="0" y="5" width="1" height="1" class="ColorScheme-Background" fill="currentColor" fill-opacity="0.42"/>
+<rect id="north-bottom" x="1" y="5" width="4" height="1" class="ColorScheme-Background" fill="currentColor" fill-opacity="0.42"/>
+<rect id="north-bottomright" x="5" y="5" width="1" height="1" class="ColorScheme-Background" fill="currentColor" fill-opacity="0.42"/>
+<rect id="north-center" x="1" y="1" width="4" height="4" class="ColorScheme-Background" fill="currentColor" fill-opacity="0.42"/>
 <rect id="north-hint-stretch-borders" x="8" y="0" width="1" height="1" fill="none"/>
 <rect id="north-hint-top-margin" x="20" y="0" width="1" height="1" fill="none"/>
 <rect id="north-hint-bottom-margin" x="22" y="0" width="1" height="1" fill="none"/>

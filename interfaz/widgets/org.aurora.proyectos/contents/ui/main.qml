@@ -10,7 +10,10 @@ import org.kde.plasma.plasma5support as P5Support
 PlasmoidItem {
     id: root
     preferredRepresentation: fullRepresentation
-    Plasmoid.backgroundHints: PlasmaCore.Types.DefaultBackground | PlasmaCore.Types.ConfigurableBackground
+    // con cristal esmerilado (Cristal.qml) el widget pinta su propio fondo
+    Plasmoid.backgroundHints: (fullRepresentationItem && fullRepresentationItem.activo)
+        ? PlasmaCore.Types.NoBackground
+        : (PlasmaCore.Types.DefaultBackground | PlasmaCore.Types.ConfigurableBackground)
 
     property var datos: ({})
     property bool cargado: false
@@ -31,11 +34,11 @@ PlasmoidItem {
         onTriggered: exe.lanzar("aurora-estado proyectos")
     }
 
-    fullRepresentation: Item {
-        Layout.minimumWidth: Kirigami.Units.gridUnit * 14
-        Layout.minimumHeight: Kirigami.Units.gridUnit * 6
-        Layout.preferredWidth: Kirigami.Units.gridUnit * 18
-        Layout.preferredHeight: Kirigami.Units.gridUnit * 9.5
+    fullRepresentation: Cristal {
+        Layout.minimumWidth: Kirigami.Units.gridUnit * 14 + (activo ? relleno * 2 : 0)
+        Layout.minimumHeight: Kirigami.Units.gridUnit * 6 + (activo ? relleno * 2 : 0)
+        Layout.preferredWidth: Kirigami.Units.gridUnit * 18 + (activo ? relleno * 2 : 0)
+        Layout.preferredHeight: Kirigami.Units.gridUnit * 9.5 + (activo ? relleno * 2 : 0)
         ColumnLayout {
             anchors.fill: parent
             anchors.margins: Kirigami.Units.smallSpacing

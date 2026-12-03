@@ -10,7 +10,10 @@ import org.kde.plasma.plasma5support as P5Support
 PlasmoidItem {
     id: root
     preferredRepresentation: fullRepresentation
-    Plasmoid.backgroundHints: PlasmaCore.Types.DefaultBackground | PlasmaCore.Types.ConfigurableBackground
+    // con cristal esmerilado (Cristal.qml) el widget pinta su propio fondo
+    Plasmoid.backgroundHints: (fullRepresentationItem && fullRepresentationItem.activo)
+        ? PlasmaCore.Types.NoBackground
+        : (PlasmaCore.Types.DefaultBackground | PlasmaCore.Types.ConfigurableBackground)
 
     property var datos: ({})
     property string nombre: ""
@@ -42,11 +45,11 @@ PlasmoidItem {
         return s + (nombre ? ", " + nombre : "") + ". ¿Qué hacemos hoy?"
     }
 
-    fullRepresentation: Item {
-        Layout.minimumWidth: Kirigami.Units.gridUnit * 15
-        Layout.minimumHeight: Kirigami.Units.gridUnit * 11
-        Layout.preferredWidth: Kirigami.Units.gridUnit * 19
-        Layout.preferredHeight: Kirigami.Units.gridUnit * 13
+    fullRepresentation: Cristal {
+        Layout.minimumWidth: Kirigami.Units.gridUnit * 15 + (activo ? relleno * 2 : 0)
+        Layout.minimumHeight: Kirigami.Units.gridUnit * 11 + (activo ? relleno * 2 : 0)
+        Layout.preferredWidth: Kirigami.Units.gridUnit * 19 + (activo ? relleno * 2 : 0)
+        Layout.preferredHeight: Kirigami.Units.gridUnit * 13 + (activo ? relleno * 2 : 0)
 
         ColumnLayout {
             anchors.fill: parent

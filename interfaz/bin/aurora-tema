@@ -29,6 +29,8 @@ if [[ ! -f "$CONF" ]]; then
     cat >"$CONF" <<'FIN'
 # Modo: auto, claro u oscuro
 MODO=auto
+# sol = claro y oscuro siguen al sol (como el fondo) · horas = las horas fijas de abajo
+HORARIO=sol
 # Hora (0-23) a la que empieza el modo claro y el oscuro, si MODO=auto
 CLARO_DESDE=8
 OSCURO_DESDE=20
@@ -37,6 +39,18 @@ fi
 MODO=auto; CLARO_DESDE=8; OSCURO_DESDE=20
 # shellcheck disable=SC1090
 source "$CONF"
+# HORARIO=sol (lo normal): el claro y el oscuro siguen al sol, igual que el fondo dinámico (en
+# invierno oscurece antes). Así nunca hay una barra clara sobre un fondo de noche, que se ve gris.
+# HORARIO=horas: las horas fijas de arriba (se pone solo al elegir horas en Ajustes > Aspecto).
+if [[ "${HORARIO:-sol}" != "horas" ]] && command -v aurora-fondo >/dev/null; then
+    read -r sol_claro sol_oscuro < <(aurora-fondo sol 2>/dev/null) || true
+    if [[ -n "${sol_claro:-}" && -n "${sol_oscuro:-}" ]]; then
+        if [[ "$sol_claro" != "${CLARO_DESDE:-}" || "$sol_oscuro" != "${OSCURO_DESDE:-}" ]]; then
+            sed -i "s/^CLARO_DESDE=.*/CLARO_DESDE=$sol_claro/; s/^OSCURO_DESDE=.*/OSCURO_DESDE=$sol_oscuro/" "$CONF"
+        fi
+        CLARO_DESDE=$sol_claro; OSCURO_DESDE=$sol_oscuro
+    fi
+fi
 CLARO_DESDE=$((10#${CLARO_DESDE:-8})); OSCURO_DESDE=$((10#${OSCURO_DESDE:-20}))
 
 guardar_modo() { sed -i "s/^MODO=.*/MODO=$1/" "$CONF"; }
@@ -108,6 +122,14 @@ aplicar() {
             [[ "$(kreadconfig6 --file kdeglobals --group Icons --key Theme)" == "$iconos" ]] || \
                 kwriteconfig6 --file kdeglobals --group Icons --key Theme "$iconos"
         fi
+    fi
+    # Estilo de ventanas (menús, botones...): con Kvantum, «kvantum» = Aurora claro y
+    # «kvantum-dark» = Aurora oscuro. Avisando a las apps, cambia al momento sin cerrarlas.
+    local estilo estilo_toca
+    estilo="$(kreadconfig6 --file kdeglobals --group KDE --key widgetStyle)"
+    if [[ "$estilo" == kvantum* ]]; then
+        estilo_toca=kvantum; [[ "$m" == "oscuro" ]] && estilo_toca=kvantum-dark
+        [[ "$estilo" != "$estilo_toca" ]] && kwriteconfig6 --notify --file kdeglobals --group KDE --key widgetStyle "$estilo_toca"
     fi
     # Bordes de ventana (por si el tema global no los ha cambiado)
     if [[ "$(kreadconfig6 --file kwinrc --group org.kde.kdecoration2 --key library)" == org.kde.kwin.aurorae* && \

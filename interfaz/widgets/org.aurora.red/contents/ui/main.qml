@@ -10,7 +10,10 @@ import org.kde.plasma.plasma5support as P5Support
 PlasmoidItem {
     id: root
     preferredRepresentation: fullRepresentation
-    Plasmoid.backgroundHints: PlasmaCore.Types.DefaultBackground | PlasmaCore.Types.ConfigurableBackground
+    // con cristal esmerilado (Cristal.qml) el widget pinta su propio fondo
+    Plasmoid.backgroundHints: (fullRepresentationItem && fullRepresentationItem.activo)
+        ? PlasmaCore.Types.NoBackground
+        : (PlasmaCore.Types.DefaultBackground | PlasmaCore.Types.ConfigurableBackground)
     property var antes: null
     property real bajada: 0   // Mb/s
     property real subida: 0
@@ -38,11 +41,11 @@ PlasmoidItem {
     }
     function bonito(v) { return v >= 100 ? Math.round(v) : v >= 10 ? v.toFixed(0) : v.toFixed(1).replace(".", ",") }
 
-    fullRepresentation: Item {
-        Layout.minimumWidth: Kirigami.Units.gridUnit * 7
-        Layout.minimumHeight: Kirigami.Units.gridUnit * 7
-        Layout.preferredWidth: Kirigami.Units.gridUnit * 9
-        Layout.preferredHeight: Kirigami.Units.gridUnit * 9
+    fullRepresentation: Cristal {
+        Layout.minimumWidth: Kirigami.Units.gridUnit * 7 + (activo ? relleno * 2 : 0)
+        Layout.minimumHeight: Kirigami.Units.gridUnit * 7 + (activo ? relleno * 2 : 0)
+        Layout.preferredWidth: Kirigami.Units.gridUnit * 9 + (activo ? relleno * 2 : 0)
+        Layout.preferredHeight: Kirigami.Units.gridUnit * 9 + (activo ? relleno * 2 : 0)
         ColumnLayout {
             anchors.fill: parent
             anchors.margins: Kirigami.Units.smallSpacing

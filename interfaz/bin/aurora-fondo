@@ -131,6 +131,13 @@ def main():
     if orden in ("-h", "--help", "ayuda"):
         print(__doc__)
         return 0
+    if orden == "sol":
+        # horas (enteras) a las que conviene el modo claro y el oscuro hoy: claro al amanecer y
+        # oscuro media hora después de la puesta de sol, cuando el fondo ya es de noche
+        import math
+        sale, pone = SOL[dt.datetime.now().month]
+        print(int(math.floor(sale)), int(math.floor(pone + 0.5)))
+        return 0
     if orden == "estado":
         conf = leer_conf()
         a, b, t = mezcla_ahora()

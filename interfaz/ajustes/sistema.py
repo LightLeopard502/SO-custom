@@ -458,7 +458,7 @@ def poner_horas(claro, oscuro):
         texto = f.read_text()
     except OSError:
         texto = "MODO=auto\n"
-    for k, v in (("CLARO_DESDE", claro), ("OSCURO_DESDE", oscuro)):
+    for k, v in (("CLARO_DESDE", claro), ("OSCURO_DESDE", oscuro), ("HORARIO", "horas")):
         if re.search(rf"^{k}=", texto, re.M):
             texto = re.sub(rf"^{k}=.*$", f"{k}={v}", texto, flags=re.M)
         else:

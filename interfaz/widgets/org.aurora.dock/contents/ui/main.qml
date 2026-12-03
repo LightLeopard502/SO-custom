@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtCore
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.extras as PlasmaExtras
@@ -159,6 +160,8 @@ PlasmoidItem {
             anchors.fill: parent
             tareas: root.modeloApps
             oscuro: root.oscuro
+            // fondo de pantalla de ahora (lo mantiene aurora-fondo): se ve desenfocado detrás del cristal
+            fondo: StandardPaths.writableLocation(StandardPaths.GenericCacheLocation) + "/aurora/fondo.jpg"
             oculto: root.oculto
             gemelo: root.gemelo
             base: Plasmoid.configuration.tamano
