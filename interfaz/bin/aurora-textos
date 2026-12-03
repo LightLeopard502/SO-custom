@@ -40,6 +40,8 @@ CAMBIOS = [
     ("plasma_applet_org.kde.desktopcontainment", "Iconos", "Ordenar y tamaño"),
     ("plasma_containmentactions_contextmenu", "re:^Configurar (las preferencias de )?(la )?pantalla.*$", "Ajustes de pantalla"),
     ("plasma_containmentactions_contextmenu", "re:^(Preferencias|Ajustes) de (la )?pantalla.*$", "Ajustes de pantalla"),
+    ("re:^plasma", "Configuración de la pantalla", "Ajustes de pantalla"),
+    ("re:^plasma", "re:^Configuración de (la )?pantalla(\\.\\.\\.|…)?$", "Ajustes de pantalla"),
     # barra lateral del explorador y de los diálogos de abrir/guardar
     ("re:^kio[56]?$", "Lugares", "Favoritos"),
     ("re:^kio[56]?$", "Dispositivos", "Ubicaciones"),
