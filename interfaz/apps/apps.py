@@ -92,7 +92,7 @@ FORZADAS = {
     "aurora-movil": "Utilidades", "aurora-dropbox": "Internet", "dropbox": "Internet", "kdeconnect": "Utilidades",
     "code": "Desarrollo", "vscode": "Desarrollo", "docker": "Desarrollo", "postman": "Desarrollo",
     "dbeaver": "Desarrollo", "filezilla": "Internet", "bottles": "Utilidades", "wine": "Utilidades",
-    "org.kde.konsole": "Utilidades", "org.kde.dolphin": "Utilidades", "systemsettings": "Sistema",
+    "org.kde.konsole": "Utilidades", "org.kde.dolphin": "Utilidades", "systemsettings": "Sistema", "aurora-ajustes": "Sistema",
     "aurora-aspecto": "Sistema",
 }
 
@@ -508,7 +508,7 @@ def principal(oculto, primera=""):
             lista = [por_id[i] for i, _ in orden if i in por_id][:8]
             if len(lista) < 8:
                 for i in ("org.kde.dolphin", "auraxia", "google-chrome", "aurora-whatsapp", "com.spotify.Client",
-                          "org.kde.konsole", "code", "systemsettings", "libreoffice-startcenter", "steam"):
+                          "org.kde.konsole", "code", "aurora-ajustes", "libreoffice-startcenter", "steam"):
                     if i in por_id and por_id[i] not in lista:
                         lista.append(por_id[i])
                     if len(lista) >= 8:

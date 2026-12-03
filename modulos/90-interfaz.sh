@@ -284,7 +284,9 @@ modulo_interfaz() {
                  qml6-module-qtquick-shapes playerctl pulseaudio-utils xdg-user-dirs \
                  pipewire-bin upower wl-clipboard python3-icalendar python3-dateutil \
                  python3-pil dbus-bin qml6-module-qtcore qml6-module-qtquick-effects \
-                 ydotool tesseract-ocr tesseract-ocr-spa tesseract-ocr-eng
+                 ydotool tesseract-ocr tesseract-ocr-spa tesseract-ocr-eng \
+                 python3-pyqt6.qtsvg qml6-module-qtquick-controls qml6-module-qtquick-dialogs \
+                 qml6-module-qtquick-layouts
 
     # 2) Archivos de Aurora en el sistema (para todos los usuarios del PC)
     info "Copiando temas, iconos, fondo, widgets y Auraxia..."
@@ -296,6 +298,7 @@ modulo_interfaz() {
     _aurora_copiar_dir "$AURORA_SRC/movil" "$AURORA_DST/movil"
     _aurora_copiar_dir "$AURORA_SRC/apps" "$AURORA_DST/apps"
     _aurora_copiar_dir "$AURORA_SRC/aspecto" "$AURORA_DST/aspecto"
+    _aurora_copiar_dir "$AURORA_SRC/ajustes" "$AURORA_DST/ajustes"
     _aurora_copiar_dir "$AURORA_SRC/dictado" "$AURORA_DST/dictado"
     _aurora_copiar_dir "$AURORA_SRC/captura" "$AURORA_DST/captura"
     # estilo común (cristal, colores, interruptores, deslizadores) que usan todas las ventanas de Aurora
@@ -322,6 +325,15 @@ modulo_interfaz() {
     done
     ejecutar sudo install -m 0644 "$AURORA_SRC"/colores/*.colors /usr/local/share/color-schemes/
     ejecutar sudo install -m 0644 "$AURORA_SRC"/aplicaciones/*.desktop /usr/local/share/applications/
+    # Los Ajustes de Aurora sustituyen a los de KDE en el lanzador (siguen en «Más opciones del sistema»)
+    if [[ -f /usr/share/applications/systemsettings.desktop ]]; then
+        if [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
+            ejecutar "ocultar systemsettings.desktop del lanzador"
+        else
+            sed '/^\[Desktop Entry\]/a NoDisplay=true' /usr/share/applications/systemsettings.desktop \
+                | sudo tee /usr/local/share/applications/systemsettings.desktop >/dev/null
+        fi
+    fi
     ejecutar sudo install -m 0755 "$AURORA_SRC"/bin/* /usr/local/bin/
     _aurora_iconos_barra
     ejecutar sudo gtk-update-icon-cache -f -q /usr/local/share/icons/Aurora || true
@@ -528,7 +540,7 @@ FIN
         "office|libreoffice-startcenter.desktop"
         "music|com.spotify.Client.desktop spotify.desktop vlc.desktop org.kde.elisa.desktop"
         "game|steam.desktop"
-        "settings|systemsettings.desktop"
+        "settings|aurora-ajustes.desktop systemsettings.desktop"
         "down|aurora-descargas.desktop"
         "trash|aurora-papelera.desktop"
     )

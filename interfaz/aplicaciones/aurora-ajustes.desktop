@@ -1,0 +1,23 @@
+[Desktop Entry]
+Type=Application
+Name=Ajustes
+Comment=Wi-Fi, Bluetooth, sonido, pantalla, aspecto, Auraxia y todo lo del sistema
+Exec=aurora-ajustes %u
+Icon=aurora-settings
+Terminal=false
+Categories=Settings;System;
+Keywords=ajustes;preferencias;configuracion;sistema;wifi;bluetooth;sonido;pantalla;red;energia;usuarios;
+StartupWMClass=aurora-ajustes
+Actions=wifi;sonido;pantalla;
+
+[Desktop Action wifi]
+Name=Wi-Fi
+Exec=aurora-ajustes wifi
+
+[Desktop Action sonido]
+Name=Sonido
+Exec=aurora-ajustes sonido
+
+[Desktop Action pantalla]
+Name=Pantalla
+Exec=aurora-ajustes pantalla
