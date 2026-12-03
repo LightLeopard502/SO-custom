@@ -735,8 +735,37 @@ def usuarios():
     if cara and subprocess.run(["aurora-avatar", "es-de-serie", str(cara)],
                                capture_output=True).returncode == 0:
         cara = None
+    # la foto con las iniciales que pone Aurora no hace falta: Ajustes las dibuja igual (y más nítidas)
+    propia = HOME / ".local/share/aurora/avatar.png"
+    try:
+        if cara and propia.is_file() and cara.read_bytes() == propia.read_bytes():
+            cara = None
+    except OSError:
+        pass
     return {"usuario": usuario, "nombre": nombre or usuario, "admin": "sudo" in grupos or "wheel" in grupos,
-            "foto": miniatura(cara, 256) if cara else "", "iniciales": _iniciales(nombre or usuario)}
+            "foto": foto_redonda(cara, 256) if cara else "", "iniciales": _iniciales(nombre or usuario)}
+
+
+def foto_redonda(ruta, lado=256):
+    # foto de perfil recortada en círculo (PNG con transparencia: sin esquinas negras)
+    f = Path(ruta)
+    try:
+        from PIL import Image, ImageDraw
+        MINIS.mkdir(parents=True, exist_ok=True)
+        m = MINIS / ("cara_" + re.sub(r"[^A-Za-z0-9]", "_", str(f))[-70:] + ".png")
+        if not m.exists() or m.stat().st_mtime < f.stat().st_mtime:
+            with Image.open(f) as im:
+                im = im.convert("RGBA")
+                c = min(im.size)
+                im = im.crop(((im.width - c) // 2, (im.height - c) // 2, (im.width + c) // 2, (im.height + c) // 2))
+                im = im.resize((lado * 4, lado * 4), Image.LANCZOS)
+                mascara = Image.new("L", im.size, 0)
+                ImageDraw.Draw(mascara).ellipse((0, 0, im.width - 1, im.height - 1), fill=255)
+                im.putalpha(Image.composite(im.getchannel("A"), mascara, mascara))
+                im.resize((lado, lado), Image.LANCZOS).save(m)
+        return m.as_uri()
+    except Exception:  # noqa: BLE001
+        return miniatura(ruta, lado)
 
 
 def _iniciales(n):
