@@ -26,6 +26,7 @@ JUGADOR = ["--player", "playerctld"] if shutil.which("playerctld") else []
 
 DIR = Path(__file__).resolve().parent
 NOMBRE_SOCKET = f"aurora-isla-{os.getuid()}"
+PAUSA_MAX = 60 * 60   # segundos que una canción en pausa sigue en la isla antes de volver a Auraxia
 CONF = Path.home() / ".config" / "aurora" / "isla.conf"
 TEMPORALES = (".crdownload", ".part", ".download", ".partial", ".opdownload")
 
@@ -191,8 +192,9 @@ def main_isla():
             self.ia_completa = ""
             self.ventana = None
             self.indicador = None         # indicador de volumen/brillo (indicador.py)
-            self.base_musica = False      # hay música (sonando o pausada hace poco)
+            self.base_musica = False      # hay música (sonando o en pausa) en un reproductor abierto
             self.pausa_desde = 0
+            self._musica_previa = None
             self.descargando = False
             self.ia_pensando = False
             self.temporal_fin = 0         # hasta cuándo dura el estado temporal actual
@@ -347,7 +349,9 @@ def main_isla():
         def _tic(self):
             if self.temporal and time.time() > self.temporal_fin:
                 self.temporal = None
-            if self.base_musica and not self._musica.get("sonando") and time.time() - self.pausa_desde > 12:
+            # una canción en pausa se queda en la isla mientras el reproductor siga abierto;
+            # solo se vuelve a Auraxia si se cierra o si lleva mucho rato en pausa (1 hora)
+            if self.base_musica and not self._musica.get("sonando") and time.time() - self.pausa_desde > PAUSA_MAX:
                 self.base_musica = False
             self._decidir()
 
@@ -591,6 +595,7 @@ def main_isla():
         def linea_musica(self, linea):
             p = linea.split("\x1f")
             if len(p) < 6 or not p[1].strip():
+                self._musica_previa = None
                 self._musica = {}
                 self.base_musica = False
                 self.cambio.emit()
@@ -604,10 +609,14 @@ def main_isla():
                 dur = 0
             self._musica = {"titulo": titulo, "artista": artista or reproductor.split(".")[0].capitalize(),
                             "arte": arte, "sonando": sonando, "duracion": dur}
+            antes = self._musica_previa
+            self._musica_previa = (titulo, sonando)
             if sonando:
                 self.base_musica = True
-            else:
+            elif antes != (titulo, False):
+                # se acaba de pausar (o se abre con una canción en pausa): se queda en la isla
                 self.pausa_desde = time.time()
+                self.base_musica = True
             self.cambio.emit()
             self._decidir()
 

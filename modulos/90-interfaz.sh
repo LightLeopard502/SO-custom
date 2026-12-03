@@ -235,6 +235,7 @@ sudo systemctl disable --now aurora-ydotoold.service 2>/dev/null; aurora-dictado
 rm -f "$HOME/.config/autostart/aurora-isla.desktop"; aurora-isla salir 2>/dev/null
 rm -f "$HOME/.config/autostart/aurora-apps-inicio.desktop"; aurora-apps salir 2>/dev/null
 rm -f "$HOME/.config/autostart/aurora-whatsapp.desktop"
+rm -f "$HOME/.config/autostart/aurora-atajos.desktop"
 rm -f "$HOME/.config/fontconfig/conf.d/90-aurora-nitido.conf"
 [[ -f plasmaparc ]] || rm -f "$HOME/.config/plasmaparc"
 [[ -f ksplashrc ]] || rm -f "$HOME/.config/ksplashrc"
@@ -500,6 +501,19 @@ FIN
     _kw --file kglobalshortcutsrc --group kwin --key "Show Desktop" "Meta+Ctrl+D,Meta+D,Mostrar el escritorio"
     _kw --file kglobalshortcutsrc --group services --group aurora-dictado.desktop --key _launch "Meta+D"
     _kw --file kglobalshortcutsrc --group services --group org.kde.krunner.desktop --key _launch $'Alt+Space\tAlt+F2\tSearch'
+    # Plasma tiene los atajos en memoria y reescribe kglobalshortcutsrc con lo suyo, así que lo de arriba
+    # solo vale para una sesión nueva. Super+D y Super+Mayús+S se aplican también por D-Bus (ahora y
+    # cada vez que se entra en la sesión), que es lo que Plasma respeta.
+    if [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
+        ejecutar "crear ~/.config/autostart/aurora-atajos.desktop"
+    else
+        mkdir -p "$HOME/.config/autostart"
+        cp "$AURORA_SRC/aplicaciones/aurora-atajos.desktop" "$HOME/.config/autostart/aurora-atajos.desktop"
+        if busctl --user status org.kde.kglobalaccel >/dev/null 2>&1; then
+            /usr/local/bin/aurora-atajos >/dev/null 2>&1 && ok "Atajos: Super+D dictado, Super+Mayús+S captura, Super+Ctrl+D mostrar escritorio" \
+                || aviso "No se pudieron cambiar los atajos ahora; se aplicarán al volver a entrar en la sesión."
+        fi
+    fi
     # Portapapeles con historial (Super+V, como en Windows)
     _kw --file kglobalshortcutsrc --group plasmashell --key "show-on-mouse-pos" "Meta+V,Meta+V,Mostrar elementos del portapapeles en la posición del ratón"
     _kw --file klipperrc --group General --key MaxClipItems 50

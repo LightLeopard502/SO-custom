@@ -95,6 +95,7 @@ revisar "Indicador de volumen y brillo"  test -f /usr/local/share/aurora/isla/in
 revisar "Estilo común de Aurora (cristal)" test -f /usr/local/share/aurora/comun/Aurora/qmldir
 revisar "Reloj de Aurora al bloquear"   test -f /usr/local/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen/RelojAurora.qml
 revisar "Dictado por voz (Super+D)"      sh -c "test -x /usr/local/bin/aurora-dictado && /usr/local/share/aurora/venv/bin/python3 -c 'import faster_whisper'"
+revisar "Atajo Super+D va al dictado"   sh -c "busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel shortcutKeys as 4 aurora-dictado.desktop _launch '' '' | grep -q ' 268435524'"
 revisar "Teclado virtual (dictado y control)" systemctl is-active --quiet aurora-ydotoold.service
 revisar "Captura inteligente (Super+Shift+S)" sh -c "test -x /usr/local/bin/aurora-captura && command -v tesseract"
 revisar "Auraxia: control del PC"       test -f /usr/local/share/aurora/auraxia/control.py

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Atajos de Aurora
+Comment=Deja Super+D para el dictado y Super+Mayús+S para la captura (Plasma los usaba para otras cosas)
+Exec=aurora-atajos
+Icon=aurora-logo
+NoDisplay=true
+X-KDE-autostart-phase=2
+OnlyShowIn=KDE;
