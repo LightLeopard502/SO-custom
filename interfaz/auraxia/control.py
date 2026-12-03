@@ -282,7 +282,10 @@ class Agente:
         {"tipo": "fin"}
     """
 
-    def __init__(self, modelo, avisar):
+    def __init__(self, modelo, avisar, voz=False):
+        # voz=True (órdenes por voz): además se pregunta antes de pulsar Intro, que suele ENVIAR
+        # (un WhatsApp, un correo...), porque no estás mirando lo que se ha escrito
+        self.voz = voz
         self.modelo = modelo
         self.avisar = avisar
         self.parar = threading.Event()
@@ -413,6 +416,10 @@ class Agente:
                 ok = bool(esc and esc.escribir(texto))
             else:
                 teclas = args.get("teclas", "")
+                if self.voz and re.search(r"(^|\+)(enter|return|intro)$", teclas.strip().lower()):
+                    if not self._pedir_permiso(n, que_hace or "¿Lo envío?", "", f"pulsar {teclas}"):
+                        self.avisar({"tipo": "paso", "id": n, "texto": "No enviado", "detalle": teclas, "estado": "no"})
+                        return "El usuario NO ha dado permiso para enviarlo. No lo envíes y termina."
                 self.avisar({"tipo": "paso", "id": n, "texto": que_hace or f"Pulsando {teclas}", "detalle": teclas, "estado": "marcha"})
                 ok = bool(esc and esc.pulsar(teclas))
             self.avisar({"tipo": "paso", "id": n, "texto": que_hace or nombre, "detalle": "", "estado": "hecho" if ok else "error"})

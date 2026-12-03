@@ -500,6 +500,7 @@ FIN
     # Super+D: dictado por voz (Plasma lo usaba para «Mostrar el escritorio»: pasa a Super+Ctrl+D)
     _kw --file kglobalshortcutsrc --group kwin --key "Show Desktop" "Meta+Ctrl+D,Meta+D,Mostrar el escritorio"
     _kw --file kglobalshortcutsrc --group services --group aurora-dictado.desktop --key _launch "Meta+D"
+    _kw --file kglobalshortcutsrc --group services --group aurora-ordenes.desktop --key _launch "Meta+Shift+D"
     _kw --file kglobalshortcutsrc --group services --group org.kde.krunner.desktop --key _launch $'Alt+Space\tAlt+F2\tSearch'
     # Plasma tiene los atajos en memoria y reescribe kglobalshortcutsrc con lo suyo, así que lo de arriba
     # solo vale para una sesión nueva. Super+D y Super+Mayús+S se aplican también por D-Bus (ahora y
@@ -510,7 +511,7 @@ FIN
         mkdir -p "$HOME/.config/autostart"
         cp "$AURORA_SRC/aplicaciones/aurora-atajos.desktop" "$HOME/.config/autostart/aurora-atajos.desktop"
         if busctl --user status org.kde.kglobalaccel >/dev/null 2>&1; then
-            /usr/local/bin/aurora-atajos >/dev/null 2>&1 && ok "Atajos: Super+D dictado, Super+Mayús+S captura, Super+Ctrl+D mostrar escritorio" \
+            /usr/local/bin/aurora-atajos >/dev/null 2>&1 && ok "Atajos: Super+D dictado, Super+Mayús+D órdenes por voz, Super+Mayús+S captura, Super+Ctrl+D mostrar escritorio" \
                 || aviso "No se pudieron cambiar los atajos ahora; se aplicarán al volver a entrar en la sesión."
         fi
     fi
@@ -723,6 +724,7 @@ FIN
     info "Atajos: Super aplicaciones · Super+Espacio buscador · Super+A Auraxia · Super+E archivos · Super+V portapapeles"
     info "        Super+flechas colocar ventanas · Ctrl+Shift+Esc tareas · Super+Shift+S captura inteligente"
     info "        Super+D dictado por voz (hablas y se escribe donde esté el cursor)"
+    info "        Super+Mayús+D órdenes por voz para Auraxia («abre Spotify», «siguiente canción»)"
     info "Modo claro/oscuro: automático (8:00-20:00). Para cambiarlo: aurora-tema claro | oscuro | auto"
 }
 
