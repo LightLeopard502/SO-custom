@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Service
+MimeType=all/all;
+X-KDE-ServiceTypes=KonqPopupMenu/Plugin
+X-KDE-Priority=TopLevel
+Actions=preguntar
+
+[Desktop Action preguntar]
+Name=Preguntar a Auraxia
+Icon=auraxia
+Exec=aurora-preguntar-archivo %F

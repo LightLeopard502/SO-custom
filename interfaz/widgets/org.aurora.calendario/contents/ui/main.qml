@@ -9,7 +9,10 @@ import org.kde.kirigami as Kirigami
 PlasmoidItem {
     id: root
     preferredRepresentation: fullRepresentation
-    Plasmoid.backgroundHints: PlasmaCore.Types.DefaultBackground | PlasmaCore.Types.ConfigurableBackground
+    // con cristal esmerilado (Cristal.qml) el widget pinta su propio fondo
+    Plasmoid.backgroundHints: (fullRepresentationItem && fullRepresentationItem.activo)
+        ? PlasmaCore.Types.NoBackground
+        : (PlasmaCore.Types.DefaultBackground | PlasmaCore.Types.ConfigurableBackground)
 
     property date hoy: new Date()
     property int desfase: 0
@@ -18,11 +21,11 @@ PlasmoidItem {
                                     "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"]
     Timer { interval: 60000; running: true; repeat: true; onTriggered: root.hoy = new Date() }
 
-    fullRepresentation: Item {
-        Layout.minimumWidth: Kirigami.Units.gridUnit * 9
-        Layout.minimumHeight: Kirigami.Units.gridUnit * 9
-        Layout.preferredWidth: Kirigami.Units.gridUnit * 10
-        Layout.preferredHeight: Kirigami.Units.gridUnit * 10
+    fullRepresentation: Cristal {
+        Layout.minimumWidth: Kirigami.Units.gridUnit * 9 + (activo ? relleno * 2 : 0)
+        Layout.minimumHeight: Kirigami.Units.gridUnit * 9 + (activo ? relleno * 2 : 0)
+        Layout.preferredWidth: Kirigami.Units.gridUnit * 10 + (activo ? relleno * 2 : 0)
+        Layout.preferredHeight: Kirigami.Units.gridUnit * 10 + (activo ? relleno * 2 : 0)
 
         ColumnLayout {
             anchors.fill: parent

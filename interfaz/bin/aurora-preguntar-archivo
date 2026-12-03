@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# «Preguntar a Auraxia» del clic derecho del explorador: abre Auraxia con el archivo ya puesto,
+# para que solo tengas que escribir qué quieres (resumir, traducir, revisar, explicar...).
+[[ $# -gt 0 ]] || exec auraxia --mostrar
+if [[ $# -eq 1 ]]; then
+    texto="Sobre el archivo «$(basename "$1")» ($1): "
+else
+    texto="Sobre estos archivos:"
+    for f in "$@"; do texto+=$'\n'"- $f"; done
+    texto+=$'\n'
+fi
+exec auraxia --escribir "$texto"

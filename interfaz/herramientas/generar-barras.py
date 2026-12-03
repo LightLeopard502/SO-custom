@@ -23,7 +23,7 @@ R_DOCK, M_DOCK = 18, 5                      # radio y margen interior del dock
 # opacidad del fondo: con desenfoque / sin desenfoque. Plasma usa la versión «opaque» cuando no
 # detecta efectos (pasa en Wayland anidado y en algunas máquinas virtuales), así que también es
 # translúcida: las barras siempre dejan ver el fondo de pantalla, como en el Mac.
-OP_BARRA = (0.30, 0.45)
+OP_BARRA = (0.42, 0.55)
 OP_DOCK = (0.30, 0.42)
 
 

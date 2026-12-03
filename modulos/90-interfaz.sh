@@ -31,6 +31,29 @@ _aurora_copiar_dir() {
     ejecutar sudo chmod -R a+rX "$destino"
 }
 
+# Estilo de las ventanas (menús, botones, casillas, pestañas, explorador y diálogos):
+# tema «Aurora» para Kvantum (claro = Aurora, oscuro = AuroraDark, todo vectorial),
+# textos cortos en los menús, «Preguntar a Auraxia» en el clic derecho y carpetas azules.
+_aurora_estilo_ventanas() {
+    info "Menús y ventanas con el estilo de Aurora..."
+    local t
+    for t in Aurora AuroraDark; do
+        # Kvantum solo busca sus temas en /usr/share/Kvantum (o en la carpeta de cada usuario)
+        _aurora_copiar_dir "$AURORA_SRC/kvantum/$t" "/usr/share/Kvantum/$t"
+    done
+    ejecutar sudo install -d -m 0755 /usr/local/share/kio/servicemenus
+    ejecutar sudo install -m 0644 "$AURORA_SRC"/servicemenus/*.desktop /usr/local/share/kio/servicemenus/
+    # textos cortos («Editar widgets», «Pegar», «Ctrl+V»...): copia aparte, no toca los de Kubuntu
+    ejecutar sudo /usr/local/bin/aurora-textos || aviso "No se pudieron acortar los textos de los menús."
+    if [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
+        ejecutar "crear /etc/apt/apt.conf.d/99-aurora-textos (rehace los textos cortos tras cada actualización)"
+    else
+        printf '%s\n' '// Aurora: tras actualizar Kubuntu, vuelve a poner los textos cortos de los menús' \
+            'DPkg::Post-Invoke { "if [ -x /usr/local/bin/aurora-textos ]; then /usr/local/bin/aurora-textos >/dev/null 2>&1 || true; fi"; };' \
+            | sudo tee /etc/apt/apt.conf.d/99-aurora-textos >/dev/null
+    fi
+}
+
 # Iconos de la barra (wifi, sonido, notificaciones, portapapeles...) finos y del color del texto,
 # como en el Mac: Papirus los trae en gris claro (pensados para barras oscuras) y en una barra clara
 # se ven apagados. Para cada uno que exista también en Brisa, Aurora usa el de Brisa, que Plasma
@@ -236,6 +259,9 @@ rm -f "$HOME/.config/autostart/aurora-isla.desktop"; aurora-isla salir 2>/dev/nu
 rm -f "$HOME/.config/autostart/aurora-apps-inicio.desktop"; aurora-apps salir 2>/dev/null
 rm -f "$HOME/.config/autostart/aurora-whatsapp.desktop"
 rm -f "$HOME/.config/autostart/aurora-atajos.desktop"
+rm -f "$HOME/.config/autostart/aurora-lugares.desktop"
+sudo rm -f /etc/apt/apt.conf.d/99-aurora-textos; sudo /usr/local/bin/aurora-textos quitar 2>/dev/null
+sudo rm -f /usr/local/share/kio/servicemenus/aurora-auraxia.desktop
 rm -f "$HOME/.config/fontconfig/conf.d/90-aurora-nitido.conf"
 [[ -f plasmaparc ]] || rm -f "$HOME/.config/plasmaparc"
 [[ -f ksplashrc ]] || rm -f "$HOME/.config/ksplashrc"
@@ -287,7 +313,7 @@ modulo_interfaz() {
                  python3-pil dbus-bin qml6-module-qtcore qml6-module-qtquick-effects \
                  ydotool tesseract-ocr tesseract-ocr-spa tesseract-ocr-eng \
                  python3-pyqt6.qtsvg qml6-module-qtquick-controls qml6-module-qtquick-dialogs \
-                 qml6-module-qtquick-layouts
+                 qml6-module-qtquick-layouts qt6-style-kvantum qt6-l10n-tools
 
     # 2) Archivos de Aurora en el sistema (para todos los usuarios del PC)
     info "Copiando temas, iconos, fondo, widgets y Auraxia..."
@@ -337,6 +363,7 @@ modulo_interfaz() {
     fi
     ejecutar sudo install -m 0755 "$AURORA_SRC"/bin/* /usr/local/bin/
     _aurora_iconos_barra
+    _aurora_estilo_ventanas
     ejecutar sudo gtk-update-icon-cache -f -q /usr/local/share/icons/Aurora || true
     ejecutar sudo gtk-update-icon-cache -f -q /usr/local/share/icons/AuroraOscuro || true
     # Plasma guarda los iconos ya dibujados: se borra esa copia para que salgan los nuevos (vectoriales)
@@ -463,10 +490,22 @@ FIN
     _kw --file kdeglobals --group KDE --key DefaultDarkLookAndFeel "org.aurora.oscuro"
     _kw --file kdeglobals --group KDE --key AutomaticLookAndFeel true
 
-    # 6e) Menús de clic derecho y desplegables translúcidos (con desenfoque detrás, como en Mac)
+    # 6e) Estilo de las ventanas: Kvantum con el tema Aurora (menús de cristal, esquinas
+    #     redondeadas, filas compactas). «kvantum» usa Aurora y «kvantum-dark» usa AuroraDark, así
+    #     el cambio claro/oscuro se aplica al momento en las ventanas abiertas (lo hacen los temas
+    #     globales y aurora-tema). Sin Kvantum instalado se queda el estilo de KDE.
+    if [[ -d /usr/share/Kvantum/Aurora ]] || [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
+        _kw --file "$HOME/.config/Kvantum/kvantum.kvconfig" --group General --key theme "Aurora"
+        if /usr/local/bin/aurora-tema estado 2>/dev/null | grep -q "^Ahora: oscuro"; then
+            _kw --file kdeglobals --group KDE --key widgetStyle "kvantum-dark"
+        else
+            _kw --file kdeglobals --group KDE --key widgetStyle "kvantum"
+        fi
+    fi
     systemd-detect-virt --vm --quiet 2>/dev/null || _kw --file breezerc --group Style --key MenuOpacity 82
     # Menú del clic derecho en el escritorio más simple (como en Mac): se quitan las opciones técnicas.
-    # Se deja «Entrar en el modo de edición»: desde ahí se mueven, añaden y quitan los widgets.
+    # Se deja «Editar widgets» (antes «Entrar en el modo de edición»): desde ahí se mueven, añaden
+    # y quitan los widgets. «Ajustes de pantalla» también se queda.
     # OJO: si existe el grupo [ActionPlugins][0], Plasma ya no pone sus valores de fábrica, así que
     # hay que decirle qué hace cada botón (sin esto el clic derecho del escritorio no hace nada).
     local opcion
@@ -476,11 +515,30 @@ FIN
         --key "MiddleButton;NoModifier" "org.kde.paste"
     _kw --file plasma-org.kde.plasma.desktop-appletsrc --group ActionPlugins --group 0 \
         --group "RightButton;NoModifier" --key "edit mode" true
-    for opcion in "_display_settings" "_open_terminal" "_run_command" "_lock_screen" \
+    _kw --file plasma-org.kde.plasma.desktop-appletsrc --group ActionPlugins --group 0 \
+        --group "RightButton;NoModifier" --key "_display_settings" true
+    for opcion in "_open_terminal" "_run_command" "_lock_screen" \
                   "_logout" "_add panel" "manage activities" "remove"; do
         _kw --file plasma-org.kde.plasma.desktop-appletsrc --group ActionPlugins --group 0 \
             --group "RightButton;NoModifier" --key "$opcion" false
     done
+
+    # 6f) Explorador de archivos: sin barra de menús (todo queda en el botón ☰ de la barra),
+    #     botones solo con icono, iconos de línea en la barra lateral y carpetas grandes.
+    _kw --file dolphinrc --group MainWindow --key MenuBar "Disabled"
+    _kw --file dolphinrc --group MainWindow --group "Toolbar mainToolBar" --key ToolButtonStyle "IconOnly"
+    _kw --file dolphinrc --group MainWindow --group "Toolbar mainToolBar" --key IconSize 16
+    _kw --file dolphinrc --group PlacesPanel --key IconSize 16
+    _kw --file dolphinrc --group IconsMode --key IconSize 64
+    _kw --file dolphinrc --group General --key ShowZoomSlider false
+    # Barra lateral: Favoritos, Ubicaciones y Etiquetas (sin «Remoto», «Recientes» ni «Buscar»)
+    if [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
+        ejecutar "ordenar la barra lateral del explorador (aurora-lugares) y repetirlo al entrar"
+    else
+        mkdir -p "$HOME/.config/autostart"
+        cp "$AURORA_SRC/aplicaciones/aurora-lugares.desktop" "$HOME/.config/autostart/aurora-lugares.desktop"
+        /usr/local/bin/aurora-lugares 2>/dev/null || true
+    fi
 
     # 7) Atajos de teclado (lo mejor de Windows y de Mac)
     info "Atajos de teclado..."

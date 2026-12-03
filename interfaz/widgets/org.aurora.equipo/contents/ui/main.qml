@@ -10,7 +10,10 @@ import org.kde.plasma.plasma5support as P5Support
 PlasmoidItem {
     id: root
     preferredRepresentation: fullRepresentation
-    Plasmoid.backgroundHints: PlasmaCore.Types.DefaultBackground | PlasmaCore.Types.ConfigurableBackground
+    // con cristal esmerilado (Cristal.qml) el widget pinta su propio fondo
+    Plasmoid.backgroundHints: (fullRepresentationItem && fullRepresentationItem.activo)
+        ? PlasmaCore.Types.NoBackground
+        : (PlasmaCore.Types.DefaultBackground | PlasmaCore.Types.ConfigurableBackground)
     property var d: ({})
 
     P5Support.DataSource {
@@ -48,11 +51,11 @@ PlasmoidItem {
         PC3.Label { text: texto; horizontalAlignment: Text.AlignRight; Layout.preferredWidth: Kirigami.Units.gridUnit * 5.5; font.features: { "tnum": 1 } }
     }
 
-    fullRepresentation: Item {
-        Layout.minimumWidth: Kirigami.Units.gridUnit * 15
-        Layout.minimumHeight: Kirigami.Units.gridUnit * 6
-        Layout.preferredWidth: Kirigami.Units.gridUnit * 19
-        Layout.preferredHeight: Kirigami.Units.gridUnit * 6.5
+    fullRepresentation: Cristal {
+        Layout.minimumWidth: Kirigami.Units.gridUnit * 15 + (activo ? relleno * 2 : 0)
+        Layout.minimumHeight: Kirigami.Units.gridUnit * 6 + (activo ? relleno * 2 : 0)
+        Layout.preferredWidth: Kirigami.Units.gridUnit * 19 + (activo ? relleno * 2 : 0)
+        Layout.preferredHeight: Kirigami.Units.gridUnit * 6.5 + (activo ? relleno * 2 : 0)
 
         ColumnLayout {
             anchors.fill: parent

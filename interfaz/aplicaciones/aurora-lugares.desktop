@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Aurora: barra lateral del explorador
+Comment=Ordena Favoritos y Ubicaciones del explorador de archivos
+Exec=aurora-lugares
+NoDisplay=true
+X-KDE-autostart-phase=2
