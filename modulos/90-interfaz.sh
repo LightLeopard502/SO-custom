@@ -175,6 +175,19 @@ _aurora_arranque() {
         ejecutar sudo update-initramfs -u >/dev/null 2>&1 || aviso "No se pudo actualizar el arranque; se verá el de antes hasta la próxima actualización."
     fi
 
+    # --- Menú de arranque (GRUB): tema de Aurora a la resolución de tu pantalla y nombres en español
+    #     (Aurora, Windows, Opciones avanzadas, Ajustes de la BIOS). Windows no se toca, solo su nombre.
+    if [[ -f /boot/grub/grub.cfg ]] && existe_comando update-grub; then
+        info "Menú de arranque de Aurora..."
+        instalar_apt grub-common fonts-inter
+        _aurora_copiar_dir "$src/grub" "$AURORA_DST/arranque/grub"
+        ejecutar sudo install -m 0755 "$src/grub/aurora-grub" /usr/local/bin/aurora-grub
+        ejecutar sudo /usr/local/bin/aurora-grub instalar \
+            || aviso "No se pudo poner el menú de arranque de Aurora; se queda el de antes."
+    else
+        saltado "Menú de arranque: este equipo no arranca con GRUB"
+    fi
+
     # --- Inicio de sesión (SDDM)
     if [[ -d /usr/share/sddm ]] || paquete_instalado sddm; then
         info "Pantalla de inicio de sesión de Aurora..."
@@ -242,6 +255,7 @@ rm -f "$HOME/.config/fontconfig/conf.d/90-aurora-nitido.conf"
 [[ -f kcminputrc ]] || kwriteconfig6 --file kcminputrc --group Mouse --key cursorTheme breeze_cursors
 # arranque e inicio de sesión de antes (pide tu contraseña)
 sudo rm -f /etc/sddm.conf.d/zz-aurora.conf
+[ -x /usr/local/bin/aurora-grub ] && sudo /usr/local/bin/aurora-grub quitar
 sudo update-alternatives --auto default.plymouth 2>/dev/null; sudo update-alternatives --auto text.plymouth 2>/dev/null
 sudo update-initramfs -u >/dev/null 2>&1
 for f in *; do [[ "$f" == restaurar.sh ]] || cp -a "$f" "$HOME/.config/$f"; done
@@ -336,6 +350,12 @@ modulo_interfaz() {
         fi
     fi
     ejecutar sudo install -m 0755 "$AURORA_SRC"/bin/* /usr/local/bin/
+    # foto de perfil: si es la de serie (el logo de KDE), tus iniciales sobre el degradado de Auraxia
+    if [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
+        ejecutar "aurora-avatar"
+    else
+        /usr/local/bin/aurora-avatar || aviso "No se pudo poner la foto de perfil de Aurora."
+    fi
     _aurora_iconos_barra
     ejecutar sudo gtk-update-icon-cache -f -q /usr/local/share/icons/Aurora || true
     ejecutar sudo gtk-update-icon-cache -f -q /usr/local/share/icons/AuroraOscuro || true
