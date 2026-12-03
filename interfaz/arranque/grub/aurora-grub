@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+# =============================================================================
+#  aurora-grub — El menú de arranque (GRUB) con el aspecto de Aurora
+# =============================================================================
+#   sudo aurora-grub instalar     pone el tema a la resolución de tu pantalla y los nombres
+#                                 en español (Aurora, Windows, Opciones avanzadas, BIOS)
+#   sudo aurora-grub menu         vuelve a poner los nombres (lo hace solo tras cada update-grub)
+#   sudo aurora-grub quitar       deja el menú de arranque como venía
+#        aurora-grub resolucion   dice la resolución que se usará
+#
+#  Variables: AURORA_GRUB_RES=2560x1440 para forzar una resolución.
+#  Windows no se toca: su entrada sigue siendo la misma, solo cambia el nombre que se ve.
+# =============================================================================
+set -uo pipefail
+
+DIR=/usr/local/share/aurora/arranque/grub
+[[ -f "$DIR/tema-grub.py" ]] || DIR="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+TEMA=/boot/grub/themes/aurora
+CONF=/etc/default/grub.d/99-aurora.cfg
+CFG=/boot/grub/grub.cfg
+REAL=/usr/sbin/update-grub.sin-aurora
+
+fallo() { echo "aurora-grub: $*" >&2; exit 1; }
+como_root() { [[ $EUID -eq 0 ]] || fallo "hay que ejecutarlo con sudo"; }
+
+# Resolución nativa de la pantalla principal: la mayor de las conectadas (su modo preferido)
+resolucion() {
+    if [[ -n "${AURORA_GRUB_RES:-}" ]]; then echo "$AURORA_GRUB_RES"; return; fi
+    local mejor="" area=0 c modo w h
+    for c in /sys/class/drm/card*-*; do
+        [[ "$(cat "$c/status" 2>/dev/null)" == connected ]] || continue
+        modo="$(head -n1 "$c/modes" 2>/dev/null)"
+        [[ "$modo" =~ ^([0-9]+)x([0-9]+) ]] || continue
+        w=${BASH_REMATCH[1]}; h=${BASH_REMATCH[2]}
+        if (( w * h > area )); then area=$((w * h)); mejor="${w}x${h}"; fi
+    done
+    echo "${mejor:-1920x1080}"
+}
+
+fuente() {   # ruta de una letra instalada (Inter) con ese estilo
+    local f
+    f="$(fc-match -f '%{file}' "Inter:style=$1" 2>/dev/null)"
+    [[ -f "$f" ]] && { echo "$f"; return; }
+    f="$(fc-match -f '%{file}' "Inter" 2>/dev/null)"
+    echo "$f"
+}
+
+poner_nombres() {
+    [[ -f "$CFG" ]] || return 0
+    local tmp="$CFG.aurora-nuevo"
+    if python3 "$DIR/menu-grub.py" "$CFG" "$tmp" 2>/dev/null && grub-script-check "$tmp" 2>/dev/null; then
+        cp -a "$CFG" "$CFG.original" 2>/dev/null
+        cat "$tmp" >"$CFG"
+        rm -f "$tmp"
+    else
+        rm -f "$tmp"
+        echo "aurora-grub: no pude poner los nombres nuevos; el menú se queda como estaba" >&2
+    fi
+    return 0
+}
+
+instalar() {
+    como_root
+    command -v grub-mkfont >/dev/null || fallo "falta grub-mkfont (paquete grub-common)"
+    local res w h s
+    res="$(resolucion)"; w=${res%x*}; h=${res#*x}
+    s=$(( h * 100 / 1080 ))         # escala en centésimas
+    echo "Menú de arranque de Aurora a ${w}x${h}..."
+
+    local tmp; tmp="$(mktemp -d)"
+    local tx ng
+    tx="$(fuente Regular)"; ng="$(fuente SemiBold)"
+    [[ -f "$tx" ]] || fallo "no encuentro la letra Inter (paquete fonts-inter)"
+    [[ -f "$ng" ]] || ng="$tx"
+    grub-mkfont -n "Aurora texto" -s $(( 19 * s / 100 )) -o "$tmp/aurora-texto.pf2" "$tx" 2>/dev/null || fallo "no se pudo preparar la letra"
+    grub-mkfont -n "Aurora negrita" -s $(( 19 * s / 100 )) -o "$tmp/aurora-negrita.pf2" "$ng" 2>/dev/null || fallo "no se pudo preparar la letra"
+    grub-mkfont -n "Aurora pie" -s $(( 16 * s / 100 )) -o "$tmp/aurora-pie.pf2" "$tx" 2>/dev/null || fallo "no se pudo preparar la letra"
+
+    QT_QPA_PLATFORM=offscreen python3 "$DIR/tema-grub.py" --ancho "$w" --alto "$h" --destino "$tmp" \
+        --texto "$tmp/aurora-texto.pf2" --negrita "$tmp/aurora-negrita.pf2" --pie "$tmp/aurora-pie.pf2" \
+        || fallo "no se pudo dibujar el tema"
+    rm -rf "$TEMA"; mkdir -p "$(dirname "$TEMA")"
+    cp -r "$tmp" "$TEMA"; chmod -R a+rX "$TEMA"; rm -rf "$tmp"
+
+    mkdir -p /etc/default/grub.d
+    cat >"$CONF" <<EOF
+# Menú de arranque de Aurora (lo escribe aurora-grub; para quitarlo: sudo aurora-grub quitar)
+GRUB_THEME="$TEMA/theme.txt"
+GRUB_GFXMODE="${w}x${h},auto"
+GRUB_TIMEOUT_STYLE="menu"
+GRUB_TIMEOUT="8"
+# que siga buscando Windows en los otros discos
+GRUB_DISABLE_OS_PROBER="false"
+EOF
+
+    # update-grub pasa por Aurora: tras crear el menú, le pone los nombres en español.
+    # (con dpkg-divert: las actualizaciones de Ubuntu respetan el cambio)
+    if [[ ! -e "$REAL" ]]; then
+        dpkg-divert --local --rename --divert "$REAL" --add /usr/sbin/update-grub >/dev/null \
+            || fallo "no se pudo preparar update-grub"
+    fi
+    cat >/usr/sbin/update-grub <<EOF
+#!/bin/sh
+# update-grub de Aurora: el de siempre y después los nombres en español (sudo aurora-grub quitar lo deshace)
+$REAL "\$@" || exit \$?
+[ -x /usr/local/bin/aurora-grub ] && /usr/local/bin/aurora-grub menu
+exit 0
+EOF
+    chmod 0755 /usr/sbin/update-grub
+    update-grub || fallo "update-grub falló"
+    echo "Listo: menú de arranque de Aurora (${w}x${h})."
+}
+
+quitar() {
+    como_root
+    rm -f "$CONF"; rm -rf "$TEMA"
+    if [[ -e "$REAL" ]]; then
+        rm -f /usr/sbin/update-grub
+        dpkg-divert --local --rename --remove /usr/sbin/update-grub >/dev/null
+    fi
+    update-grub
+    echo "Menú de arranque como venía."
+}
+
+case "${1:-}" in
+    instalar)   instalar ;;
+    menu)       como_root; poner_nombres ;;
+    quitar)     quitar ;;
+    resolucion) resolucion ;;
+    *) sed -n '5,12p' "$0" | sed 's/^#  \{0,1\}//'; exit 1 ;;
+esac
