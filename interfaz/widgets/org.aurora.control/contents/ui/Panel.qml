@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 
 // Centro de control de Aurora (lo de dentro de la ventanita). Solo usa QtQuick, así se puede
 // probar fuera de Plasma. main.qml le pasa los datos (aurora-control estado) y recoge las acciones.
@@ -158,25 +159,53 @@ Item {
         Item {
             id: lente
             readonly property real fin: Math.max(pista.height, pista.width * sl.local / 100)
+            readonly property bool sinGrafica: GraphicsInfo.api === GraphicsInfo.Software
+            readonly property real aumento: 1.5
             visible: sl.lupa > 0.01
-            width: 58 * (0.6 + 0.4 * sl.lupa); height: 38 * (0.6 + 0.4 * sl.lupa)
+            width: 70 * (0.6 + 0.4 * sl.lupa); height: 44 * (0.6 + 0.4 * sl.lupa)
             x: Math.max(0, Math.min(sl.width - width, fin - width / 2 - 4))
             anchors.verticalCenter: parent.verticalCenter
             opacity: Math.min(1, sl.lupa * 1.4)
-            Rectangle {   // sombra suave
-                anchors.fill: parent; anchors.topMargin: 2; anchors.bottomMargin: -2
-                radius: height / 2; color: Qt.rgba(0, 0, 0, 0.07)
+            // sombra suave solo por fuera (por dentro se ve lo de debajo)
+            MultiEffect {
+                anchors.fill: parent; visible: !lente.sinGrafica
+                source: formaLente; shadowEnabled: true; shadowColor: Qt.rgba(0, 0, 0, 0.35); shadowBlur: 0.5
+                shadowVerticalOffset: 3; maskEnabled: true; maskSource: formaLente; maskInverted: true
+                maskThresholdMin: 0.5; maskSpreadAtMin: 0.5
+            }
+            // lo que hay debajo, aumentado (como una lupa de verdad), recortado con la forma de la lente
+            Item {
+                id: aumentado
+                anchors.fill: parent; visible: false; layer.enabled: !lente.sinGrafica
+                ShaderEffectSource {
+                    sourceItem: pista; live: true; hideSource: false
+                    width: pista.width * lente.aumento; height: pista.height * lente.aumento
+                    x: lente.width / 2 - (lente.x + lente.width / 2) * lente.aumento
+                    y: (lente.height - height) / 2
+                }
+            }
+            Rectangle { id: formaLente; anchors.fill: parent; radius: height / 2; visible: false; layer.enabled: !lente.sinGrafica }
+            MultiEffect {
+                anchors.fill: parent; visible: !lente.sinGrafica
+                source: aumentado; maskEnabled: true; maskSource: formaLente; autoPaddingEnabled: false
+                maskThresholdMin: 0.5; maskSpreadAtMin: 0.5
             }
             Rectangle {   // cuerpo de cristal
                 anchors.fill: parent; radius: height / 2; antialiasing: true
-                color: Qt.rgba(1, 1, 1, panel.oscuro ? 0.16 : 0.32)
-                border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.9)
+                color: Qt.rgba(1, 1, 1, lente.sinGrafica ? (panel.oscuro ? 0.16 : 0.32) : 0.06)
             }
+            // borde que separa un poco los colores (azul a un lado, naranja al otro)
+            Rectangle { anchors.fill: parent; anchors.leftMargin: -1; anchors.rightMargin: 1; radius: height / 2
+                color: "transparent"; border.width: 1.6; border.color: Qt.rgba(1, 0.52, 0.2, 0.55) }
+            Rectangle { anchors.fill: parent; anchors.leftMargin: 1; anchors.rightMargin: -1; radius: height / 2
+                color: "transparent"; border.width: 1.6; border.color: Qt.rgba(0.24, 0.52, 1, 0.55) }
+            Rectangle { anchors.fill: parent; radius: height / 2; color: "transparent"
+                border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.95) }
             Rectangle {   // brillo arriba
-                x: parent.height * 0.3; width: parent.width - 2 * x; y: 2; height: parent.height * 0.36
+                x: parent.height * 0.3; width: parent.width - 2 * x; y: 2; height: parent.height * 0.34
                 radius: height / 2
                 gradient: Gradient {
-                    GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0.8) }
+                    GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0.75) }
                     GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0) }
                 }
             }

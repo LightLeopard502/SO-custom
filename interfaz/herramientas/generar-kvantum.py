@@ -23,7 +23,7 @@ TEMAS = {
         texto="#16152b", texto2="#6b6a80", texto3="#a9a8b8", desact="#16152b59",
         ventana="#f4f3fa", base="#ffffff", alterno="#f7f6fc",
         boton="#ffffff", boton_h="#fbfaff", boton_p="#ebeaf4", borde="#16152b", borde_a=0.16,
-        menu="#f9f8fe", menu_a=0.80, menu_borde_a=0.12,
+        menu="#f9f8fe", menu_a=0.80, menu_borde_a=0.12, menu_cristal=0.76,
         hover="#16152b", hover_a=0.06, sep_a=0.10,
         pista="#16152b", pista_a=0.10, barra="#16152b", barra_a=(0.28, 0.42, 0.55),
         tip="#fbfaff", tip_texto="#16152b",
@@ -34,7 +34,7 @@ TEMAS = {
         texto="#efeffb", texto2="#a3a2bb", texto3="#5f5e78", desact="#efeffb59",
         ventana="#16152a", base="#121124", alterno="#18172d",
         boton="#2b2a46", boton_h="#33324f", boton_p="#3b3a5a", borde="#ffffff", borde_a=0.12,
-        menu="#22213a", menu_a=0.78, menu_borde_a=0.14,
+        menu="#22213a", menu_a=0.78, menu_borde_a=0.14, menu_cristal=0.78,
         hover="#ffffff", hover_a=0.07, sep_a=0.10,
         pista="#ffffff", pista_a=0.12, barra="#ffffff", barra_a=(0.30, 0.45, 0.58),
         tip="#2a2945", tip_texto="#efeffb",
@@ -218,11 +218,13 @@ def generar(nombre, c):
     vacio(L, "focus")
 
     # botones (también desplegables): redondeados, blancos y con borde finito
-    caja(L, "button-normal", 7, (c["boton"], 1), (B, c["borde_a"]), 1)
-    caja(L, "button-focused", 7, (c["boton_h"], 1), (B, c["borde_a"] * 1.35), 1)
-    caja(L, "button-pressed", 7, (c["boton_p"], 1), (B, c["borde_a"] * 1.35), 1)
-    caja(L, "button-toggled", 7, (ACENTO, 0.18 if not oscuro else 0.32), (ACENTO, 0.45), 1)
-    caja(L, "button-disabled", 7, (c["boton"], 0.5), (B, c["borde_a"] * 0.5), 1)
+    # botones en pastilla (como los avisos de cristal de las maquetas): las esquinas se dibujan
+    # grandes (16) y Kvantum las ajusta al alto del botón con frame.expansion
+    caja(L, "button-normal", 16, (c["boton"], 1), (B, c["borde_a"]), 1.2)
+    caja(L, "button-focused", 16, (c["boton_h"], 1), (B, c["borde_a"] * 1.35), 1.2)
+    caja(L, "button-pressed", 16, (c["boton_p"], 1), (B, c["borde_a"] * 1.35), 1.2)
+    caja(L, "button-toggled", 16, (ACENTO, 0.18 if not oscuro else 0.32), (ACENTO, 0.45), 1.2)
+    caja(L, "button-disabled", 16, (c["boton"], 0.5), (B, c["borde_a"] * 0.5), 1.2)
     # botones de barra de herramientas: sin recuadro hasta pasar el ratón
     caja(L, "tbutton-focused", 6, (c["hover"], c["hover_a"]))
     caja(L, "tbutton-pressed", 6, (c["hover"], c["hover_a"] * 1.8))
@@ -242,23 +244,26 @@ def generar(nombre, c):
         # del menú (solo la sombra y el relleno cuadrado), y eso era el «recuadro oscuro».
         # Sin sombra, el marco se dibuja y fuera de la curva queda transparente.
         # 4-dic: él pidió esquinas de 14 px (antes 4).
-        caja(L, "menu-normal", RADIO_MENU, (c["menu"], 1), (B, c["menu_borde_a"]), 1)
+        # 4-dic (tarde): menú de CRISTAL de verdad: relleno translúcido y KWin desenfoca lo de
+        # detrás (popup_blurring). Sigue sin sombra de Kvantum (eso era lo del recuadro).
+        caja(L, "menu-normal", RADIO_MENU, (c["menu"], c["menu_cristal"]), (B if not oscuro else "#ffffff", 0.10 if not oscuro else 0.16), 1)
         vacio(L, "menu-shadow")
     else:
         caja(L, "menu-normal", 9, (c["menu"], c["menu_a"]), (B, c["menu_borde_a"]), 1)
         sombra(L, "menu-shadow", 16, c["sombra_a"] * 0.9, 9)
-    caja(L, "menuitem-focused", RADIO_OPCION, (ACENTO, 1))
-    caja(L, "menuitem-pressed", RADIO_OPCION, (ACENTO, 1))
-    caja(L, "menuitem-toggled", RADIO_OPCION, (ACENTO, 1))
+    # la opción marcada: pastilla gris suave (como en las maquetas), no violeta macizo
+    caja(L, "menuitem-focused", RADIO_OPCION, (B, 0.09 if not oscuro else 0.13))
+    caja(L, "menuitem-pressed", RADIO_OPCION, (B, 0.14 if not oscuro else 0.18))
+    caja(L, "menuitem-toggled", RADIO_OPCION, (B, 0.09 if not oscuro else 0.13))
     vacio(L, "menuitem-normal")
     # separador de los menús: una línea finita con margen
     icono(L, "menuitem-separator", 40, 9, f'<rect x="0" y="4" width="40" height="1" fill="{B}" fill-opacity="{f(c["sep_a"])}"/>')
     icono(L, "separator", 40, 9, f'<rect x="0" y="4" width="40" height="1" fill="{B}" fill-opacity="{f(c["sep_a"])}"/>')
     for d in ("right", "left"):
         flecha(L, f"menuitem-{d}-normal", d, T2)
-        flecha(L, f"menuitem-{d}-focused", d, "#ffffff")
-        flecha(L, f"menuitem-{d}-pressed", d, "#ffffff")
-        flecha(L, f"menuitem-{d}-toggled", d, "#ffffff")
+        flecha(L, f"menuitem-{d}-focused", d, T)
+        flecha(L, f"menuitem-{d}-pressed", d, T)
+        flecha(L, f"menuitem-{d}-toggled", d, T)
         flecha(L, f"menuitem-{d}-disabled", d, T3)
     # barra de menús dentro de las apps
     vacio(L, "menubar-normal")
@@ -531,7 +536,7 @@ text.margin.left=6
 text.margin.right=6
 min_width=+2font
 min_height=+0.2font
-frame.expansion=0
+frame.expansion=40
 
 [PanelButtonTool]
 inherits=PanelButtonCommand
@@ -639,6 +644,7 @@ indicator.size=14
 inherits=PanelButtonCommand
 interior.element=tab
 frame.element=tab
+frame.expansion=0
 
 [Tab]
 inherits=PanelButtonCommand
@@ -834,9 +840,9 @@ interior.element=menuitem
 indicator.element=menuitem
 indicator.size=14
 text.normal.color={texto}
-text.focus.color=#ffffff
-text.press.color=#ffffff
-text.toggle.color=#ffffff
+text.focus.color={texto}
+text.press.color={texto}
+text.toggle.color={texto}
 text.disabled.color={texto3}
 text.margin.top=0
 text.margin.bottom=0

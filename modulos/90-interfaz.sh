@@ -41,6 +41,12 @@ _aurora_estilo_ventanas() {
         # Kvantum solo busca sus temas en /usr/share/Kvantum (o en la carpeta de cada usuario)
         _aurora_copiar_dir "$AURORA_SRC/kvantum/$t" "/usr/share/Kvantum/$t"
     done
+    # Los menús son de cristal: translúcidos y KWin desenfoca lo de detrás. En una máquina virtual
+    # no hay desenfoque (va sin gráfica), así que ahí los menús van macizos para que se lean bien.
+    if systemd-detect-virt --vm --quiet 2>/dev/null; then
+        ejecutar sudo sed -i -e 's/fill="#f9f8fe" fill-opacity="0.76"/fill="#f9f8fe" fill-opacity="1"/g' \
+            -e 's/fill="#22213a" fill-opacity="0.78"/fill="#22213a" fill-opacity="1"/g' /usr/share/Kvantum/Aurora*/*.svg
+    fi
     ejecutar sudo install -d -m 0755 /usr/local/share/kio/servicemenus
     ejecutar sudo install -m 0644 "$AURORA_SRC"/servicemenus/*.desktop /usr/local/share/kio/servicemenus/
     # textos cortos («Editar widgets», «Pegar», «Ctrl+V»...): copia aparte, no toca los de Kubuntu

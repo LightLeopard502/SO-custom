@@ -255,6 +255,14 @@ def main():
     motor.load(QUrl.fromLocalFile(str(DIR / "Ajustes.qml")))
     if not motor.rootObjects():
         sys.exit(1)
+    bajar = os.environ.get("AURORA_AJUSTES_BAJAR")          # para capturas: bajar la página N px
+    if bajar:
+        from PyQt6.QtCore import QObject
+        def _bajar():
+            c = motor.rootObjects()[0].findChild(QObject, "cargador")
+            if c is not None and c.property("item") is not None:
+                c.property("item").setProperty("contentY", float(bajar))
+        QTimer.singleShot(1800, _bajar)
     captura = os.environ.get("AURORA_AJUSTES_CAPTURA")     # para hacer capturas de prueba
     if captura:
         ventana = motor.rootObjects()[0]

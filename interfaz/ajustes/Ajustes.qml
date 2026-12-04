@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Window
 import QtQuick.Controls
+import QtQuick.Effects
 import Aurora
 
 // Ajustes de Aurora: barra lateral por grupos + la página elegida, centrada.
@@ -210,40 +211,78 @@ Window {
         anchors.left: lateral.right; anchors.right: parent.right
         height: parent.height
 
+        // Barra de arriba flotante: una pastilla de cristal; la página pasa por debajo desenfocada
         Item {
             id: cabecera
             z: 1
-            width: parent.width; height: 60
-            Rectangle { anchors.fill: parent; color: ventana.color }   // tapa lo que sube al desplazar
-            Row {
-                anchors.verticalCenter: parent.verticalCenter
-                x: Math.max(24, (parent.width - Math.min(720, parent.width - 64)) / 2 - 64)
-                spacing: 4
-                Repeater {
-                    model: [{ n: "izquierda", ok: ventana.atras.length > 0 }, { n: "derecha", ok: ventana.adelante.length > 0 }]
-                    Rectangle {
-                        required property var modelData
-                        required property int index
-                        width: 28; height: 28; radius: 7; anchors.verticalCenter: parent.verticalCenter
-                        color: zonaN.containsMouse && modelData.ok ? Estilo.hover : "transparent"
-                        Icono { anchors.centerIn: parent; nombre: modelData.n; lado: 16; color: Estilo.texto
-                            opacity: modelData.ok ? 0.75 : 0.25 }
-                        MouseArea { id: zonaN; anchors.fill: parent; hoverEnabled: true
-                            onClicked: index === 0 ? ventana.volver() : ventana.avanzar() }
-                    }
+            width: parent.width; height: 64
+            readonly property bool sinGrafica: GraphicsInfo.api === GraphicsInfo.Software
+            Item {
+                id: pastillaCab
+                x: Math.max(16, (parent.width - Math.min(720, parent.width - 64)) / 2 - 8)
+                y: 11; height: 42
+                width: filaCab.implicitWidth + 20
+                // lo que hay debajo (la página), desenfocado y recortado con la forma de la pastilla
+                RectangularShadow {   // sombra suave para que flote
+                    anchors.fill: parent; radius: height / 2; visible: !cabecera.sinGrafica
+                    blur: 16; offset.y: 4; spread: -2
+                    color: Qt.rgba(0.1, 0.05, 0.3, Estilo.oscuro ? 0.55 : 0.16)
                 }
-                Item { width: 8; height: 1 }
-                Texto {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: ventana.info(ventana.actual).titulo
-                    font.family: "Sora"; font.weight: Font.DemiBold; font.pixelSize: 20
+                Rectangle { id: formaCab; anchors.fill: parent; radius: height / 2; visible: false; layer.enabled: true }
+                // fondo macizo de la ventana debajo del desenfoque (la página no tiene fondo propio)
+                Rectangle { anchors.fill: parent; radius: height / 2; color: ventana.color }
+                MultiEffect {
+                    anchors.fill: parent; visible: !cabecera.sinGrafica
+                    source: ShaderEffectSource {
+                        sourceItem: cargador
+                        sourceRect: Qt.rect(pastillaCab.x, pastillaCab.y, pastillaCab.width, pastillaCab.height)
+                    }
+                    autoPaddingEnabled: false
+                    blurEnabled: true; blur: 1; blurMax: 32; saturation: 0.3
+                    maskEnabled: true; maskSource: formaCab; maskThresholdMin: 0.5; maskSpreadAtMin: 0.5
+                }
+                Rectangle {
+                    anchors.fill: parent; radius: height / 2
+                    color: cabecera.sinGrafica ? ventana.color
+                         : (Estilo.oscuro ? Qt.rgba(0.16, 0.15, 0.28, 0.72) : Qt.rgba(0.99, 0.99, 1, 0.74))
+                    border.width: 1; border.color: Estilo.oscuro ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0.08, 0.08, 0.2, 0.08)
+                }
+                Rectangle {   // brillo de arriba
+                    x: parent.height * 0.4; width: parent.width - 2 * x; y: 1; height: 1
+                    color: Qt.rgba(1, 1, 1, Estilo.oscuro ? 0.18 : 0.9)
+                }
+                Row {
+                    id: filaCab
+                    x: 8; anchors.verticalCenter: parent.verticalCenter
+                    spacing: 2
+                    Repeater {
+                        model: [{ n: "izquierda", ok: ventana.atras.length > 0 }, { n: "derecha", ok: ventana.adelante.length > 0 }]
+                        Rectangle {
+                            required property var modelData
+                            required property int index
+                            width: 30; height: 30; radius: 15; anchors.verticalCenter: parent.verticalCenter
+                            color: zonaN.containsMouse && modelData.ok ? Estilo.hover : "transparent"
+                            Icono { anchors.centerIn: parent; nombre: modelData.n; lado: 16; color: Estilo.texto
+                                opacity: modelData.ok ? 0.75 : 0.25 }
+                            MouseArea { id: zonaN; anchors.fill: parent; hoverEnabled: true
+                                onClicked: index === 0 ? ventana.volver() : ventana.avanzar() }
+                        }
+                    }
+                    Item { width: 6; height: 1 }
+                    Texto {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: ventana.info(ventana.actual).titulo
+                        font.family: "Sora"; font.weight: Font.DemiBold; font.pixelSize: 17
+                    }
+                    Item { width: 8; height: 1 }
                 }
             }
         }
 
         Loader {
             id: cargador
-            anchors.top: cabecera.bottom; anchors.bottom: parent.bottom
+            objectName: "cargador"
+            anchors.top: parent.top; anchors.bottom: parent.bottom
             width: parent.width
             source: ventana.actual ? "paginas/" + ventana.actual + ".qml" : ""
             onStatusChanged: if (status === Loader.Error) console.log("Ajustes: no se pudo abrir la página", ventana.actual)
@@ -281,7 +320,7 @@ Window {
         MouseArea { anchors.fill: parent }
         Rectangle {
             anchors.centerIn: parent
-            width: 400; height: colClave.implicitHeight + 48; radius: 16
+            width: 400; height: colClave.implicitHeight + 48; radius: 24
             color: Estilo.oscuro ? "#24233D" : "#FFFFFF"
             border.color: Estilo.borde
             Column {

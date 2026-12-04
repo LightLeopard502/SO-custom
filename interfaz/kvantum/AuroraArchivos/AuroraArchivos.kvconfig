@@ -145,7 +145,7 @@ text.margin.left=6
 text.margin.right=6
 min_width=+2font
 min_height=+0.2font
-frame.expansion=0
+frame.expansion=40
 
 [PanelButtonTool]
 inherits=PanelButtonCommand
@@ -253,6 +253,7 @@ indicator.size=14
 inherits=PanelButtonCommand
 interior.element=tab
 frame.element=tab
+frame.expansion=0
 
 [Tab]
 inherits=PanelButtonCommand
@@ -448,9 +449,9 @@ interior.element=menuitem
 indicator.element=menuitem
 indicator.size=14
 text.normal.color=#16152b
-text.focus.color=#ffffff
-text.press.color=#ffffff
-text.toggle.color=#ffffff
+text.focus.color=#16152b
+text.press.color=#16152b
+text.toggle.color=#16152b
 text.disabled.color=#a9a8b8
 text.margin.top=0
 text.margin.bottom=0
