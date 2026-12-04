@@ -169,6 +169,7 @@ public:
     void polish(QWidget *w) override
     {
         QProxyStyle::polish(w);
+        menuConAlfa(w);
         if (esAviso(w) && !w->property("auroraAviso").toBool()) {
             w->setProperty("auroraAviso", true);
             // sin barra de título ni marco; fondo transparente para dibujar la tarjeta
@@ -187,6 +188,22 @@ public:
             }
             w->setAutoFillBackground(false);
             w->installEventFilter(this);
+        }
+    }
+
+    // Menús: Kvantum los quiere con fondo transparente (esquinas redondas), pero si la ventana
+    // nativa ya existía sin canal alfa las esquinas salen en un cuadrado claro. Pasa con el menú
+    // de la barra de título de las ventanas, que lo crea KWin. Se rehace con alfa.
+    static void menuConAlfa(QWidget *w)
+    {
+        if (!qobject_cast<QMenu *>(w) || w->isVisible())
+            return;
+        w->setAttribute(Qt::WA_TranslucentBackground, true);
+        if (QWindow *v = w->windowHandle(); v && !v->format().hasAlpha()) {
+            v->destroy();
+            QSurfaceFormat f = v->format();
+            f.setAlphaBufferSize(8);
+            v->setFormat(f);
         }
     }
 
