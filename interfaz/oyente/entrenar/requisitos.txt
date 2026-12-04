@@ -1,0 +1,9 @@
+piper-tts==1.9.0
+onnxruntime
+onnx
+onnxscript
+numpy
+scipy
+soundfile
+huggingface_hub
+faster-whisper
