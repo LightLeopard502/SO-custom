@@ -13,6 +13,9 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent / "kvantum"
 ACENTO = "#7b4dff"
+# Esquinas del clic derecho (menús) y de la opción marcada dentro
+RADIO_MENU = 14
+RADIO_OPCION = 7
 
 TEMAS = {
     "Aurora": dict(
@@ -42,9 +45,8 @@ TEMAS = {
 # Variantes para el escritorio (plasmashell): mismas piezas, menús sin transparencia ni sombra
 TEMAS["AuroraEscritorio"] = dict(TEMAS["Aurora"], escritorio=True)
 TEMAS["AuroraEscritorioDark"] = dict(TEMAS["AuroraDark"], escritorio=True)
-# En Wayland (la sesión normal) los menús de las apps tampoco pueden ser transparentes: la sombra
-# y las esquinas grandes salían como un recuadro oscuro alrededor. Todos los menús van macizos, con
-# la esquina pequeña (como el del escritorio, que ya se ve bien).
+# Todos los menús van macizos y sin la sombra de Kvantum: con sombra, Kvantum no dibuja el marco
+# redondeado y salía un recuadro oscuro alrededor (probado en KWin 6.6 Wayland, 4-dic).
 for _t in ("Aurora", "AuroraDark"):
     TEMAS[_t]["escritorio"] = True
 # Variantes para Archivos (Dolphin), como su maqueta: barra lateral y barra de arriba un tono más
@@ -236,16 +238,18 @@ def generar(nombre, c):
 
     # menús de cristal: esquinas de 12, borde finito y sombra suave
     if c.get("escritorio"):
-        # menús del escritorio (plasmashell): Plasma no los deja transparentes, así que la sombra
-        # y las esquinas muy redondas saldrían como un recuadro oscuro. Menú macizo, esquina pequeña.
-        caja(L, "menu-normal", 4, (c["menu"], 1), (B, c["menu_borde_a"]), 1)
+        # Menú macizo SIN sombra de Kvantum: con sombra, Kvantum no dibuja el marco redondeado
+        # del menú (solo la sombra y el relleno cuadrado), y eso era el «recuadro oscuro».
+        # Sin sombra, el marco se dibuja y fuera de la curva queda transparente.
+        # 4-dic: él pidió esquinas de 14 px (antes 4).
+        caja(L, "menu-normal", RADIO_MENU, (c["menu"], 1), (B, c["menu_borde_a"]), 1)
         vacio(L, "menu-shadow")
     else:
         caja(L, "menu-normal", 9, (c["menu"], c["menu_a"]), (B, c["menu_borde_a"]), 1)
         sombra(L, "menu-shadow", 16, c["sombra_a"] * 0.9, 9)
-    caja(L, "menuitem-focused", 5, (ACENTO, 1))
-    caja(L, "menuitem-pressed", 5, (ACENTO, 1))
-    caja(L, "menuitem-toggled", 5, (ACENTO, 1))
+    caja(L, "menuitem-focused", RADIO_OPCION, (ACENTO, 1))
+    caja(L, "menuitem-pressed", RADIO_OPCION, (ACENTO, 1))
+    caja(L, "menuitem-toggled", RADIO_OPCION, (ACENTO, 1))
     vacio(L, "menuitem-normal")
     # separador de los menús: una línea finita con margen
     icono(L, "menuitem-separator", 40, 9, f'<rect x="0" y="4" width="40" height="1" fill="{B}" fill-opacity="{f(c["sep_a"])}"/>')
@@ -355,7 +359,8 @@ def generar(nombre, c):
               circ + f'<path d="M5.4,5.4 L10.6,10.6 M10.6,5.4 L5.4,10.6" stroke="{col}" stroke-width="1.5" stroke-linecap="round"/>')
 
     # avisos (tooltips)
-    caja(L, "tooltip-normal", 6, (c["tip"], 0.97), (B, c["menu_borde_a"]), 1)
+    # sin sombra de Kvantum: con sombra salía un recuadro oscuro (igual que en los menús)
+    caja(L, "tooltip-normal", 6, (c["tip"], 1), (B, c["menu_borde_a"]), 1)
     sombra(L, "tooltip-shadow", 10, c["sombra_a"] * 0.7, 6)
 
     # flechas de línea (desplegables, árboles, botones con menú)
@@ -398,7 +403,7 @@ spread_progressbar=true
 composite=true
 menu_shadow_depth={menu_sombra}
 menu_separator_height=11
-tooltip_shadow_depth=10
+tooltip_shadow_depth=0
 splitter_width=1
 scroll_width=10
 scroll_arrows=false
@@ -835,13 +840,13 @@ text.toggle.color=#ffffff
 text.disabled.color={texto3}
 text.margin.top=0
 text.margin.bottom=0
-text.margin.left=3
-text.margin.right=4
+text.margin.left=1
+text.margin.right=2
 text.iconspacing=9
-frame.top=5
-frame.bottom=5
-frame.left=5
-frame.right=5
+frame.top={radio_opcion}
+frame.bottom={radio_opcion}
+frame.left={radio_opcion}
+frame.right={radio_opcion}
 min_height=+0.4font
 frame.expansion=0
 
@@ -961,7 +966,8 @@ def main():
         v = dict(c)
         v.update(
             menu_sombra=0 if c.get("escritorio") else 16,
-            menu_marco=4 if c.get("escritorio") else 9,
+            radio_opcion=RADIO_OPCION,
+            menu_marco=RADIO_MENU if c.get("escritorio") else 9,
             acento=ACENTO,
             sel_texto=c.get("sel_texto", "#ffffff"),
             acento_inact="#9d80ff" if not c["oscuro"] else "#5b45a8",
