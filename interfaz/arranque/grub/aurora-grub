@@ -5,6 +5,7 @@
 #   sudo aurora-grub instalar     pone el tema a la resolución de tu pantalla y los nombres
 #                                 en español (Aurora, Windows, Opciones avanzadas, BIOS)
 #   sudo aurora-grub menu         vuelve a poner los nombres (lo hace solo tras cada update-grub)
+#   sudo aurora-grub revisar      al arrancar: rehace el tema si la resolución no era la buena
 #   sudo aurora-grub quitar       deja el menú de arranque como venía
 #        aurora-grub resolucion   dice la resolución que se usará
 #
@@ -24,8 +25,7 @@ fallo() { echo "aurora-grub: $*" >&2; exit 1; }
 como_root() { [[ $EUID -eq 0 ]] || fallo "hay que ejecutarlo con sudo"; }
 
 # Resolución nativa de la pantalla principal: la mayor de las conectadas (su modo preferido)
-resolucion() {
-    if [[ -n "${AURORA_GRUB_RES:-}" ]]; then echo "$AURORA_GRUB_RES"; return; fi
+resolucion_nativa() {
     local mejor="" area=0 c modo w h
     for c in /sys/class/drm/card*-*; do
         [[ "$(cat "$c/status" 2>/dev/null)" == connected ]] || continue
@@ -37,50 +37,120 @@ resolucion() {
     echo "${mejor:-1920x1080}"
 }
 
-fuente() {   # ruta de una letra instalada (Inter) con ese estilo
+# Resolución que tenía la pantalla en ESTE arranque (la que dejó GRUB o la de la placa).
+# Sale de los datos de arranque del núcleo (screen_info: ancho en el byte 18, alto en el 20).
+resolucion_arranque() {
+    local f=/sys/kernel/boot_params/data w h
+    [[ -r "$f" ]] || return 0
+    w=$(od -An -tu2 -j18 -N2 "$f" 2>/dev/null | tr -d ' ')
+    h=$(od -An -tu2 -j20 -N2 "$f" 2>/dev/null | tr -d ' ')
+    [[ "$w" =~ ^[0-9]+$ && "$h" =~ ^[0-9]+$ ]] && (( w >= 640 && h >= 480 )) && echo "${w}x${h}"
+}
+
+# Resolución para la que está hecho el tema que hay ahora
+resolucion_tema() {
+    if [[ -f "$TEMA/resolucion" ]]; then cat "$TEMA/resolucion"; return; fi
+    sed -n '1s/.*(\([0-9]*x[0-9]*\)).*/\1/p' "$TEMA/theme.txt" 2>/dev/null
+}
+
+# Resolución a la que se hace el tema. Primero se intenta la de la pantalla; pero hay tarjetas
+# gráficas (p. ej. NVIDIA con algunos monitores) que al arrancar NO la ofrecen y GRUB se queda en
+# otra (1024x768): el tema se dibujaba para una y salía en otra, descuadrado. Si en este arranque
+# la pantalla estaba a otra resolución que la pedida, el tema se hace para la que sí funciona.
+resolucion() {
+    if [[ -n "${AURORA_GRUB_RES:-}" ]]; then echo "$AURORA_GRUB_RES"; return; fi
+    local nat arr prev
+    nat="$(resolucion_nativa)"; arr="$(resolucion_arranque)"; prev="$(resolucion_tema)"
+    if [[ -n "$arr" && -n "$prev" && "$arr" != "$prev" ]]; then
+        echo "$arr"          # se pidió $prev y GRUB acabó en $arr: se usa la que funciona
+    elif [[ -n "$prev" ]]; then
+        echo "$prev"         # ya está bien (o no se sabe): se deja
+    else
+        echo "$nat"
+    fi
+}
+
+fuente() {   # ruta de la letra Inter con ese estilo (nunca otra: GRUB la vería distinta)
     local f
+    for f in "/usr/share/fonts/opentype/inter/Inter-$1.otf" "/usr/share/fonts/truetype/inter/Inter-$1.ttf"; do
+        [[ -f "$f" ]] && { echo "$f"; return; }
+    done
     f="$(fc-match -f '%{file}' "Inter:style=$1" 2>/dev/null)"
-    [[ -f "$f" ]] && { echo "$f"; return; }
-    f="$(fc-match -f '%{file}' "Inter" 2>/dev/null)"
-    echo "$f"
+    [[ "$(fc-match -f '%{family}' "Inter:style=$1" 2>/dev/null)" == Inter* && -f "$f" ]] && echo "$f"
 }
 
 poner_nombres() {
     [[ -f "$CFG" ]] || return 0
-    local tmp="$CFG.aurora-nuevo"
-    if python3 "$DIR/menu-grub.py" "$CFG" "$tmp" 2>/dev/null && grub-script-check "$tmp" 2>/dev/null; then
+    local tmp="$CFG.aurora-nuevo" err
+    if ! err="$(python3 "$DIR/menu-grub.py" "$CFG" "$tmp" 2>&1)"; then
+        logger -t aurora-grub "no pude poner los nombres: $err" 2>/dev/null
+        echo "aurora-grub: no pude poner los nombres nuevos ($err); el menú se queda como estaba" >&2
+    elif ! err="$(grub-script-check "$tmp" 2>&1)"; then
+        logger -t aurora-grub "el menú nuevo no pasa la revisión: $err" 2>/dev/null
+        echo "aurora-grub: el menú nuevo no pasa la revisión ($err); se queda como estaba" >&2
+    else
         cp -a "$CFG" "$CFG.original" 2>/dev/null
         cat "$tmp" >"$CFG"
-        rm -f "$tmp"
-    else
-        rm -f "$tmp"
-        echo "aurora-grub: no pude poner los nombres nuevos; el menú se queda como estaba" >&2
     fi
+    rm -f "$tmp"
     return 0
+}
+
+# Al arrancar (servicio aurora-grub): si el tema no es de la resolución con la que se ha arrancado,
+# se rehace; y si alguien rehízo el menú sin pasar por Aurora, se le vuelven a poner los nombres.
+revisar() {
+    como_root
+    [[ -f "$CONF" ]] || return 0
+    local quiero; quiero="$(resolucion)"
+    if [[ "$quiero" != "$(resolucion_tema)" ]]; then
+        logger -t aurora-grub "rehaciendo el menú de arranque a $quiero" 2>/dev/null
+        instalar
+    else
+        if [[ -f "$CFG" ]] && ! grep -q "^menuentry 'Aurora'" "$CFG"; then poner_nombres; fi
+        local n; n="$(contar_entradas)"
+        [[ "$n" != "$(cat "$TEMA/entradas" 2>/dev/null)" ]] && dibujar_tema "$quiero" "$n"
+    fi
+}
+
+# Cuántas opciones se ven en el menú (ya con los nombres de Aurora): la tarjeta se hace a esa medida
+contar_entradas() {
+    [[ -f "$CFG" ]] || { echo 4; return; }
+    local tmp n
+    tmp="$(mktemp)"
+    python3 "$DIR/menu-grub.py" "$CFG" "$tmp" 2>/dev/null || cp "$CFG" "$tmp"
+    n=$(grep -cE "^(menuentry|submenu) " "$tmp")
+    grep -qE "^[[:space:]]+menuentry .*'uefi-firmware'" "$tmp" && n=$((n + 1))
+    rm -f "$tmp"
+    (( n >= 1 )) || n=4
+    echo "$n"
+}
+
+dibujar_tema() {   # $1 = WxH, $2 = número de opciones
+    local w=${1%x*} h=${1#*x} s tmp tx ng
+    s=$(( h * 100 / 1080 ))         # escala en centésimas
+    tmp="$(mktemp -d)"
+    tx="$(fuente Regular)"; ng="$(fuente SemiBold)"
+    [[ -n "$tx" && -f "$tx" ]] || fallo "no encuentro la letra Inter (paquete fonts-inter)"
+    [[ -n "$ng" && -f "$ng" ]] || ng="$tx"
+    grub-mkfont -n "Aurora texto" -s $(( 19 * s / 100 )) -o "$tmp/aurora-texto.pf2" "$tx" 2>/dev/null || fallo "no se pudo preparar la letra"
+    grub-mkfont -n "Aurora negrita" -s $(( 19 * s / 100 )) -o "$tmp/aurora-negrita.pf2" "$ng" 2>/dev/null || fallo "no se pudo preparar la letra"
+    grub-mkfont -n "Aurora pie" -s $(( 16 * s / 100 )) -o "$tmp/aurora-pie.pf2" "$tx" 2>/dev/null || fallo "no se pudo preparar la letra"
+    QT_QPA_PLATFORM=offscreen python3 "$DIR/tema-grub.py" --ancho "$w" --alto "$h" --destino "$tmp" --entradas "$2" \
+        --texto "$tmp/aurora-texto.pf2" --negrita "$tmp/aurora-negrita.pf2" --pie "$tmp/aurora-pie.pf2" >/dev/null \
+        || fallo "no se pudo dibujar el tema"
+    rm -rf "$TEMA"; mkdir -p "$(dirname "$TEMA")"
+    cp -r "$tmp" "$TEMA"; echo "$1" >"$TEMA/resolucion"; echo "$2" >"$TEMA/entradas"
+    chmod -R a+rX "$TEMA"; rm -rf "$tmp"
 }
 
 instalar() {
     como_root
     command -v grub-mkfont >/dev/null || fallo "falta grub-mkfont (paquete grub-common)"
-    local res w h s
+    local res w h n
     res="$(resolucion)"; w=${res%x*}; h=${res#*x}
-    s=$(( h * 100 / 1080 ))         # escala en centésimas
+    n="$(contar_entradas)"
     echo "Menú de arranque de Aurora a ${w}x${h}..."
-
-    local tmp; tmp="$(mktemp -d)"
-    local tx ng
-    tx="$(fuente Regular)"; ng="$(fuente SemiBold)"
-    [[ -f "$tx" ]] || fallo "no encuentro la letra Inter (paquete fonts-inter)"
-    [[ -f "$ng" ]] || ng="$tx"
-    grub-mkfont -n "Aurora texto" -s $(( 19 * s / 100 )) -o "$tmp/aurora-texto.pf2" "$tx" 2>/dev/null || fallo "no se pudo preparar la letra"
-    grub-mkfont -n "Aurora negrita" -s $(( 19 * s / 100 )) -o "$tmp/aurora-negrita.pf2" "$ng" 2>/dev/null || fallo "no se pudo preparar la letra"
-    grub-mkfont -n "Aurora pie" -s $(( 16 * s / 100 )) -o "$tmp/aurora-pie.pf2" "$tx" 2>/dev/null || fallo "no se pudo preparar la letra"
-
-    QT_QPA_PLATFORM=offscreen python3 "$DIR/tema-grub.py" --ancho "$w" --alto "$h" --destino "$tmp" \
-        --texto "$tmp/aurora-texto.pf2" --negrita "$tmp/aurora-negrita.pf2" --pie "$tmp/aurora-pie.pf2" \
-        || fallo "no se pudo dibujar el tema"
-    rm -rf "$TEMA"; mkdir -p "$(dirname "$TEMA")"
-    cp -r "$tmp" "$TEMA"; chmod -R a+rX "$TEMA"; rm -rf "$tmp"
+    dibujar_tema "$res" "$n"
 
     mkdir -p /etc/default/grub.d
     cat >"$CONF" <<EOF
@@ -108,12 +178,16 @@ exit 0
 EOF
     chmod 0755 /usr/sbin/update-grub
     update-grub || fallo "update-grub falló"
+    # si al rehacer el menú han cambiado las opciones (p. ej. apareció Windows), la tarjeta a su medida
+    local n2; n2="$(contar_entradas)"
+    [[ "$n2" != "$n" ]] && dibujar_tema "$res" "$n2"
     echo "Listo: menú de arranque de Aurora (${w}x${h})."
 }
 
 quitar() {
     como_root
-    rm -f "$CONF"; rm -rf "$TEMA"
+    systemctl disable aurora-grub.service >/dev/null 2>&1
+    rm -f "$CONF" /etc/systemd/system/aurora-grub.service; rm -rf "$TEMA"
     if [[ -e "$REAL" ]]; then
         rm -f /usr/sbin/update-grub
         dpkg-divert --local --rename --remove /usr/sbin/update-grub >/dev/null
@@ -125,7 +199,8 @@ quitar() {
 case "${1:-}" in
     instalar)   instalar ;;
     menu)       como_root; poner_nombres ;;
+    revisar)    revisar ;;
     quitar)     quitar ;;
     resolucion) resolucion ;;
-    *) sed -n '5,12p' "$0" | sed 's/^#  \{0,1\}//'; exit 1 ;;
+    *) sed -n '5,13p' "$0" | sed 's/^#  \{0,1\}//'; exit 1 ;;
 esac
