@@ -18,6 +18,7 @@ import re
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 QDBUS = shutil.which("qdbus6") or shutil.which("qdbus") or "qdbus6"
 BRILLO = ("org.kde.ScreenBrightness", "/org/kde/ScreenBrightness")
@@ -201,12 +202,20 @@ def musica():
     if not shutil.which("playerctl"):
         return {"hay": False}
     s = sh("playerctl", "metadata", "--format",
-           "{{status}}\t{{xesam:title}}\t{{xesam:artist}}\t{{playerName}}")
+           "{{status}}\t{{xesam:title}}\t{{xesam:artist}}\t{{playerName}}\t{{mpris:artUrl}}")
     if not s:
         return {"hay": False}
-    partes = (s.split("\t") + ["", "", "", ""])[:4]
-    return {"hay": True, "sonando": partes[0] == "Playing", "titulo": partes[1] or "Sin título",
-            "artista": partes[2], "app": partes[3].split(".")[0].capitalize()}
+    partes = (s.split("\t") + ["", "", "", "", ""])[:5]
+    m = {"hay": True, "sonando": partes[0] == "Playing", "titulo": partes[1] or "Sin título",
+         "artista": partes[2], "app": partes[3].split(".")[0].capitalize(), "arte": partes[4]}
+    # el color de la portada lo calcula la isla y lo deja guardado
+    try:
+        c = json.loads((Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "aurora" / "portada.json").read_text())
+        if c.get("arte") == partes[4] and c.get("color"):
+            m["color"] = c["color"]
+    except (OSError, ValueError):
+        pass
+    return m
 
 
 def estado():

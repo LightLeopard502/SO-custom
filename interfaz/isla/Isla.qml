@@ -22,6 +22,10 @@ Item {
         cierreMenu.stop()
     }
     Timer { id: cierreMenu; interval: 700; onTriggered: raiz.menuAbierto = false }
+    // color de la portada de la canción (la tarjeta de música se tiñe con él)
+    property color tinte: isla.musica.color || "#8b5cff"
+    Behavior on tinte { ColorAnimation { duration: 700; easing.type: Easing.InOutQuad } }
+    readonly property color tinteClaro: Qt.lighter(tinte, 1.45)
     readonly property string vista: menuAbierto ? "menu" : vistaBase
     readonly property string vistaBase: (isla.estado === "musica" && abierta) ? "musicaGrande"
                                   : (isla.estado === "reposo" && encima && isla.mostrarEnReposo) ? "reposoEncima"
@@ -128,6 +132,71 @@ Item {
             PathQuad { x: derecha ? 8 : 0; y: 0; controlX: derecha ? 0 : 8; controlY: 0 }
         }
     }
+    // Gota de música: si suena algo mientras se descarga un archivo, la música no desaparece:
+    // se separa de la isla como una gota (con un cuello que se estira y se rompe) y se queda al lado.
+    Item {
+        id: gotaMusica
+        readonly property bool aparte: isla.estado === "descarga" && !!isla.musica.titulo && !raiz.oculta
+        property real sep: aparte ? 1 : 0
+        Behavior on sep { NumberAnimation { duration: gotaMusica.aparte ? 720 : 420
+            easing.type: gotaMusica.aparte ? Easing.OutBack : Easing.InOutCubic; easing.overshoot: 1.25 } }
+        readonly property real lado: 30
+        readonly property real borde: pastilla.x + pastilla.width      // borde derecho de la isla
+        readonly property real hueco: 10
+        visible: sep > 0.005
+        anchors.fill: parent
+        // cuello: une la isla y la gota; se adelgaza hasta romperse
+        Shape {
+            id: cuello
+            readonly property real a: gotaMusica.borde - 14
+            readonly property real b: gotaMusica.borde + gotaMusica.hueco * gotaMusica.sep + 14
+            readonly property real fondo: gotaMusica.lado * Math.max(0, 1 - gotaMusica.sep / 0.6)
+            visible: fondo > 0.5
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                fillColor: "#000000"; strokeWidth: -1
+                startX: cuello.a; startY: 0
+                PathLine { x: cuello.b; y: 0 }
+                PathLine { x: cuello.b; y: gotaMusica.lado * 0.8 }
+                PathQuad { x: cuello.a; y: gotaMusica.lado * 0.8; controlX: (cuello.a + cuello.b) / 2; controlY: cuello.fondo * 0.8 - 6 }
+            }
+        }
+        Oreja { x: gotaRect.x - 8
+            opacity: Math.max(0, Math.min(1, (gotaMusica.sep - 0.35) * 3)) * pastilla.opacity }
+        Oreja { derecha: true; x: gotaRect.x + gotaRect.width
+            opacity: Math.max(0, Math.min(1, (gotaMusica.sep - 0.35) * 3)) * pastilla.opacity }
+        Rectangle {
+            id: gotaRect
+            y: 0
+            x: gotaMusica.borde - width + (width + gotaMusica.hueco) * gotaMusica.sep
+            width: gotaMusica.lado; height: gotaMusica.lado
+            radius: width / 2; topLeftRadius: 0; topRightRadius: 0
+            color: "#000000"
+            opacity: pastilla.opacity
+            // ondas con el color de la portada
+            Row {
+                anchors.centerIn: parent; anchors.verticalCenterOffset: -1; spacing: 2
+                opacity: Math.max(0, (gotaMusica.sep - 0.5) * 2)
+                Repeater {
+                    model: 3
+                    Rectangle {
+                        required property int index
+                        width: 2.5; radius: 1.25; color: raiz.tinteClaro
+                        anchors.verticalCenter: parent.verticalCenter
+                        property real f: 0.4
+                        height: Math.max(3, 12 * f)
+                        SequentialAnimation on f {
+                            running: gotaMusica.visible && !!isla.musica.sonando; loops: Animation.Infinite
+                            NumberAnimation { to: 1; duration: 300 + index * 110; easing.type: Easing.InOutSine }
+                            NumberAnimation { to: 0.25; duration: 360 + index * 80; easing.type: Easing.InOutSine }
+                        }
+                    }
+                }
+            }
+            TapHandler { onTapped: isla.accion("abrir-musica") }
+        }
+    }
+
     Oreja { x: pastilla.x - 8 + (1 - pastilla.scale) * pastilla.width / 2 }
     Oreja { derecha: true; x: pastilla.x + pastilla.width - (1 - pastilla.scale) * pastilla.width / 2 }
 
@@ -156,7 +225,7 @@ Item {
         // y se ajusta al tamaño final cuando acaba la animación.
         function ponerZona(w, h) {
             if (raiz.oculta) { isla.zona(0, 0, 1, 1); return }      // escondida: no estorba al ratón
-            isla.zona((raiz.width - w) / 2 - 5, 0, w + 10, h + pastilla.y + 8)
+            isla.zona((raiz.width - w) / 2 - 5, 0, w + 10 + (gotaMusica.aparte ? gotaMusica.lado + gotaMusica.hueco : 0), h + pastilla.y + 8)
         }
         Connections {
             target: raiz
@@ -223,7 +292,7 @@ Item {
             property real alto: 13
             property int barras: 5
             property bool activas: !!isla.musica.sonando
-            property color tinta: "#c9b8ff"
+            property color tinta: raiz.tinteClaro
             spacing: 2.5
             Repeater {
                 model: barras
@@ -381,6 +450,16 @@ Item {
         }
 
         Capa { nombre: "musicaGrande"
+            // tinte suave del color de la portada, de arriba (más fuerte) a abajo (nada)
+            Rectangle {
+                anchors.fill: parent
+                topLeftRadius: 0; topRightRadius: 0; bottomLeftRadius: pastilla.radius; bottomRightRadius: pastilla.radius
+                gradient: Gradient {
+                    GradientStop { position: 0; color: Qt.rgba(raiz.tinte.r, raiz.tinte.g, raiz.tinte.b, 0.42) }
+                    GradientStop { position: 0.55; color: Qt.rgba(raiz.tinte.r, raiz.tinte.g, raiz.tinte.b, 0.14) }
+                    GradientStop { position: 1; color: Qt.rgba(raiz.tinte.r, raiz.tinte.g, raiz.tinte.b, 0.0) }
+                }
+            }
             Item {
                 anchors.fill: parent; anchors.margins: 18; anchors.leftMargin: 22; anchors.rightMargin: 22
                 Row {
@@ -410,7 +489,7 @@ Item {
                     Rectangle {
                         width: parent.width - 2 * 36 - 2 * parent.spacing; height: 5; radius: 2.5; color: Qt.rgba(1, 1, 1, 0.18)
                         anchors.verticalCenter: parent.verticalCenter
-                        Rectangle { height: parent.height; radius: 2.5; color: "white"
+                        Rectangle { height: parent.height; radius: 2.5; color: Qt.tint("white", Qt.rgba(raiz.tinteClaro.r, raiz.tinteClaro.g, raiz.tinteClaro.b, 0.35))
                             width: progreso.dur > 0 ? parent.width * Math.min(1, progreso.pos / progreso.dur) : 0
                             Behavior on width { NumberAnimation { duration: 900 } } }
                     }
@@ -884,9 +963,29 @@ Item {
                 Forma {
                     width: parent.width - 15 - 38 - 20; height: 5; radio: 2.5; relleno: Qt.rgba(1, 1, 1, 0.2)
                     anchors.verticalCenter: parent.verticalCenter
-                    Forma { height: parent.height; radio: 2.5; relleno: filaNivel.mudo ? "#6b6b85" : "white"
+                    Forma { id: rellenoNivel; height: parent.height; radio: 2.5; relleno: filaNivel.mudo ? "#6b6b85" : "white"
                         width: Math.max(5, parent.width * Math.min(1, filaNivel.valor / 100))
                         Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } } }
+                    // lupa de cristal en la punta: se hincha al cambiar el nivel y vuelve
+                    Item {
+                        id: lupaNivel
+                        property real v: 0
+                        width: 14 + 8 * v; height: 10 + 6 * v
+                        x: Math.max(0, Math.min(parent.width - width, rellenoNivel.width - width / 2))
+                        anchors.verticalCenter: parent.verticalCenter
+                        Rectangle { anchors.fill: parent; radius: height / 2; antialiasing: true
+                            color: Qt.rgba(1, 1, 1, 0.92 - 0.8 * lupaNivel.v)
+                            border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.5 + 0.45 * lupaNivel.v) }
+                        Rectangle { x: parent.height * 0.3; width: parent.width - 2 * x; y: 1.5; height: parent.height * 0.36
+                            radius: height / 2; opacity: lupaNivel.v
+                            gradient: Gradient { GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0.85) }
+                                                 GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0) } } }
+                        SequentialAnimation { id: animLupa
+                            NumberAnimation { target: lupaNivel; property: "v"; to: 1; duration: 140; easing.type: Easing.OutQuad }
+                            PauseAnimation { duration: 380 }
+                            NumberAnimation { target: lupaNivel; property: "v"; to: 0; duration: 300; easing.type: Easing.OutBack } }
+                        Connections { target: filaNivel; function onValorChanged() { animLupa.restart() } }
+                    }
                 }
                 Texto { width: 28; horizontalAlignment: Text.AlignRight; anchors.verticalCenter: parent.verticalCenter
                     font.features: { "tnum": 1 }

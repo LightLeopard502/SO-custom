@@ -88,7 +88,7 @@ Item {
         property real rebote: 1
         property bool listo: false
         Component.onCompleted: listo = true
-        onActivoChanged: if (listo) animRebote.restart()
+        onActivoChanged: if (listo) { animRebote.restart(); animVidrio.restart() }
         SequentialAnimation { id: animRebote
             NumberAnimation { target: bi; property: "rebote"; to: 1.12; duration: 140; easing.type: Easing.OutQuad }
             NumberAnimation { target: bi; property: "rebote"; to: 1; duration: 260; easing.type: Easing.OutBack; easing.overshoot: 2 }
@@ -96,6 +96,23 @@ Item {
         property real hundido: zi.pressed ? 0.9 : 1
         Behavior on hundido { NumberAnimation { duration: 110 } }
         scale: hundido * rebote
+        // cristal líquido (4-dic): al cambiar, el botón se vuelve un instante una burbuja de cristal
+        property real vidrio: 0
+        SequentialAnimation { id: animVidrio
+            NumberAnimation { target: bi; property: "vidrio"; to: 1; duration: 120; easing.type: Easing.OutQuad }
+            NumberAnimation { target: bi; property: "vidrio"; to: 0; duration: 300; easing.type: Easing.InOutQuad }
+        }
+        Rectangle {
+            visible: bi.vidrio > 0.01
+            anchors.centerIn: parent; width: parent.width * (1 + 0.22 * bi.vidrio); height: width; radius: width / 2
+            color: Qt.rgba(1, 1, 1, 0.16 * bi.vidrio)
+            border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.85 * bi.vidrio)
+            Rectangle {
+                x: parent.width * 0.24; width: parent.width * 0.52; y: 2; height: parent.height * 0.3; radius: height / 2
+                opacity: bi.vidrio
+                gradient: Gradient { GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0.7) } GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0) } }
+            }
+        }
         MouseArea { id: zi; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: bi.pulsado() }
     }
 
@@ -135,14 +152,47 @@ Item {
                 mudo: sl.mudo || sl.local <= 0; nivel: sl.local
             }
         }
+        // Lupa de cristal: aparece en el borde del relleno mientras arrastras
+        property real lupa: 0
+        Behavior on lupa { NumberAnimation { duration: sl.arrastrando ? 180 : 320; easing.type: sl.arrastrando ? Easing.OutQuad : Easing.OutBack } }
+        Item {
+            id: lente
+            readonly property real fin: Math.max(pista.height, pista.width * sl.local / 100)
+            visible: sl.lupa > 0.01
+            width: 58 * (0.6 + 0.4 * sl.lupa); height: 38 * (0.6 + 0.4 * sl.lupa)
+            x: Math.max(0, Math.min(sl.width - width, fin - width / 2 - 4))
+            anchors.verticalCenter: parent.verticalCenter
+            opacity: Math.min(1, sl.lupa * 1.4)
+            Rectangle {   // sombra suave
+                anchors.fill: parent; anchors.topMargin: 2; anchors.bottomMargin: -2
+                radius: height / 2; color: Qt.rgba(0, 0, 0, 0.07)
+            }
+            Rectangle {   // cuerpo de cristal
+                anchors.fill: parent; radius: height / 2; antialiasing: true
+                color: Qt.rgba(1, 1, 1, panel.oscuro ? 0.16 : 0.32)
+                border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.9)
+            }
+            Rectangle {   // brillo arriba
+                x: parent.height * 0.3; width: parent.width - 2 * x; y: 2; height: parent.height * 0.36
+                radius: height / 2
+                gradient: Gradient {
+                    GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0.8) }
+                    GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0) }
+                }
+            }
+            Rectangle {   // reflejo abajo
+                x: parent.height * 0.38; width: parent.width - 2 * x; height: 1.4; y: parent.height - 4
+                radius: 1; color: Qt.rgba(1, 1, 1, 0.6)
+            }
+        }
         Timer { id: espera; interval: 1200 }     // tras soltar, no hacer caso a datos viejos un momento
         Timer { id: freno; interval: 90; onTriggered: sl.mover(Math.round(sl.local)) }
         MouseArea {
             anchors.fill: parent; cursorShape: Qt.PointingHandCursor
             function pon(x) { sl.local = Math.max(0, Math.min(100, x / width * 100)); if (!freno.running) freno.start() }
-            onPressed: (e) => { sl.arrastrando = true; pon(e.x) }
+            onPressed: (e) => { sl.arrastrando = true; sl.lupa = 1; pon(e.x) }
             onPositionChanged: (e) => pon(e.x)
-            onReleased: { sl.arrastrando = false; espera.restart(); sl.soltar(Math.round(sl.local)) }
+            onReleased: { sl.arrastrando = false; sl.lupa = 0; espera.restart(); sl.soltar(Math.round(sl.local)) }
             onWheel: (e) => { sl.local = Math.max(0, Math.min(100, sl.local + (e.angleDelta.y > 0 ? 5 : -5))); espera.restart(); sl.soltar(Math.round(sl.local)) }
         }
     }
@@ -226,11 +276,24 @@ Item {
             // Música que suena
             Teja {
                 ident: "musica"; columnas: 2; filas: 2
+                id: tejaMusica
+                // se tiñe con el color de la portada de la canción (si no hay, el violeta de siempre)
+                property color tinte: panel.musica.color || "#8B5CFF"
+                Behavior on tinte { ColorAnimation { duration: 700; easing.type: Easing.InOutQuad } }
+                Rectangle {
+                    anchors.fill: parent; radius: 22
+                    opacity: panel.musica.hay ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: 300 } }
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: Qt.rgba(tejaMusica.tinte.r, tejaMusica.tinte.g, tejaMusica.tinte.b, panel.oscuro ? 0.42 : 0.30) }
+                        GradientStop { position: 1; color: Qt.rgba(tejaMusica.tinte.r, tejaMusica.tinte.g, tejaMusica.tinte.b, panel.oscuro ? 0.10 : 0.06) }
+                    }
+                }
                 Column {
                     anchors.fill: parent; anchors.margins: 14; spacing: 4
                     Forma {
                         width: 40; height: 40; radio: 10
-                        colores: panel.musica.hay ? ["#C56BFF", "#5B6CFF"] : [panel.cApagado, panel.cApagado]
+                        colores: panel.musica.hay ? (panel.musica.color ? [Qt.lighter(tejaMusica.tinte, 1.25), Qt.darker(tejaMusica.tinte, 1.25)] : ["#C56BFF", "#5B6CFF"]) : [panel.cApagado, panel.cApagado]
                         Icono { anchors.centerIn: parent; width: 20; height: 20; nombre: "musica"; blanco: panel.musica.hay || panel.oscuro }
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: panel.accion("musica", "abrir") }
                     }

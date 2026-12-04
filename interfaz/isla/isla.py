@@ -150,6 +150,51 @@ def tema_oscuro_ahora():
         pass
     return False
 
+CACHE_PORTADA = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "aurora" / "portada.json"
+
+
+def color_portada(url):
+    """Color principal de la portada de la canción, ya ajustado para verse bien
+    sobre negro (tono vivo, ni muy claro ni muy oscuro). None si es gris o no se puede leer."""
+    import colorsys
+    import urllib.request
+    from PyQt6.QtGui import QImage
+    try:
+        if url.startswith("file://"):
+            datos = Path(urllib.request.url2pathname(url[7:])).read_bytes()
+        elif url.startswith(("http://", "https://")):
+            with urllib.request.urlopen(url, timeout=4) as r:
+                datos = r.read(4_000_000)
+        else:
+            return None
+    except Exception:
+        return None
+    img = QImage()
+    if not img.loadFromData(datos):
+        return None
+    img = img.scaled(32, 32)
+    cubos = [[0.0, 0.0, 0.0, 0.0] for _ in range(12)]   # peso, r, g, b por tono
+    for y in range(img.height()):
+        for x in range(img.width()):
+            c = img.pixelColor(x, y)
+            r, g, b = c.redF(), c.greenF(), c.blueF()
+            h, s, v = colorsys.rgb_to_hsv(r, g, b)
+            peso = s * v * v
+            if peso < 0.04:
+                continue
+            k = int(h * 12) % 12
+            cubos[k][0] += peso
+            cubos[k][1] += r * peso
+            cubos[k][2] += g * peso
+            cubos[k][3] += b * peso
+    mejor = max(cubos, key=lambda c: c[0])
+    if mejor[0] < 3:          # portada casi gris: se queda el violeta de siempre
+        return None
+    r, g, b = (mejor[i] / mejor[0] for i in (1, 2, 3))
+    h, l, s = colorsys.rgb_to_hls(r, g, b)
+    r, g, b = colorsys.hls_to_rgb(h, 0.56, min(0.85, max(0.45, s)))
+    return "#%02x%02x%02x" % (round(r * 255), round(g * 255), round(b * 255))
+
 
 def tam_legible(b):
     for u in ("B", "KB", "MB", "GB"):
@@ -189,6 +234,7 @@ def main_isla():
 
     class Isla(QObject):
         cambio = pyqtSignal()
+        colorPortada = pyqtSignal(str, str)     # (url de la portada, color) desde el hilo que la lee
 
         def __init__(self):
             super().__init__()
@@ -712,6 +758,15 @@ def main_isla():
                 dur = 0
             self._musica = {"titulo": titulo, "artista": artista or reproductor.split(".")[0].capitalize(),
                             "arte": arte, "sonando": sonando, "duracion": dur}
+            # color de la portada (la tarjeta de música se tiñe con él); se lee aparte para no frenar
+            if arte and arte == getattr(self, "_arte_leido", None):
+                if self._color_arte:
+                    self._musica["color"] = self._color_arte
+            elif arte:
+                self._arte_leido, self._color_arte = arte, None
+                import threading
+                threading.Thread(target=lambda u=arte: self.colorPortada.emit(u, color_portada(u) or ""),
+                                 daemon=True).start()
             antes = self._musica_previa
             self._musica_previa = (titulo, sonando)
             if sonando:
@@ -722,6 +777,19 @@ def main_isla():
                 self.base_musica = True
             self.cambio.emit()
             self._decidir()
+
+        def _color_listo(self, url, color):
+            if url != getattr(self, "_arte_leido", None):
+                return
+            self._color_arte = color or None
+            try:
+                CACHE_PORTADA.parent.mkdir(parents=True, exist_ok=True)
+                CACHE_PORTADA.write_text(json.dumps({"arte": url, "color": color}))
+            except OSError:
+                pass
+            if self._musica.get("arte") == url and color:
+                self._musica = dict(self._musica, color=color)
+                self.cambio.emit()
 
         # --- volumen (PipeWire / PulseAudio)
         def leer_volumen(self, mostrar=True):
@@ -811,6 +879,7 @@ def main_isla():
     app.setApplicationName("Isla de Aurora")
     app.setDesktopFileName("aurora-isla")
     isla = Isla()
+    isla.colorPortada.connect(isla._color_listo)
     isla.setParent(app)       # que lo guarde Qt (si no, a veces QML lo ve vacío al arrancar)
 
     # ventana

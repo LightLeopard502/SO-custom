@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Shapes
+import Aurora as A
 
 // Aplicaciones y Buscador de Aurora (como el Launchpad y el Spotlight del Mac, con estilo Aurora)
 //  - modo «apps»   (tecla Super): pantalla completa con todas las apps por categorías
@@ -232,6 +233,14 @@ Item {
             }
 
             // ---- categorías (como los filtros de Aplicaciones del Mac)
+            // la elegida la marca una gota de cristal que viaja entre ellas
+            A.GotaSelector {
+                id: gotaChips
+                readonly property Item meta: repChips.count, repChips.itemAt(Math.max(0, ["Todas"].concat(lanzador.categorias).indexOf(vistaApps.cat)))
+                y: chips.y; alto: 32
+                ox: chips.x + (meta ? meta.x : 0); ow: meta ? meta.width : 0
+                opacity: chips.opacity
+            }
             Row {
                 id: chips
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -240,14 +249,15 @@ Item {
                 opacity: vistaApps.filtro.length ? 0.35 : 1
                 Behavior on opacity { Suave {} }
                 Repeater {
+                    id: repChips
                     model: ["Todas"].concat(lanzador.categorias)
                     delegate: Rectangle {
                         id: chip
                         required property string modelData
-                        readonly property bool activo: vistaApps.cat === modelData
+                        readonly property bool activo: vistaApps.cat === modelData && gotaChips.vidrio < 0.4
                         height: 32; radius: 16
                         width: etChip.implicitWidth + 30
-                        color: activo ? Qt.rgba(1, 1, 1, 0.92) : (zonaChip.containsMouse ? Qt.rgba(1, 1, 1, 0.20) : Qt.rgba(1, 1, 1, 0.11))
+                        color: activo ? "transparent" : (zonaChip.containsMouse ? Qt.rgba(1, 1, 1, 0.20) : Qt.rgba(1, 1, 1, 0.11))
                         border.color: Qt.rgba(1, 1, 1, activo ? 0 : 0.18)
                         Behavior on color { ColorAnimation { duration: 160 } }
                         Text {
@@ -797,16 +807,23 @@ Item {
                     Flickable {
                         id: chipsB; x: 14; y: 12; width: parent.width - 28; height: 32
                         contentWidth: filaChipsB.width; clip: true; boundsBehavior: Flickable.StopAtBounds
+                        A.GotaSelector {
+                            id: gotaChipsB
+                            readonly property Item meta: repChipsB.count, repChipsB.itemAt(Math.max(0, ["Todas"].concat(lanzador.categorias).indexOf(buscador.catApps)))
+                            y: 0; alto: 30; relleno: buscador.cAcento
+                            ox: meta ? meta.x : 0; ow: meta ? meta.width : 0
+                        }
                         Row {
                             id: filaChipsB; spacing: 6
                             Repeater {
+                                id: repChipsB
                                 model: ["Todas"].concat(lanzador.categorias)
                                 delegate: Rectangle {
                                     id: cb
                                     required property string modelData
-                                    readonly property bool activo: buscador.catApps === modelData
+                                    readonly property bool activo: buscador.catApps === modelData && gotaChipsB.vidrio < 0.4
                                     height: 30; radius: 15; width: tcb.implicitWidth + 24
-                                    color: activo ? buscador.cAcento : (zcb.containsMouse ? buscador.cSel : buscador.cRaya)
+                                    color: activo ? "transparent" : (zcb.containsMouse ? buscador.cSel : buscador.cRaya)
                                     Behavior on color { ColorAnimation { duration: 140 } }
                                     Text { id: tcb; anchors.centerIn: parent; text: cb.modelData
                                         color: cb.activo ? "white" : buscador.cTexto
