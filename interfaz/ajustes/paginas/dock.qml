@@ -31,6 +31,6 @@ Pagina {
         titulo: "Apps del dock"
         nota: "Para añadir una app, arrástrala desde Aplicaciones al dock. Para quitarla, sácala del dock arrastrando."
         Fila { titulo: "Barra de arriba y widgets"; subtitulo: "Mover, añadir o quitar widgets del escritorio"; pulsable: true; flecha: true
-            onPulsado: aj.hacer("abrir", ["plasmawindowed", "org.kde.plasma.widgetexplorer"]) }
+            onPulsado: aj.hacer("abrir", ["qdbus6", "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.toggleWidgetExplorer"]) }
     }
 }
