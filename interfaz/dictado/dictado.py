@@ -7,6 +7,8 @@
   aurora-dictado parar      termina y escribe lo que hayas dicho
   aurora-dictado cancelar   termina sin escribir nada
   aurora-dictado probar     transcribe 5 segundos y lo enseña en la terminal (para probar el micro)
+  aurora-dictado voz RUTA   orden ya grabada por «Oye Auraxia» (aurora-oyente): la entiende, la hace y
+                            se queda 5 s escuchando por si dices algo más (lo borra al leerlo)
 
 Hablas y el texto aparece donde esté el cursor, en cualquier app (WhatsApp, Chrome, VS Code,
 la terminal...). Termina solo cuando te callas 2 segundos. Funciona sin internet: el
@@ -46,6 +48,34 @@ PISTA = "Hola, ¿qué tal? Te escribo para confirmar la reunión de mañana. Per
 PISTA_ORDEN = ("Auraxia, abre Spotify. Siguiente canción. Pausa. Sube el volumen. Abre YouTube. "
                "Abre Visual Studio Code. Pon el modo oscuro. Abre WhatsApp. Abre Chrome. Sí.")
 ESPERA_PERMISO = 20     # segundos para responder a «¿Lo hago?» (si no, no se hace)
+RUN = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}")
+OCUPADO = RUN / "aurora-dictado-ocupado"      # mientras existe, «Oye Auraxia» no salta (ya te está escuchando)
+CONF_OYENTE = CONF.parent / "oyente.conf"
+
+
+def conf_oyente():
+    c = {"SEGUIR": "1", "VOZ": "0"}
+    try:
+        for l in CONF_OYENTE.read_text().splitlines():
+            if "=" in l and not l.lstrip().startswith("#"):
+                k, v = l.split("=", 1)
+                c[k.strip().upper()] = v.strip()
+    except OSError:
+        pass
+    return c
+
+
+def hablar(texto):
+    """Contesta en voz alta (si está activado en Ajustes → Auraxia). Espera a que termine."""
+    py = Path("/usr/local/share/aurora/venv/bin/python3")
+    for d in (DIR.parent / "oyente", Path("/usr/local/share/aurora/oyente")):
+        if (d / "hablar.py").exists() and texto:
+            try:
+                subprocess.run([str(py) if py.exists() else sys.executable, str(d / "hablar.py"), texto],
+                               timeout=30, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except Exception:
+                pass
+            return
 
 
 def leer_conf():
@@ -186,7 +216,7 @@ def servicio(modo_inicial="texto"):
     # modo: «texto» (se escribe), «orden» (Auraxia lo hace) o «respuesta» (sí/no a «¿Lo hago?»)
     estado = {"grabando": False, "audio": bytearray(), "inicio": 0, "voz": 0, "silencio_desde": 0,
               "ultimo_uso": time.time(), "cancelar": False, "pendiente": b"", "modo": "texto",
-              "escuchar_respuesta": False, "ocupado": False}
+              "escuchar_respuesta": False, "ocupado": False, "seguir_en": 0, "marcado": None}
     permisos = {"n": 0, "id": None, "si": None, "ev": threading.Event()}
     parar = threading.Event()
     proc = QProcess(app)
@@ -205,6 +235,8 @@ def servicio(modo_inicial="texto"):
             enviar_isla({"tipo": "dictado", "estado": "escuchando", "niveles": [0] * 16, "seg": 0})
         elif modo == "orden":
             isla_orden({"estado": "escuchando", "niveles": [0] * 16, "seg": 0})
+        elif modo == "seguir":
+            isla_orden({"estado": "escuchando", "niveles": [0] * 16, "seg": 0, "titulo": "¿Algo más?"})
         proc.start(cmd[0], cmd[1:])
 
     def leer():
@@ -214,11 +246,25 @@ def servicio(modo_inicial="texto"):
         estado["audio"] += datos
         estado["pendiente"] += datos
 
+    def marcar_ocupado():
+        ocupado = estado["grabando"] or estado["ocupado"] or permisos["id"] is not None or bool(estado["seguir_en"])
+        if ocupado != estado["marcado"]:
+            estado["marcado"] = ocupado
+            try:
+                OCUPADO.touch() if ocupado else OCUPADO.unlink(missing_ok=True)
+            except OSError:
+                pass
+
     def tic():
+        marcar_ocupado()
         # «¿Lo hago?» pedido desde el hilo de la orden: se escucha la respuesta (sí / no) aquí
         if estado["escuchar_respuesta"] and not estado["grabando"]:
             estado["escuchar_respuesta"] = False
             empezar("respuesta")
+        # tras responder a «Oye Auraxia»: 5 s más escuchando por si dices otra cosa
+        if estado["seguir_en"] and time.time() >= estado["seguir_en"] and not estado["grabando"] and not estado["ocupado"]:
+            estado["seguir_en"] = 0
+            empezar("seguir")
         if not estado["grabando"]:
             return
         trozo, estado["pendiente"] = estado["pendiente"], b""
@@ -235,10 +281,12 @@ def servicio(modo_inicial="texto"):
                 enviar_isla({"tipo": "dictado", **m})
             elif estado["modo"] == "orden":
                 isla_orden(m)
+            elif estado["modo"] == "seguir":
+                isla_orden({**m, "titulo": "¿Algo más?"})
         silencio = float(leer_conf().get("SILENCIO") or 2)
         if estado["modo"] != "texto":
             silencio = min(silencio, 1.2)          # las órdenes son cortas: se responde antes
-        sin_hablar = 6 if estado["modo"] == "respuesta" else SIN_HABLAR
+        sin_hablar = {"respuesta": 6, "seguir": 5}.get(estado["modo"], SIN_HABLAR)
         if estado["voz"] and estado["silencio_desde"] and ahora - estado["silencio_desde"] > silencio:
             terminar()
         elif not estado["voz"] and ahora - estado["inicio"] > sin_hablar:
@@ -269,20 +317,34 @@ def servicio(modo_inicial="texto"):
             if estado["grabando"] and estado["modo"] == "respuesta":
                 terminar(cancelar=True)
 
-    def hacer_orden(texto):
+    def hacer_orden(texto, por_voz=False):
+        """por_voz: llegó con «Oye Auraxia» (o es la continuación): puede contestar en voz alta y
+        luego se queda 5 s escuchando por si dices algo más."""
         estado["ocupado"] = True
         parar.clear()
         isla_orden({"estado": "pensando", "texto": texto[:80]})
+        co = conf_oyente() if por_voz else {}
+        dicho = {"texto": ""}
 
         def avisar(m):
+            if por_voz and m.get("estado") == "hecho" and co.get("SEGUIR", "1") == "1":
+                m = {**m, "seguir": True}
             isla_orden(m)
+            if m.get("estado") in ("hecho", "error"):
+                dicho["texto"] = m.get("texto") or ""
+        ok = True
         try:
             ordenes.hacer(texto, avisar, pedir_permiso, parar)
         except Exception as e:
+            ok = False
             isla_orden({"estado": "error", "texto": f"No he podido: {e}"[:100]})
         finally:
+            if por_voz and co.get("VOZ", "0") == "1" and dicho["texto"]:
+                hablar(dicho["texto"])
             estado["ocupado"] = False
             estado["ultimo_uso"] = time.time()
+            if por_voz and ok and co.get("SEGUIR", "1") == "1" and not parar.is_set():
+                estado["seguir_en"] = time.time() + 1.4
 
     def terminar(cancelar=False):
         if not estado["grabando"]:
@@ -300,10 +362,12 @@ def servicio(modo_inicial="texto"):
                 enviar_isla({"tipo": "dictado", "estado": "hecho" if not cancelar else "nada", "palabras": 0})
             elif modo == "orden":
                 isla_orden({"estado": "nada" if cancelar else "error", "texto": "No te he oído"})
+            elif modo == "seguir":
+                isla_orden({"estado": "nada"})       # no has dicho nada más: la isla se recoge sola
             return                      # «respuesta» sin oír nada: se sigue esperando al botón
         if modo == "texto":
             enviar_isla({"tipo": "dictado", "estado": "escribiendo"})
-        elif modo == "orden":
+        elif modo in ("orden", "seguir"):
             isla_orden({"estado": "pensando", "texto": ""})
 
         def trabajo():
@@ -320,6 +384,13 @@ def servicio(modo_inicial="texto"):
                 r = ordenes.es_respuesta(texto)
                 if r is not None:
                     responder(None, r)
+                return
+            if modo == "seguir":
+                _, resto = ordenes.tras_palabra_clave(texto)
+                if not resto or ordenes.es_despedida(resto):
+                    isla_orden({"estado": "nada"})
+                    return
+                hacer_orden(resto, por_voz=True)
                 return
             es_orden, resto = ordenes.quitar_palabra_clave(texto)
             # «Abre Spotify», «Siguiente canción»... dichas con Super+D también se hacen
@@ -340,6 +411,42 @@ def servicio(modo_inicial="texto"):
             enviar_isla({"tipo": "dictado", "estado": "hecho", "palabras": len(texto.split()), "texto": texto[:200]})
             estado["ultimo_uso"] = time.time()
 
+        threading.Thread(target=trabajo, daemon=True).start()
+
+    def orden_grabada(ruta):
+        """«Oye Auraxia» ya grabó «Auraxia, …»: se entiende con el Whisper grande y se hace."""
+        try:
+            audio = Path(ruta).read_bytes()
+        except OSError:
+            isla_orden({"estado": "nada"})
+            return
+        finally:
+            try:
+                Path(ruta).unlink()          # no se guarda ningún audio
+            except OSError:
+                pass
+        if estado["grabando"] or estado["ocupado"]:
+            return
+        estado["ocupado"] = True
+        isla_orden({"estado": "pensando", "texto": ""})
+
+        def trabajo():
+            try:
+                texto = reconocedor.transcribir(audio, PISTA_ORDEN)
+            except Exception as e:
+                estado["ocupado"] = False
+                isla_orden({"estado": "nada"})
+                enviar_isla({"tipo": "aviso", "titulo": "Oye Auraxia", "texto": str(e)[:160]})
+                return
+            estado["ocupado"] = False
+            clave, resto = ordenes.tras_palabra_clave(texto)
+            if not clave and not ordenes.es_orden_clara(texto):
+                isla_orden({"estado": "nada"})           # no era para Auraxia: no se hace nada
+                return
+            if not resto:
+                isla_orden({"estado": "error", "texto": "No te he entendido · dilo otra vez"})
+                return
+            hacer_orden(resto, por_voz=True)
         threading.Thread(target=trabajo, daemon=True).start()
 
     proc.readyReadStandardOutput.connect(leer)
@@ -375,9 +482,14 @@ def servicio(modo_inicial="texto"):
             terminar(cancelar=True)
         elif orden == "parar-orden":
             parar.set()
+            estado["seguir_en"] = 0
+            if estado["grabando"] and estado["modo"] == "seguir":
+                terminar(cancelar=True)
             responder(None, False)
         elif partes and partes[0] == "permiso" and len(partes) == 3:
             responder(int(partes[1]) if partes[1].isdigit() else None, partes[2] in ("si", "sí", "1", "true"))
+        elif partes and partes[0] == "voz" and len(partes) == 2:
+            orden_grabada(partes[1])
         elif orden == "salir":
             parar.set()
             responder(None, False)
@@ -385,8 +497,14 @@ def servicio(modo_inicial="texto"):
             app.quit()
 
     servidor.newConnection.connect(conexion)
-    empezar(modo_inicial)
-    return app.exec()
+    if modo_inicial.startswith("voz:"):
+        orden_grabada(modo_inicial[4:])
+    else:
+        empezar(modo_inicial)
+    try:
+        return app.exec()
+    finally:
+        OCUPADO.unlink(missing_ok=True)
 
 
 def mandar(orden):
@@ -433,6 +551,10 @@ def main():
     if a and a[0] == "permiso" and len(a) == 3:
         mandar(" ".join(a))
         return 0
+    if a and a[0] == "voz" and len(a) == 2:
+        if mandar(f"voz {a[1]}"):
+            return 0
+        return servicio(f"voz:{a[1]}")
     modo = "orden" if a and a[0] == "orden" else "texto"
     if mandar("alternar" if modo == "texto" else "orden"):
         return 0

@@ -602,7 +602,52 @@ def auraxia():
             modelos.append(n[0])
     actual = c.get("modelo_local", "qwen3.5:9b")
     return {"modelo": actual, "modelos": [{"clave": m, "texto": m} for m in (modelos or [actual])],
-            "control": bool(c.get("control", False)), "ollama": hay("ollama")}
+            "control": bool(c.get("control", False)), "ollama": hay("ollama"), **oyente()}
+
+
+# «Oye Auraxia» (aurora-oyente): ~/.config/aurora/oyente.conf
+OYENTE = CONF / "aurora" / "oyente.conf"
+OYENTE_DIR = Path("/usr/local/share/aurora/oyente")
+
+
+def _oyente_conf():
+    c = {"ACTIVO": "1", "SENSIBILIDAD": "normal", "TIN": "1", "SEGUIR": "1", "VOZ": "0",
+         "PAUSA_JUEGO": "1", "PAUSA_MUSICA": "1", "PAUSA_BLOQUEO": "1"}
+    try:
+        for l in OYENTE.read_text().splitlines():
+            if "=" in l and not l.lstrip().startswith("#"):
+                k, v = l.split("=", 1)
+                c[k.strip().upper()] = v.strip()
+    except OSError:
+        pass
+    return c
+
+
+def oyente():
+    c = _oyente_conf()
+    s = lambda k: c.get(k, "0") == "1"
+    activo = s("ACTIVO")
+    estado, motivo = ("activo" if activo else "apagado"), ""
+    if activo:
+        # el propio servicio sabe si está en pausa (modo juego, música alta...)
+        r = sh("aurora-oyente", "estado", t=4)
+        if " · " in r and "sin pausas" not in r:
+            estado, motivo = "pausa", r.rsplit(" · ", 1)[-1].strip()
+    voces = Path("/usr/local/share/aurora/voz")
+    return {"activo": activo, "oyente": estado, "motivo": motivo, "sensibilidad": c.get("SENSIBILIDAD", "normal"),
+            "tin": s("TIN"), "seguir": s("SEGUIR"), "voz": s("VOZ"), "pausaJuego": s("PAUSA_JUEGO"),
+            "pausaMusica": s("PAUSA_MUSICA"), "pausaBloqueo": s("PAUSA_BLOQUEO"),
+            "oyenteModelo": (OYENTE_DIR / "modelos" / "auraxia.onnx").exists() or not OYENTE_DIR.exists(),
+            "hayVoz": voces.is_dir() and any(voces.glob("*.onnx"))}
+
+
+def oyente_poner(clave, valor):
+    c = _oyente_conf()
+    c[clave.upper()] = str(valor)
+    OYENTE.parent.mkdir(parents=True, exist_ok=True)
+    OYENTE.write_text("# «Oye Auraxia» (lo cambian Ajustes → Auraxia, el Centro de control y Super+Mayús+A)\n"
+                      + "".join(f"{k}={v}\n" for k, v in c.items()))
+    return ""
 
 
 def auraxia_poner(clave, valor):
@@ -917,6 +962,7 @@ def hacer(accion, args):
         "isla-calendario": lambda: lanzar(orden_aurora("aurora-isla"), "calendario"),
         "auraxia-modelo": lambda: auraxia_poner("modelo_local", a[0]),
         "auraxia-control": lambda: auraxia_poner("control", bool(a[0])),
+        "oyente-poner": lambda: oyente_poner(a[0], a[1]),
         "auraxia-abrir": lambda: lanzar(orden_aurora("auraxia")),
         "raton-zurdo": lambda: kescribir("kcminputrc", ["Mouse"], "XLbInptLeftHanded", "true" if a[0] else "false", "bool"),
         "movil-abrir": lambda: lanzar(orden_aurora("aurora-movil")),

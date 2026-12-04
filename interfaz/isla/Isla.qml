@@ -71,7 +71,10 @@ Item {
     // con el ratón encima en reposo: Auraxia + tiempo y hora de otras ciudades (si están)
     readonly property bool hayEntorno: !!(isla.entorno.temp || (isla.entorno.ciudades && isla.entorno.ciudades.length))
     // puntitos de privacidad (micro, cámara, pantalla), como en el Mac
+    // + puntito cian: «Oye Auraxia» está atenta a su nombre (el micro se escucha solo en el PC)
     readonly property int nPuntos: (isla.privacidad.micro ? 1 : 0) + (isla.privacidad.camara ? 1 : 0) + (isla.privacidad.pantalla ? 1 : 0)
+                                   + (isla.oyente.estado === "activo" ? 1 : 0)
+    readonly property bool soloOyente: nPuntos === 1 && isla.oyente.estado === "activo"
     // sin nada que enseñar, la isla se encoge y desaparece (y nace de ese punto al volver)
     // el menú de la app (Archivo, Editar...) llega hasta la isla: en reposo se estrecha (solo la
     // mariposa) para dejarle sitio
@@ -81,6 +84,7 @@ Item {
     readonly property var t: oculta ? tam["oculta"]
                            : vista === "menu" ? [300, 22 + opciones.length * 32, 22]
                            : vista === "reposoEncima" && hayEntorno ? [420, 70, 26]
+                           : vista === "reposo" && soloOyente ? [menuTapa ? 56 : 76, 30, 15]
                            : vista === "reposo" && nPuntos ? [(menuTapa ? 56 : 112) + nPuntos * 12, 30, 15]
                            : vista === "reposo" && menuTapa ? [64, 30, 15]
                            // órdenes por voz: el ancho se ajusta a lo que dice
@@ -450,10 +454,12 @@ Item {
         component Puntos: Row {
             spacing: 4
             Repeater {
-                model: [isla.privacidad.micro ? "#ff9f0a" : "", isla.privacidad.camara ? "#30d158" : "",
+                model: [isla.oyente.estado === "activo" ? "#3FE0FF" : "",
+                        isla.privacidad.micro ? "#ff9f0a" : "", isla.privacidad.camara ? "#30d158" : "",
                         isla.privacidad.pantalla ? "#ff453a" : ""].filter(c => c !== "")
                 Rectangle { width: 6; height: 6; radius: 3; color: modelData
-                    SequentialAnimation on opacity { loops: Animation.Infinite; running: true
+                    // el cian (atenta a «Auraxia») se queda quieto; los de privacidad laten
+                    SequentialAnimation on opacity { loops: Animation.Infinite; running: modelData !== "#3FE0FF"
                         NumberAnimation { to: 0.55; duration: 1100; easing.type: Easing.InOutSine }
                         NumberAnimation { to: 1; duration: 1100; easing.type: Easing.InOutSine } } }
             }
@@ -462,11 +468,13 @@ Item {
         Capa { nombre: "reposo"
             Image {
                 anchors.centerIn: parent
-                anchors.horizontalCenterOffset: raiz.nPuntos ? -raiz.nPuntos * 5 : 0
+                anchors.horizontalCenterOffset: raiz.soloOyente ? -7 : (raiz.nPuntos ? -raiz.nPuntos * 5 : 0)
                 source: raiz.mariposa; width: 15; height: 15; sourceSize: Qt.size(60, 60); smooth: true; mipmap: true
                 opacity: 0.9
             }
-            Puntos { anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter }
+            // solo «Oye Auraxia»: el puntito cian pegado a la mariposa; con los de privacidad, a la derecha
+            Puntos { anchors.right: parent.right; anchors.rightMargin: raiz.soloOyente ? parent.width / 2 - 19 : 16
+                anchors.verticalCenter: parent.verticalCenter }
         }
         // reposo con el ratón encima: acceso rápido a Auraxia (+ tiempo y hora de otras ciudades)
         Capa { nombre: "reposoEncima"
@@ -846,7 +854,7 @@ Item {
                                 NumberAnimation { to: 1.0; duration: 700; easing.type: Easing.InOutSine } } }
                     }
                     Texto { id: ordenT; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 14; font.weight: Font.DemiBold
-                        text: "Te escucho…" }
+                        text: isla.orden.titulo || "Te escucho…" }
                     Item {
                         width: parent.width - 24 - ordenT.implicitWidth - ordenS.implicitWidth - 30; height: 24
                         anchors.verticalCenter: parent.verticalCenter

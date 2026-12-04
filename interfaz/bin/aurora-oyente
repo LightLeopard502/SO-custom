@@ -1,0 +1,6 @@
+#!/bin/sh
+# «Oye Auraxia»: dices «Auraxia» y lo que quieras, sin tocar nada. Ver: aurora-oyente ayuda
+VENV=/usr/local/share/aurora/venv
+PY=/usr/bin/python3
+[ -x "$VENV/bin/python3" ] && PY="$VENV/bin/python3"
+exec "$PY" /usr/local/share/aurora/oyente/oyente.py "$@"
