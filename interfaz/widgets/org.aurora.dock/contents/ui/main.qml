@@ -169,6 +169,7 @@ PlasmoidItem {
             gemelo: root.gemelo
             base: Plasmoid.configuration.tamano
             aumento: Plasmoid.configuration.lupa ? Plasmoid.configuration.aumento : 1.0
+            nombres: Plasmoid.configuration.nombres
             extras: [{ nombre: "Widgets", fuente: Qt.resolvedUrl("../iconos/widgets.svg"), id: "widgets" }].concat(
                 Plasmoid.configuration.finales ? [
                 { nombre: "Descargas", fuente: "aurora-down", id: "descargas" },

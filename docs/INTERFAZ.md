@@ -153,6 +153,12 @@ interfaz/
 - **Pantalla de bloqueo**: reloj de Aurora (fecha arriba y hora grande con la letra Sora) y el mismo
   fondo que el escritorio. `aurora-bloqueo sincronizar | quitar | probar`. Se rehace sola después de
   cada actualización de Kubuntu; si Plasma cambiara su pantalla de bloqueo, se deja la de Plasma.
+- **Editar widgets** (clic derecho en el escritorio): pastilla de cristal arriba (Añadir widgets,
+  Fondo, Aspecto, Listo), sin marco azul ni escritorio encogido; los widgets tiemblan con una insignia
+  roja para quitarlos y, al pasar el ratón, salen Pequeño / Mediano / Grande y sus ajustes. Panel de
+  widgets propio con buscador, categorías y vistas previas, y hueco «Suelta aquí» al arrastrar. Al
+  tocar el dock o la barra de arriba salen sus ajustes en una tarjeta. Archivos en `interfaz/edicion`;
+  lo pone `aurora-bloqueo sincronizar` en la misma copia que el reloj (cada parte por su cuenta).
 - **Cristal y controles coherentes**: un estilo común (`interfaz/comun/Aurora`: colores, cristal,
   radios, interruptores, deslizadores, botones y animaciones) que usan Aspecto, el indicador y el
   lanzador; el centro de control, Auraxia y los widgets usan los mismos valores.

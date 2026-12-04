@@ -13,37 +13,84 @@
 #  reloj. Para no quedarse nunca con una copia vieja, se rehace tras cada actualización
 #  (/etc/apt/apt.conf.d/99-aurora-bloqueo). Si algo no encaja, se borra la copia y queda la
 #  pantalla de Plasma tal cual: nunca se queda la pantalla de bloqueo rota.
+#
+#  En la misma copia va también el modo edición de Aurora («Editar widgets»: pastilla de
+#  cristal, panel de widgets y ajustes del dock y de la barra), y en otra copia del escritorio
+#  (org.kde.desktopcontainment) los widgets que tiemblan con la insignia roja. Cada parte va
+#  por su cuenta: si una no encaja con la versión de Plasma, esa se queda la normal y el resto sigue.
 # =============================================================================
 set -u
 ORIGEN=/usr/share/plasma/shells/org.kde.plasma.desktop
 DESTINO=/usr/local/share/plasma/shells/org.kde.plasma.desktop
 AURORA=/usr/local/share/aurora/bloqueo
 [[ -d "$AURORA" ]] || AURORA="$(cd "$(dirname "$(readlink -f "$0")")/../bloqueo" 2>/dev/null && pwd)"
+EDICION=/usr/local/share/aurora/edicion
+[[ -d "$EDICION" ]] || EDICION="$(cd "$(dirname "$(readlink -f "$0")")/../edicion" 2>/dev/null && pwd)"
+ESC_ORIGEN=/usr/share/plasma/plasmoids/org.kde.desktopcontainment
+ESC_DESTINO=/usr/local/share/plasma/plasmoids/org.kde.desktopcontainment
 
 case "${1:-}" in
     sincronizar)
         [[ $EUID -eq 0 ]] || exec sudo "$0" "$@"
-        if [[ ! -f "$ORIGEN/contents/lockscreen/LockScreenUi.qml" || ! -f "$AURORA/RelojAurora.qml" ]]; then
-            rm -rf "$DESTINO"; exit 0
-        fi
+        install -d -m 0755 "$(dirname "$DESTINO")" "$(dirname "$ESC_DESTINO")"
+
+        # 1) Paquete de escritorio: reloj de bloqueo + modo edición, cada uno por su cuenta
         tmp="$DESTINO.nuevo"
         rm -rf "$tmp"
-        install -d -m 0755 "$(dirname "$DESTINO")"
-        cp -a "$ORIGEN" "$tmp"
-        cp "$AURORA/RelojAurora.qml" "$tmp/contents/lockscreen/RelojAurora.qml"
-        if python3 "$AURORA/parche.py" "$tmp/contents/lockscreen/LockScreenUi.qml"; then
+        hay=0
+        if [[ -d "$ORIGEN/contents" ]]; then
+            cp -a "$ORIGEN" "$tmp"
+            if [[ -f "$AURORA/RelojAurora.qml" && -f "$tmp/contents/lockscreen/LockScreenUi.qml" ]]; then
+                cp "$tmp/contents/lockscreen/LockScreenUi.qml" "$tmp/LockScreenUi.qml.orig"
+                cp "$AURORA/RelojAurora.qml" "$tmp/contents/lockscreen/RelojAurora.qml"
+                if python3 "$AURORA/parche.py" "$tmp/contents/lockscreen/LockScreenUi.qml"; then
+                    hay=1; echo "Pantalla de bloqueo: reloj de Aurora puesto."
+                else
+                    cp "$tmp/LockScreenUi.qml.orig" "$tmp/contents/lockscreen/LockScreenUi.qml"
+                    rm -f "$tmp/contents/lockscreen/RelojAurora.qml"
+                    echo "Pantalla de bloqueo: se deja la de Plasma (esta versión es distinta)."
+                fi
+                rm -f "$tmp/LockScreenUi.qml.orig"
+            fi
+            if [[ -f "$EDICION/parche-escritorio.py" && -f "$tmp/contents/views/Desktop.qml" ]]; then
+                # se prueba en una copia aparte: si no encaja, no queda nada a medias
+                rm -rf "$tmp.ed"; cp -a "$tmp" "$tmp.ed"
+                if python3 "$EDICION/parche-escritorio.py" "$tmp.ed/contents" "$EDICION/shell"; then
+                    rm -rf "$tmp"; mv "$tmp.ed" "$tmp"
+                    hay=1; echo "Modo edición del escritorio: el de Aurora."
+                else
+                    rm -rf "$tmp.ed"
+                    echo "Modo edición del escritorio: se deja el de Plasma (esta versión es distinta)."
+                fi
+            fi
+        fi
+        if [[ $hay -eq 1 ]]; then
             chmod -R a+rX "$tmp"
             rm -rf "$DESTINO"; mv "$tmp" "$DESTINO"
-            echo "Pantalla de bloqueo: reloj de Aurora puesto."
         else
             rm -rf "$tmp" "$DESTINO"
-            echo "Pantalla de bloqueo: se deja la de Plasma (esta versión es distinta)."
+        fi
+
+        # 2) Escritorio (los widgets): temblor, insignia roja, hueco y tamaños
+        tmp="$ESC_DESTINO.nuevo"
+        rm -rf "$tmp"
+        if [[ -f "$ESC_ORIGEN/contents/ui/main.qml" && -f "$EDICION/parche-contenedor.py" ]]; then
+            cp -a "$ESC_ORIGEN" "$tmp"
+            if python3 "$EDICION/parche-contenedor.py" "$tmp/contents/ui" "$EDICION/contenedor"; then
+                chmod -R a+rX "$tmp"
+                rm -rf "$ESC_DESTINO"; mv "$tmp" "$ESC_DESTINO"
+                echo "Widgets del escritorio: modo edición de Aurora."
+            else
+                rm -rf "$tmp" "$ESC_DESTINO"
+            fi
+        else
+            rm -rf "$ESC_DESTINO"
         fi
         ;;
     quitar)
         [[ $EUID -eq 0 ]] || exec sudo "$0" "$@"
-        rm -rf "$DESTINO" "$DESTINO.nuevo"
-        echo "Pantalla de bloqueo normal de Plasma."
+        rm -rf "$DESTINO" "$DESTINO.nuevo" "$DESTINO.nuevo.ed" "$ESC_DESTINO" "$ESC_DESTINO.nuevo"
+        echo "Pantalla de bloqueo y modo edición normales de Plasma."
         ;;
     probar)
         loginctl lock-session
