@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Shapes
 import QtQuick.Effects
 import QtQuick.Window
+import Aurora as A      // piezas animadas comunes (play/pausa, altavoz, anillo, visto)
 
 // La isla: una pastilla negra que cambia de tamaño con rebote según lo que pasa.
 Item {
@@ -429,7 +430,15 @@ Item {
                         TapHandler { id: pulsa; onTapped: isla.accion(parent.orden) }
                     }
                     Boton { icono: "ant"; orden: "previous" }
-                    Boton { icono: isla.musica.sonando ? "pausa" : "play"; orden: "play-pause"; lado: 26 }
+                    // play/pausa que se transforma (barras <-> triángulo, 0,3 s)
+                    Item {
+                        width: 26 + 12; height: 26 + 12
+                        A.PlayPausa { anchors.centerIn: parent; lado: 26; sonando: isla.musica.sonando === true
+                            scale: pulsaPP.pressed ? 0.82 : (sobrePP.hovered ? 1.12 : 1)
+                            Behavior on scale { NumberAnimation { duration: 140 } } }
+                        HoverHandler { id: sobrePP }
+                        TapHandler { id: pulsaPP; onTapped: isla.accion("play-pause") }
+                    }
                     Boton { icono: "sig"; orden: "next" }
                 }
             }
@@ -868,9 +877,10 @@ Item {
                 readonly property bool mudo: isla.nivel.que !== "brillo" && isla.volumen.silencio === true
                 readonly property int valor: brillo ? (isla.nivel.valor || 0) : (isla.volumen.valor || 0)
                 Item { width: 15; height: 15; anchors.verticalCenter: parent.verticalCenter
-                    opacity: filaNivel.mudo ? 0.4 : 1
-                    Icono { que: filaNivel.brillo ? "sol" : "volumen"; lado: 15; grosor: filaNivel.brillo ? 1.8 : 2 }
-                    Icono { que: "ondasVol"; lado: 15; visible: !filaNivel.brillo && !filaNivel.mudo } }
+                    opacity: filaNivel.mudo ? 0.7 : 1
+                    Icono { que: "sol"; lado: 15; grosor: 1.8; visible: filaNivel.brillo }
+                    // las ondas se apagan y sale la X al silenciar
+                    A.Altavoz { lado: 15; grosor: 2; visible: !filaNivel.brillo; mudo: filaNivel.mudo; nivel: filaNivel.valor } }
                 Forma {
                     width: parent.width - 15 - 38 - 20; height: 5; radio: 2.5; relleno: Qt.rgba(1, 1, 1, 0.2)
                     anchors.verticalCenter: parent.verticalCenter
@@ -908,8 +918,13 @@ Item {
         Capa { nombre: "descargaLista"
             Row {
                 anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 9
-                Rectangle { width: 16; height: 16; radius: 8; color: "#34d399"; anchors.verticalCenter: parent.verticalCenter
-                    Icono { anchors.centerIn: parent; que: "ok"; lado: 11; tinta: "#04120c" } }
+                // el círculo aparece con un rebote y el visto se dibuja de izquierda a derecha
+                Rectangle { id: bolaOk; width: 16; height: 16; radius: 8; color: "#34d399"; anchors.verticalCenter: parent.verticalCenter
+                    A.Visto { id: vistoOk; anchors.centerIn: parent; lado: 11; tinta: "#04120c"; grosor: 2.4 }
+                    Connections { target: raiz
+                        function onVistaChanged() { if (raiz.vista === "descargaLista") { aparecerOk.restart(); vistoOk.dibujar() } } }
+                    NumberAnimation { id: aparecerOk; target: bolaOk; property: "scale"; from: 0.4; to: 1; duration: 380
+                        easing.type: Easing.OutBack; easing.overshoot: 2.2 } }
                 Texto { width: parent.width - 16 - 9 - 9 - abrirT.width; anchors.verticalCenter: parent.verticalCenter
                     text: "Descarga completa" }
                 Texto { id: abrirT; text: "Abrir"; color: "#a9a9c8"; anchors.verticalCenter: parent.verticalCenter }
@@ -932,14 +947,9 @@ Item {
                             ColorAnimation { to: "#9a9ac0"; duration: 800; easing.type: Easing.InOutSine } } }
                     clip: true
                 }
-                Row { id: puntos; spacing: 3; anchors.verticalCenter: parent.verticalCenter
-                    Repeater { model: 3
-                        Rectangle { width: 4; height: 4; radius: 2; color: "#c9b8ff"
-                            SequentialAnimation on opacity { running: raiz.vista === "ia"; loops: Animation.Infinite
-                                PauseAnimation { duration: index * 150 }
-                                NumberAnimation { to: 1; duration: 300 }
-                                NumberAnimation { to: 0.25; duration: 300 }
-                                PauseAnimation { duration: 300 - index * 150 } } } } }
+                // anillo de puntos que da vueltas mientras piensa
+                A.AnilloPuntos { id: puntos; lado: 16; tinta: "#c9b8ff"; activo: raiz.vista === "ia"
+                    anchors.verticalCenter: parent.verticalCenter }
             }
         }
 
