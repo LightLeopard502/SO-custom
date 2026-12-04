@@ -301,6 +301,7 @@ Item {
             onTapped: raiz.menuAbierto ? (raiz.menuAbierto = false) : raiz.abrirMenu()
         }
         TapHandler {
+            id: toqueIsla
             onTapped: {
                 if (vista === "menu") return
                 if (vista === "reposo" || vista === "reposoEncima") isla.accion("abrir-auraxia")
@@ -312,6 +313,7 @@ Item {
                 else if (vista === "orden" && isla.orden.estado === "escuchando") isla.accion("parar-dictado")
                 else if (vista === "ordenHecha") isla.accion("cerrar")
                 else if (vista === "musica") raiz.abierta = true
+                else if (vista === "musicaGrande") ondaGrande.lanzar("toque", 1, toqueIsla.point.position.x, toqueIsla.point.position.y)
             }
         }
 
@@ -497,6 +499,28 @@ Item {
             }
         }
 
+        // Onda de cristal (recreación propia de «Beat Glass»): cada golpe de la música lanza un
+        // anillo de luz por el cristal de la isla. Solo con la música sonando y a la vista.
+        component OndaIsla: A.OndaCristal {
+            anchors.fill: parent
+            tinte: raiz.tinteClaro
+            activa: isla.musica.sonando === true && raiz.capa === nombreCapa
+            property string nombreCapa
+            // recorte con la forma de la muesca (arriba recta, abajo redonda); sin ondas, sin capa
+            layer.enabled: raiz.capa === nombreCapa
+            layer.effect: MultiEffect { maskEnabled: true; maskSource: mascaraIsla
+                maskThresholdMin: 0.5; maskSpreadAtMin: 0.5 }
+        }
+        Rectangle { id: mascaraIsla; anchors.fill: parent; visible: false; layer.enabled: true
+            radius: pastilla.radius; topLeftRadius: 0; topRightRadius: 0 }
+        Connections {
+            target: isla
+            function onGolpe(tipo, fuerza) {
+                // solo con la isla abierta: en pequeña (30 px) apenas se vería y gastaría igual
+                if (raiz.capa === "musicaGrande") ondaGrande.lanzar(tipo, fuerza)
+            }
+        }
+
         Capa { nombre: "musica"
             Row {
                 anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 9
@@ -518,6 +542,13 @@ Item {
                     GradientStop { position: 1; color: Qt.rgba(raiz.tinte.r, raiz.tinte.g, raiz.tinte.b, 0.0) }
                 }
             }
+            // encima del tinte y debajo del texto: la onda pasa por el cristal sin tapar nada
+            OndaIsla { id: ondaGrande; nombreCapa: "musicaGrande"
+                origenX: width / 2; origenY: height - 31 }       // desde el botón de play
+            Item {
+                anchors.fill: parent
+                // el cristal «late» un pelín con cada bombo
+                scale: 1 + 0.006 * ondaGrande.pulso; transformOrigin: Item.Bottom
             Item {
                 anchors.fill: parent; anchors.margins: 18; anchors.leftMargin: 22; anchors.rightMargin: 22
                 Row {
@@ -578,6 +609,7 @@ Item {
                     }
                     Boton { icono: "sig"; orden: "next" }
                 }
+            }
             }
         }
 

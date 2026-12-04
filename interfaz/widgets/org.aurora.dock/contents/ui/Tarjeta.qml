@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
+import QtQuick.Effects
 import "catalogo.js" as Cat
 
 // Un widget pequeño del dock (modo widgets). Solo QtQuick: se puede probar fuera de Plasma.
@@ -132,7 +133,46 @@ Rectangle {
     }
     Component { id: cMusica
         Item {
+            id: cm
             readonly property var m: t.datos.musica || {}
+            // Onda de cristal al compás (la isla mide el tempo; aquí se lleva el compás con un
+            // reloj propio, así el widget no tiene que escuchar el audio). Sin música, nada.
+            readonly property real ppm: (m.sonando && m.ritmo && !t.vista) ? (m.ritmo.ppm || 0) : 0
+            property int compas: 0
+            Timer {
+                id: pulso
+                running: cm.ppm > 0
+                repeat: true
+                interval: cm.ppm > 0 ? 60000 / cm.ppm : 1000
+                onRunningChanged: if (running) cm.ajustar()
+                onTriggered: {
+                    var g = repBotones.itemAt(1)
+                    var p = g.mapToItem(ondaW, g.width / 2, g.height / 2)
+                    var bombo = cm.compas % 2 === 0
+                    ondaW.lanzar(bombo ? "bombo" : "palma", bombo ? 0.9 : 0.6, p.x, p.y)
+                    cm.compas++
+                }
+            }
+            // en fase con el último golpe que midió la isla
+            function ajustar() {
+                if (!(ppm > 0) || !m.ritmo) return
+                var iv = 60000 / ppm
+                var falta = iv - ((Date.now() - (m.ritmo.golpe || 0)) % iv)
+                fase.interval = Math.max(1, Math.round(falta)); fase.restart()
+            }
+            onPpmChanged: ajustar()
+            Timer { id: fase; onTriggered: { pulso.restart(); pulso.triggered() } }
+            OndaCristal {
+                id: ondaW
+                anchors.fill: parent
+                tinte: cm.m.color || "#1ED760"
+                claro: !t.oscuro
+                activa: cm.ppm > 0
+                intensidad: 0.9
+                layer.enabled: activa
+                layer.effect: MultiEffect { maskEnabled: true; maskSource: mascaraW; maskThresholdMin: 0.5; maskSpreadAtMin: 0.5 }
+            }
+            Rectangle { id: mascaraW; anchors.fill: parent; radius: t.radius; visible: false; layer.enabled: true }
             Rectangle { id: portada; x: 13; anchors.verticalCenter: parent.verticalCenter; width: 46; height: 46; radius: 10
                 clip: true
                 gradient: Gradient { GradientStop { position: 0; color: "#1ED760" } GradientStop { position: 1; color: "#0B6B33" } }
@@ -143,8 +183,8 @@ Rectangle {
             Column { x: 69; width: t.width - 80; anchors.verticalCenter: parent.verticalCenter; spacing: 1
                 Txt { width: parent.width; text: m.hay ? m.titulo : "Spotify" }
                 Txt2 { width: parent.width; text: m.hay ? m.artista : "No suena nada" }
-                Row { spacing: 12; topPadding: 5
-                    Repeater { model: [["ant", "anterior", 13], [m.sonando ? "pausa" : "play", "play", 15], ["sig", "siguiente", 13]]
+                Row { id: botonesM; spacing: 12; topPadding: 5
+                    Repeater { id: repBotones; model: [["ant", "anterior", 13], [m.sonando ? "pausa" : "play", "play", 15], ["sig", "siguiente", 13]]
                         Glifo { width: modelData[2]; height: width; anchors.verticalCenter: parent.verticalCenter
                             nombre: modelData[0]; color: t.tx
                             MouseArea { anchors.fill: parent; anchors.margins: -5; enabled: !t.vista

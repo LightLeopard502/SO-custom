@@ -18,6 +18,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 QDBUS = shutil.which("qdbus6") or shutil.which("qdbus") or "qdbus6"
@@ -213,6 +214,13 @@ def musica():
         c = json.loads((Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "aurora" / "portada.json").read_text())
         if c.get("arte") == partes[4] and c.get("color"):
             m["color"] = c["color"]
+    except (OSError, ValueError):
+        pass
+    # tempo de la canción (lo mide la isla mientras suena): el widget lanza sus ondas al compás
+    try:
+        r = json.loads((Path(os.environ.get("XDG_RUNTIME_DIR") or f"/tmp/aurora-{os.getuid()}") / "aurora-ritmo.json").read_text())
+        if m["sonando"] and time.time() * 1000 - r.get("golpe", 0) < 8000:
+            m["ritmo"] = r
     except (OSError, ValueError):
         pass
     return m
