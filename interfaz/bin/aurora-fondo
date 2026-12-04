@@ -104,7 +104,12 @@ def aplicar(ruta, forzar=False):
     ok = False
     # escritorio (Plasma hace el fundido entre la imagen de antes y la nueva)
     if shutil.which("plasma-apply-wallpaperimage"):
-        r = subprocess.run(["plasma-apply-wallpaperimage", str(ruta)], capture_output=True, text=True)
+        # sin pantalla (al entrar, antes de que la sesión la tenga) se lanza sin ventana: si no,
+        # se cierra con error y KDE enseña «Fallo de servicio»
+        entorno = dict(os.environ, KDE_DEBUG="1")
+        if not entorno.get("WAYLAND_DISPLAY") and not entorno.get("DISPLAY"):
+            entorno["QT_QPA_PLATFORM"] = "offscreen"
+        r = subprocess.run(["plasma-apply-wallpaperimage", str(ruta)], capture_output=True, text=True, env=entorno)
         ok = r.returncode == 0
     # pantalla de bloqueo
     kw = shutil.which("kwriteconfig6") or shutil.which("kwriteconfig5")

@@ -95,6 +95,24 @@ tema_iconos() {
     echo "$base"
 }
 
+# Las herramientas de Plasma (plasma-apply-*) son programas gráficos: si se lanzan sin pantalla
+# (el temporizador arranca al entrar, a veces antes de que la sesión tenga pantalla) se cierran
+# con un error y KDE enseña «Fallo de servicio». Primero se coge la pantalla de la sesión; si aún
+# no hay, se lanzan sin ventana (offscreen), que para guardar el tema y avisar a Plasma basta.
+plasma_sin_fallos() {
+    if [[ -z "${WAYLAND_DISPLAY:-}" && -z "${DISPLAY:-}" ]]; then
+        local v
+        while IFS= read -r v; do
+            case "$v" in WAYLAND_DISPLAY=*|DISPLAY=*|XDG_SESSION_TYPE=*) export "${v?}" ;; esac
+        done <<< "$(systemctl --user show-environment 2>/dev/null)"
+    fi
+    if [[ -z "${WAYLAND_DISPLAY:-}" && -z "${DISPLAY:-}" ]]; then
+        QT_QPA_PLATFORM=offscreen KDE_DEBUG=1 "$@"
+    else
+        KDE_DEBUG=1 "$@"
+    fi
+}
+
 # Aplica el modo claro u oscuro entero. $2 = «mantener» para no quitar el automático.
 aplicar() {
     local m="$1" mantener="${2:-}" esquema deco
@@ -102,12 +120,12 @@ aplicar() {
     else esquema=AuroraClaro; deco=__aurorae__svg__AuroraClaro; fi
     if [[ "$(actual)" != "$m" || "${FORZAR:-0}" == "1" ]]; then
         if command -v plasma-apply-lookandfeel >/dev/null && \
-           plasma-apply-lookandfeel ${mantener:+-k} -a "org.aurora.$m" >/dev/null 2>&1; then
+           plasma_sin_fallos plasma-apply-lookandfeel ${mantener:+-k} -a "org.aurora.$m" >/dev/null 2>&1; then
             :   # tema global completo (con transición suave)
         else
             # Plan B (Plasma antiguo): por partes
             kwriteconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage "org.aurora.$m"
-            plasma-apply-colorscheme "$esquema" >/dev/null 2>&1 || kwriteconfig6 --file kdeglobals --group General --key ColorScheme "$esquema"
+            plasma_sin_fallos plasma-apply-colorscheme "$esquema" >/dev/null 2>&1 || kwriteconfig6 --file kdeglobals --group General --key ColorScheme "$esquema"
         fi
     fi
     # Lo de abajo solo cambia algo si no está ya bien (se puede repetir sin problema)
