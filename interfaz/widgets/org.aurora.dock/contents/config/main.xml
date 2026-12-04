@@ -10,5 +10,10 @@
     <entry name="tamano" type="Int"><default>52</default></entry>
     <entry name="lupa" type="Bool"><default>true</default></entry>
     <entry name="aumento" type="Double"><default>1.9</default></entry>
+    <!-- modo widgets (Super+W): qué widgets salen y en qué orden (ver ui/catalogo.js) -->
+    <entry name="widgets" type="StringList"><default>reloj,evento,musica,equipo,foco,agua,rapidos</default></entry>
+    <!-- cada cuántos minutos avisa «Beber agua» (0 = nunca) -->
+    <entry name="aguaCada" type="Int"><default>60</default></entry>
+    <entry name="focoMinutos" type="Int"><default>25</default></entry>
   </group>
 </kcfg>

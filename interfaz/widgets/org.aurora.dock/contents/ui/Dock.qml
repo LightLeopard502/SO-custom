@@ -29,6 +29,21 @@ Item {
     readonly property real abajo: 6        // separación del borde de la pantalla
     readonly property real anchoRaya: 13
 
+    // --- modo widgets (Super+W, botón «Widgets» o rueda del ratón): el dock cambia a widgets ---
+    property string modo: "apps"           // "apps" | "widgets"
+    readonly property bool enWidgets: modo === "widgets"
+    property var widgets: []                // ids de los widgets (catalogo.js)
+    property var datos: ({})                // datos de los widgets (los rellena main.qml)
+    property bool editando: false
+    readonly property alias filaWidgets: filaW
+    signal cambiarModo(string modo)
+    signal accionWidget(string wid, string que, string valor)
+    signal abrirWidget(string wid, var item)
+    signal quitarWidget(string wid)
+    signal moverWidget(int desde, int hasta)
+    signal anadirWidget(var item)
+    signal editarWidgets(bool si)
+
     signal clic(int indice, int boton, var item)
     signal clicExtra(string id)
     signal mover(int desde, int hasta)
@@ -49,7 +64,8 @@ Item {
     // (con la lupa el dock crece unos (aumento-1)·base·alcance·base/(base+hueco) px en total; se deja ese
     //  sitio más margen para la etiqueta del primer y el último icono, que sobresale por los lados)
     readonly property real crecimiento: (aumento - 1) * base * alcance * base / (base + hueco)
-    implicitWidth: Math.ceil(anchoBase + crecimiento + 2 * 60)
+    // (en modo widgets la fila es más ancha: se reserva también su sitio + la casilla «Añadir»)
+    implicitWidth: Math.ceil(Math.max(anchoBase + crecimiento + 2 * 60, filaW.implicitWidth + 84 + 2 * 24))
     // alto: cristal + lo que sube el icono con la lupa + la etiqueta (30) + el salto del rebote
     implicitHeight: Math.ceil(alturaCristal + abajo + (maximo - base) + 30 + 6 + base * 0.42 + 8)
 
@@ -150,9 +166,13 @@ Item {
         id: cristal
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom; anchors.bottomMargin: dock.abajo
-        width: fila.width + dock.relleno * 2
-        height: dock.alturaCristal
-        radius: 22
+        width: dock.enWidgets ? filaW.implicitWidth : fila.width + dock.relleno * 2
+        height: dock.enWidgets ? filaW.implicitHeight : dock.alturaCristal
+        radius: dock.enWidgets ? 26 : 22
+        // medido en el vídeo: el cambio de dock dura 0,2 s (50 ms se va uno, 150 ms llega el otro)
+        Behavior on width { enabled: !dock.sinAnimacion; NumberAnimation { duration: 170; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.8, 0.6, 1, 1, 1] } }
+        Behavior on height { enabled: !dock.sinAnimacion; NumberAnimation { duration: 170; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.8, 0.6, 1, 1, 1] } }
+        Behavior on radius { enabled: !dock.sinAnimacion; NumberAnimation { duration: 170 } }
         color: dock.cCristal
         border.color: dock.cBorde; border.width: 1
         // brillo de arriba (como el cristal líquido)
@@ -182,6 +202,8 @@ Item {
         anchors.bottom: parent.bottom
         spacing: dock.hueco
         height: parent.height
+        visible: opacity > 0
+        transform: Translate { id: bajaApps }
 
         Repeater {
             id: repe
@@ -324,10 +346,82 @@ Item {
         }
     }
 
+    // --- widgets ---
+    FilaWidgets {
+        id: filaW
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom; anchors.bottomMargin: dock.abajo
+        width: implicitWidth; height: implicitHeight
+        visible: opacity > 0
+        opacity: 0
+        transform: Translate { id: subeWidgets; y: 94 }
+        lista: dock.widgets
+        datos: dock.datos
+        oscuro: dock.oscuro
+        editando: dock.editando
+        onAccion: (w, q, v) => dock.accionWidget(w, q, v)
+        onAbrir: (w, it) => dock.abrirWidget(w, it)
+        onQuitar: (w) => dock.quitarWidget(w)
+        onMover: (a, b) => dock.moverWidget(a, b)
+        onAnadir: (it) => dock.anadirWidget(it)
+        onEditar: (si) => dock.editarWidgets(si)
+    }
+    readonly property var curvaLlega: [0.05, 0.8, 0.6, 1, 1, 1]
+    states: State {
+        name: "widgets"; when: dock.enWidgets
+        PropertyChanges { fila.opacity: 0; bajaApps.y: 30; filaW.opacity: 1; subeWidgets.y: 0 }
+    }
+    transitions: [
+        Transition {
+            to: "widgets"
+            SequentialAnimation {
+                ParallelAnimation {      // las apps bajan y se van (50 ms)
+                    NumberAnimation { target: bajaApps; property: "y"; duration: 50; easing.type: Easing.InQuad }
+                    NumberAnimation { target: fila; property: "opacity"; duration: 50 }
+                }
+                PropertyAction { target: filaW; property: "opacity" }
+                // los widgets suben 94 px con un frenazo fuerte (150 ms)
+                NumberAnimation { target: subeWidgets; property: "y"; duration: 150; easing.type: Easing.BezierSpline; easing.bezierCurve: dock.curvaLlega }
+            }
+        },
+        Transition {
+            from: "widgets"
+            SequentialAnimation {
+                ParallelAnimation {
+                    NumberAnimation { target: subeWidgets; property: "y"; duration: 50; easing.type: Easing.InQuad }
+                    NumberAnimation { target: filaW; property: "opacity"; duration: 50 }
+                }
+                PropertyAction { target: fila; property: "opacity" }
+                NumberAnimation { target: bajaApps; property: "y"; duration: 150; easing.type: Easing.BezierSpline; easing.bezierCurve: dock.curvaLlega }
+            }
+        }
+    ]
+    onEnWidgetsChanged: { dentro = false; h = 0 }
+
+    // rueda del ratón sobre el dock: hacia arriba = widgets, hacia abajo = apps
+    // (con el touchpad llegan muchos pasos seguidos: se suman y hay una pausa entre cambios)
+    WheelHandler {
+        property real suma: 0
+        property double ultimo: 0
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        enabled: !dock.editando
+        onWheel: (e) => {
+            var ahora = Date.now()
+            if (ahora - ultimo < 450) return
+            suma += e.angleDelta.y
+            if (Math.abs(suma) >= 120) {
+                var nuevo = suma > 0 ? "widgets" : "apps"
+                suma = 0; ultimo = ahora
+                if (nuevo !== dock.modo) dock.cambiarModo(nuevo)
+            }
+        }
+    }
+
     // --- ratón: lupa, clics y arrastrar para reordenar ---
     MouseArea {
         id: raton
         anchors.fill: parent
+        enabled: !dock.enWidgets
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
         // la lupa funciona sobre el cristal y, ya crecida, sobre los iconos grandes
