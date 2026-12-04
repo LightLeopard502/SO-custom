@@ -3,7 +3,7 @@
     "KPlugin": {
         "Id": "org.aurora.separador",
         "Name": "Separador del dock",
-        "Description": "Rayita fina para separar grupos de iconos, como la del Dock del Mac",
+        "Description": "Rayita fina para separar grupos de iconos en el dock",
         "Icon": "distribute-horizontal-x",
         "Category": "Utilities",
         "Authors": [{ "Name": "Aurora" }],

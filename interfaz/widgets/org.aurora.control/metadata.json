@@ -3,7 +3,7 @@
     "KPlugin": {
         "Id": "org.aurora.control",
         "Name": "Centro de control",
-        "Description": "Volumen, brillo, red, Bluetooth, No molestar, música y atajos, como en el Mac",
+        "Description": "Volumen, brillo, red, Bluetooth, No molestar, música y atajos, en un solo panel",
         "Icon": "preferences-system",
         "Category": "System Information",
         "Authors": [{ "Name": "Aurora" }],

@@ -23,6 +23,7 @@ Item {
     readonly property bool conEfectos: GraphicsInfo.api !== GraphicsInfo.Software
     property real base: 52                 // tamaño normal de los iconos
     property real aumento: 1.9             // cuánto crece el icono bajo el ratón (1 = sin lupa). Medido en el vídeo: ~1,9
+    property bool nombres: true            // nombre de la app al pasar el ratón
     property real alcance: 3.6             // a cuántos iconos alrededor llega la lupa (medido: ~3,6)
     readonly property real hueco: 6
     readonly property real relleno: 9      // margen dentro del cristal
@@ -267,7 +268,7 @@ Item {
                 }
                 Etiqueta {
                     texto: model.AppName || model.display || ""
-                    mostrar: dock.cercano === elem.k && !arrastre.activo
+                    mostrar: dock.nombres && dock.cercano === elem.k && !arrastre.activo
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: dibujo.y - height - 6
                 }
@@ -305,7 +306,7 @@ Item {
                 }
                 Etiqueta {
                     texto: ex.modelData.nombre
-                    mostrar: dock.cercano === ex.k
+                    mostrar: dock.nombres && dock.cercano === ex.k
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: dibujoEx.y - height - 6
                 }

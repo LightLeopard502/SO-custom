@@ -390,6 +390,7 @@ modulo_interfaz() {
     _aurora_copiar_dir "$AURORA_SRC/fuentes" /usr/local/share/fonts/aurora
     ejecutar sudo fc-cache -f /usr/local/share/fonts/aurora >/dev/null 2>&1 || true
     _aurora_copiar_dir "$AURORA_SRC/bloqueo" "$AURORA_DST/bloqueo"
+    _aurora_copiar_dir "$AURORA_SRC/edicion" "$AURORA_DST/edicion"
     # fondo dinámico: el paisaje de Aurora en 8 momentos del día (aurora-fondo los va mezclando)
     _aurora_copiar_dir "$AURORA_SRC/fondos/dinamico" "$AURORA_DST/fondo-dinamico"
     # Iconos vectoriales (SVG): nítidos a cualquier tamaño. «AuroraOscuro» = placas oscuras para el modo oscuro
