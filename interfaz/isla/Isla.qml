@@ -132,68 +132,126 @@ Item {
             PathQuad { x: derecha ? 8 : 0; y: 0; controlX: derecha ? 0 : 8; controlY: 0 }
         }
     }
-    // Gota de música: si suena algo mientras se descarga un archivo, la música no desaparece:
-    // se separa de la isla como una gota (con un cuello que se estira y se rompe) y se queda al lado.
+    // La isla se divide como una gota (maqueta 5): con la música en la isla y otra cosa a la vez
+    // (una descarga, una tarea, Auraxia pensando o Foco), esa otra cosa se separa en una burbuja
+    // con un puente líquido que se estira y se rompe; al acabar, vuelve a fundirse con la isla.
     Item {
         id: gotaMusica
-        readonly property bool aparte: isla.estado === "descarga" && !!isla.musica.titulo && !raiz.oculta
+        readonly property string tipo: isla.burbuja || ""
+        property string ultimo: ""
+        onTipoChanged: if (tipo !== "") ultimo = tipo     // al fundirse sigue enseñando lo último
+        readonly property bool aparte: tipo !== "" && raiz.vista === "musica" && !raiz.oculta
         property real sep: aparte ? 1 : 0
         Behavior on sep { NumberAnimation { duration: gotaMusica.aparte ? 720 : 420
             easing.type: gotaMusica.aparte ? Easing.OutBack : Easing.InOutCubic; easing.overshoot: 1.25 } }
         readonly property real lado: 30
         readonly property real borde: pastilla.x + pastilla.width      // borde derecho de la isla
-        readonly property real hueco: 10
+        readonly property real hueco: 12
         visible: sep > 0.005
         anchors.fill: parent
-        // cuello: une la isla y la gota; se adelgaza hasta romperse
+        // la zona del ratón también cubre la burbuja
+        onAparteChanged: pastilla.ponerZona(raiz.t[0], raiz.t[1])
+        // puente líquido: une la isla y la burbuja por el medio; se adelgaza hasta romperse
         Shape {
             id: cuello
-            readonly property real a: gotaMusica.borde - 14
-            readonly property real b: gotaMusica.borde + gotaMusica.hueco * gotaMusica.sep + 14
-            readonly property real fondo: gotaMusica.lado * Math.max(0, 1 - gotaMusica.sep / 0.6)
-            visible: fondo > 0.5
+            readonly property real a: gotaMusica.borde - 10
+            readonly property real b: gotaRect.x + 10
+            readonly property real medio: gotaMusica.lado / 2
+            readonly property real grueso: gotaMusica.lado * 0.62 * Math.max(0, 1 - gotaMusica.sep / 0.7)
+            visible: grueso > 0.6 && b > a
             preferredRendererType: Shape.CurveRenderer
+            opacity: pastilla.opacity
             ShapePath {
                 fillColor: "#000000"; strokeWidth: -1
-                startX: cuello.a; startY: 0
-                PathLine { x: cuello.b; y: 0 }
-                PathLine { x: cuello.b; y: gotaMusica.lado * 0.8 }
-                PathQuad { x: cuello.a; y: gotaMusica.lado * 0.8; controlX: (cuello.a + cuello.b) / 2; controlY: cuello.fondo * 0.8 - 6 }
+                startX: cuello.a; startY: cuello.medio - gotaMusica.lado * 0.42
+                PathQuad { x: cuello.b; y: cuello.medio - gotaMusica.lado * 0.42
+                    controlX: (cuello.a + cuello.b) / 2; controlY: cuello.medio - cuello.grueso / 2 }
+                PathLine { x: cuello.b; y: cuello.medio + gotaMusica.lado * 0.42 }
+                PathQuad { x: cuello.a; y: cuello.medio + gotaMusica.lado * 0.42
+                    controlX: (cuello.a + cuello.b) / 2; controlY: cuello.medio + cuello.grueso / 2 }
             }
         }
-        Oreja { x: gotaRect.x - 8
-            opacity: Math.max(0, Math.min(1, (gotaMusica.sep - 0.35) * 3)) * pastilla.opacity }
-        Oreja { derecha: true; x: gotaRect.x + gotaRect.width
-            opacity: Math.max(0, Math.min(1, (gotaMusica.sep - 0.35) * 3)) * pastilla.opacity }
         Rectangle {
             id: gotaRect
             y: 0
             x: gotaMusica.borde - width + (width + gotaMusica.hueco) * gotaMusica.sep
             width: gotaMusica.lado; height: gotaMusica.lado
-            radius: width / 2; topLeftRadius: 0; topRightRadius: 0
+            radius: width / 2
             color: "#000000"
             opacity: pastilla.opacity
-            // ondas con el color de la portada
-            Row {
-                anchors.centerIn: parent; anchors.verticalCenterOffset: -1; spacing: 2
-                opacity: Math.max(0, (gotaMusica.sep - 0.5) * 2)
-                Repeater {
-                    model: 3
-                    Rectangle {
-                        required property int index
-                        width: 2.5; radius: 1.25; color: raiz.tinteClaro
-                        anchors.verticalCenter: parent.verticalCenter
-                        property real f: 0.4
-                        height: Math.max(3, 12 * f)
-                        SequentialAnimation on f {
-                            running: gotaMusica.visible && !!isla.musica.sonando; loops: Animation.Infinite
-                            NumberAnimation { to: 1; duration: 300 + index * 110; easing.type: Easing.InOutSine }
-                            NumberAnimation { to: 0.25; duration: 360 + index * 80; easing.type: Easing.InOutSine }
+            Item {   // lo que lleva dentro (aparece cuando ya se ha separado)
+                anchors.fill: parent
+                opacity: Math.max(0, (gotaMusica.sep - 0.45) * 2)
+                readonly property string t: gotaMusica.tipo || gotaMusica.ultimo
+                // anillo (descarga y tareas): pista gris y arco de color
+                Shape {
+                    id: anillo
+                    visible: parent.t === "descarga" || parent.t === "progreso"
+                    anchors.centerIn: parent; width: 22; height: 22
+                    preferredRendererType: Shape.CurveRenderer
+                    readonly property real pct: parent.t === "progreso" && isla.progreso.porcentaje >= 0 ? isla.progreso.porcentaje / 100 : -1
+                    ShapePath {
+                        strokeColor: Qt.rgba(1, 1, 1, 0.22); strokeWidth: 2.2; fillColor: "transparent"
+                        PathAngleArc { centerX: 11; centerY: 11; radiusX: 9.5; radiusY: 9.5; startAngle: 0; sweepAngle: 360 }
+                    }
+                    ShapePath {
+                        strokeColor: "#4fd3ff"; strokeWidth: 2.2; fillColor: "transparent"; capStyle: ShapePath.RoundCap
+                        PathAngleArc { centerX: 11; centerY: 11; radiusX: 9.5; radiusY: 9.5; startAngle: -90
+                            sweepAngle: anillo.pct >= 0 ? Math.max(8, 360 * anillo.pct) : 100 }
+                    }
+                    RotationAnimation on rotation { running: anillo.visible && anillo.pct < 0 && gotaMusica.visible
+                        from: 0; to: 360; duration: 1100; loops: Animation.Infinite }
+                }
+                Shape {   // flecha de descarga
+                    visible: parent.t === "descarga"
+                    anchors.centerIn: parent; width: 10; height: 11
+                    preferredRendererType: Shape.CurveRenderer
+                    ShapePath {
+                        strokeColor: "white"; strokeWidth: 1.8; fillColor: "transparent"
+                        capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin
+                        startX: 5; startY: 0.5
+                        PathLine { x: 5; y: 10 }
+                        PathMove { x: 1; y: 6 }
+                        PathLine { x: 5; y: 10 }
+                        PathLine { x: 9; y: 6 }
+                    }
+                }
+                Text {   // porcentaje de la tarea
+                    visible: parent.t === "progreso" && anillo.pct >= 0
+                    anchors.centerIn: parent; color: "white"; font.pixelSize: 8; font.weight: Font.DemiBold
+                    text: Math.round(anillo.pct * 100)
+                }
+                Row {   // Auraxia pensando: tres puntos violetas
+                    visible: parent.t === "ia"
+                    anchors.centerIn: parent; spacing: 2.5
+                    Repeater {
+                        model: 3
+                        Rectangle {
+                            required property int index
+                            width: 4; height: 4; radius: 2; color: "#b69cff"
+                            SequentialAnimation on opacity {
+                                running: gotaMusica.visible; loops: Animation.Infinite
+                                PauseAnimation { duration: index * 160 }
+                                NumberAnimation { to: 0.25; duration: 360; easing.type: Easing.InOutSine }
+                                NumberAnimation { to: 1; duration: 360; easing.type: Easing.InOutSine }
+                            }
                         }
                     }
                 }
+                Item {   // Foco: luna
+                    visible: parent.t === "foco"
+                    anchors.centerIn: parent; width: 14; height: 14
+                    Rectangle { anchors.fill: parent; radius: 7; color: "#b69cff" }
+                    Rectangle { x: 4.5; y: -2; width: 13; height: 13; radius: 6.5; color: "#000000" }
+                }
             }
-            TapHandler { onTapped: isla.accion("abrir-musica") }
+            TapHandler {
+                onTapped: {
+                    var t = gotaMusica.tipo
+                    if (t === "ia") isla.accion("abrir-auraxia")
+                    else if (t === "descarga") isla.accion("carpeta-descargas")
+                }
+            }
         }
     }
 

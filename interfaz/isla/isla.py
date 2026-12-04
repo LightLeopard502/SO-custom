@@ -239,6 +239,7 @@ def main_isla():
         def __init__(self):
             super().__init__()
             self._estado = "reposo"
+            self._burbuja = ""              # lo que va aparte en la gota (con la música en la isla)
             self._musica = {}
             self._aviso = {}
             self._volumen = {"valor": 0, "silencio": False}
@@ -276,6 +277,10 @@ def main_isla():
         @pyqtProperty(str, notify=cambio)
         def estado(self):
             return self._estado
+
+        @pyqtProperty(str, notify=cambio)
+        def burbuja(self):
+            return self._burbuja
 
         @pyqtProperty("QVariantMap", notify=cambio)
         def musica(self):
@@ -467,8 +472,15 @@ def main_isla():
                 nuevo = "musica"
             else:
                 nuevo = "reposo"
-            if nuevo != self._estado:
+            # Con música sonando y otra cosa a la vez (descarga, tarea, Auraxia pensando o Foco),
+            # la isla se queda con la música y la otra cosa sale aparte en una burbuja que se
+            # separa como una gota (y vuelve a fundirse al acabar)
+            burbuja = ""
+            if self.base_musica and nuevo in ("descarga", "progreso", "ia", "foco"):
+                burbuja, nuevo = nuevo, "musica"
+            if nuevo != self._estado or burbuja != self._burbuja:
                 self._estado = nuevo
+                self._burbuja = burbuja
                 self.cambio.emit()
 
         # --- acciones desde QML
