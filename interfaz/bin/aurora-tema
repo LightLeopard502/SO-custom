@@ -126,8 +126,11 @@ aplicar() {
     # «kvantum-dark» = Aurora oscuro. Avisando a las apps, cambia al momento sin cerrarlas.
     local estilo estilo_toca
     estilo="$(kreadconfig6 --file kdeglobals --group KDE --key widgetStyle)"
-    if [[ "$estilo" == kvantum* ]]; then
-        estilo_toca=kvantum; [[ "$m" == "oscuro" ]] && estilo_toca=kvantum-dark
+    if [[ "$estilo" == kvantum* || "$estilo" == aurora* ]]; then
+        # «aurora» = Kvantum + avisos de cristal (si está compilado); si no, Kvantum
+        estilo_toca=kvantum
+        compgen -G "/usr/lib/*/qt6/plugins/styles/libaurora.so" >/dev/null && estilo_toca=aurora
+        [[ "$m" == "oscuro" ]] && estilo_toca="$estilo_toca-dark"
         [[ "$estilo" != "$estilo_toca" ]] && kwriteconfig6 --notify --file kdeglobals --group KDE --key widgetStyle "$estilo_toca"
     fi
     # Bordes de ventana (por si el tema global no los ha cambiado)
