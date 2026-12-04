@@ -84,8 +84,18 @@ Item {
         color: activo ? panel.acento : panel.cApagado
         Behavior on color { ColorAnimation { duration: 180 } }
         Icono { anchors.centerIn: parent; nombre: bi.icono; blanco: bi.activo || panel.oscuro }
-        scale: zi.pressed ? 0.9 : 1
-        Behavior on scale { NumberAnimation { duration: 110 } }
+        // al cambiar, un pequeño rebote (como el «Switch» del vídeo de referencia)
+        property real rebote: 1
+        property bool listo: false
+        Component.onCompleted: listo = true
+        onActivoChanged: if (listo) animRebote.restart()
+        SequentialAnimation { id: animRebote
+            NumberAnimation { target: bi; property: "rebote"; to: 1.12; duration: 140; easing.type: Easing.OutQuad }
+            NumberAnimation { target: bi; property: "rebote"; to: 1; duration: 260; easing.type: Easing.OutBack; easing.overshoot: 2 }
+        }
+        property real hundido: zi.pressed ? 0.9 : 1
+        Behavior on hundido { NumberAnimation { duration: 110 } }
+        scale: hundido * rebote
         MouseArea { id: zi; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: bi.pulsado() }
     }
 
@@ -95,6 +105,8 @@ Item {
         property real valor: 0          // 0..100 (lo que llega del sistema)
         property string icono
         property string iconoCero: icono
+        property bool altavoz: false     // icono de sonido animado (las ondas se apagan al silenciar)
+        property bool mudo: false
         signal mover(int v)
         signal soltar(int v)
         property real local: valor
@@ -113,8 +125,14 @@ Item {
             }
             Icono {
                 x: 8; anchors.verticalCenter: parent.verticalCenter; width: 16; height: 16
+                visible: !sl.altavoz
                 nombre: sl.local <= 0 ? sl.iconoCero : sl.icono; blanco: false
                 opacity: 0.75
+            }
+            Altavoz {
+                x: 8; anchors.verticalCenter: parent.verticalCenter; lado: 16; grosor: 2
+                visible: sl.altavoz; tinta: "#1d1d2b"; opacity: 0.75
+                mudo: sl.mudo || sl.local <= 0; nivel: sl.local
             }
         }
         Timer { id: espera; interval: 1200 }     // tras soltar, no hacer caso a datos viejos un momento
@@ -135,6 +153,7 @@ Item {
         property string icono
         property string nombre
         property bool activo: false
+        property bool tema: false        // en vez del icono, luna/sol que se transforma
         signal pulsado()
         Column {
             anchors.centerIn: parent; spacing: 6
@@ -143,7 +162,9 @@ Item {
                 width: 30; height: 30; radius: 15
                 color: at.activo ? panel.acento : "transparent"
                 Behavior on color { ColorAnimation { duration: 180 } }
-                Icono { anchors.centerIn: parent; width: 20; height: 20; nombre: at.icono; blanco: at.activo || panel.oscuro }
+                Icono { anchors.centerIn: parent; width: 20; height: 20; nombre: at.icono; blanco: at.activo || panel.oscuro; visible: !at.tema }
+                IconoTema { anchors.centerIn: parent; lado: 20; visible: at.tema; sol: !at.activo
+                    tinta: at.activo || panel.oscuro ? "white" : "#1d1d2b" }
             }
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -225,11 +246,14 @@ Item {
                         spacing: 14; opacity: panel.musica.hay ? 1 : 0.4
                         anchors.horizontalCenter: parent.horizontalCenter
                         Repeater {
-                            model: [["anterior", "anterior"], [panel.musica.sonando ? "pausa" : "play", "play"], ["siguiente", "siguiente"]]
+                            model: [["anterior", "anterior"], ["play", "play"], ["siguiente", "siguiente"]]   // fijo: si cambiara, el play/pausa no podría animarse
                             Item {
                                 required property var modelData
                                 width: 22; height: 22
-                                Icono { anchors.centerIn: parent; nombre: parent.modelData[0]; width: parent.modelData[1] === "play" ? 20 : 17; height: width }
+                                Icono { anchors.centerIn: parent; nombre: parent.modelData[0]; width: 17; height: width
+                                        visible: parent.modelData[1] !== "play" }
+                                PlayPausa { anchors.centerIn: parent; lado: 22; visible: parent.modelData[1] === "play"
+                                        sonando: panel.musica.sonando === true; tinta: panel.oscuro ? "white" : "#1d1d2b" }
                                 MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor
                                     onClicked: panel.accion("musica", parent.modelData[1]) }
                             }
@@ -255,7 +279,7 @@ Item {
                     }
                 }
             }
-            Atajo { ident: "tema"; icono: "contraste"; nombre: panel.d.oscuro ? "Oscuro" : "Claro"; activo: panel.d.oscuro === true
+            Atajo { ident: "tema"; icono: "contraste"; tema: true; nombre: panel.d.oscuro ? "Oscuro" : "Claro"; activo: panel.d.oscuro === true
                 onPulsado: panel.accion("tema", "") }
             Atajo { ident: "captura"; icono: "camara"; nombre: "Captura"; onPulsado: panel.accion("captura", "") }
         }
@@ -330,6 +354,7 @@ Item {
             Deslizador {
                 x: 12; y: 26; width: parent.width - 24
                 icono: panel.d.mudo ? "mudo" : "altavoz"; iconoCero: "mudo"
+                altavoz: true; mudo: panel.d.mudo === true
                 valor: panel.d.mudo ? 0 : (panel.d.vol || 0)
                 onMover: (v) => panel.accion("volumen", v); onSoltar: (v) => panel.accion("volumen", v)
             }
