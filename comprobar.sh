@@ -73,7 +73,7 @@ revisar "Isla dinámica en marcha"        pgrep -f aurora/isla/isla.py
 revisar "Lanzador de apps (tecla Super)"    pgrep -f aurora/apps/apps.py
 revisar "Temas Aurora en Preferencias"     test -d /usr/local/share/plasma/look-and-feel/org.aurora.claro
 revisar "Iconos de Aurora en todo el sistema (SVG nítidos)" test -e /usr/local/share/icons/Aurora/scalable/apps/org.kde.dolphin.svg
-revisar "Menús y ventanas con el estilo Aurora (Kvantum)" sh -c "test -d /usr/share/Kvantum/Aurora && grep -qs '^widgetStyle=kvantum' $HOME/.config/kdeglobals $HOME/.config/kdedefaults/kdeglobals"
+revisar "Menús y ventanas con el estilo Aurora (Kvantum)" sh -c "test -d /usr/share/Kvantum/Aurora && grep -qsE '^widgetStyle=(kvantum|aurora)' $HOME/.config/kdeglobals $HOME/.config/kdedefaults/kdeglobals"
 revisar "Textos cortos en los menús («Editar widgets», «Ctrl+V»)" test -f /usr/local/share/locale/es/LC_MESSAGES/.aurora
 revisar "«Preguntar a Auraxia» en el clic derecho de archivos" test -f /usr/local/share/kio/servicemenus/aurora-auraxia.desktop
 revisar "Iconos de Aurora para el modo oscuro" test -e /usr/local/share/icons/AuroraOscuro/scalable/apps/aurora-files.svg

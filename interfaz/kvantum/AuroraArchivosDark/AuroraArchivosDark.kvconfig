@@ -17,7 +17,7 @@ spread_progressbar=true
 composite=true
 menu_shadow_depth=0
 menu_separator_height=11
-tooltip_shadow_depth=10
+tooltip_shadow_depth=0
 splitter_width=1
 scroll_width=10
 scroll_arrows=false
@@ -145,7 +145,7 @@ text.margin.left=6
 text.margin.right=6
 min_width=+2font
 min_height=+0.2font
-frame.expansion=0
+frame.expansion=40
 
 [PanelButtonTool]
 inherits=PanelButtonCommand
@@ -253,6 +253,7 @@ indicator.size=14
 inherits=PanelButtonCommand
 interior.element=tab
 frame.element=tab
+frame.expansion=0
 
 [Tab]
 inherits=PanelButtonCommand
@@ -448,19 +449,19 @@ interior.element=menuitem
 indicator.element=menuitem
 indicator.size=14
 text.normal.color=#efeffb
-text.focus.color=#ffffff
-text.press.color=#ffffff
-text.toggle.color=#ffffff
+text.focus.color=#efeffb
+text.press.color=#efeffb
+text.toggle.color=#efeffb
 text.disabled.color=#5f5e78
 text.margin.top=0
 text.margin.bottom=0
-text.margin.left=3
-text.margin.right=4
+text.margin.left=1
+text.margin.right=2
 text.iconspacing=9
-frame.top=5
-frame.bottom=5
-frame.left=5
-frame.right=5
+frame.top=7
+frame.bottom=7
+frame.left=7
+frame.right=7
 min_height=+0.4font
 frame.expansion=0
 
@@ -511,10 +512,10 @@ text.margin.right=4
 
 [Menu]
 inherits=PanelButtonCommand
-frame.top=4
-frame.bottom=4
-frame.left=4
-frame.right=4
+frame.top=14
+frame.bottom=14
+frame.left=14
+frame.right=14
 frame.element=menu
 interior.element=menu
 text.normal.color=#efeffb

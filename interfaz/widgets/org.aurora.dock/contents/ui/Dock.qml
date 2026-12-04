@@ -95,9 +95,9 @@ Item {
     // sin él, un cristal más tapado. En oscuro, algo más claro y con borde: así no se pierde en negro.
     readonly property bool esmerilado: vidrio.visible
     readonly property color cCristal: esmerilado
-        ? (oscuro ? Qt.rgba(0.16, 0.15, 0.26, 0.34) : Qt.rgba(1, 1, 1, 0.26))
-        : (oscuro ? Qt.rgba(0.22, 0.22, 0.30, 0.62) : Qt.rgba(1, 1, 1, 0.42))
-    readonly property color cBorde: oscuro ? Qt.rgba(1, 1, 1, 0.26) : Qt.rgba(1, 1, 1, 0.70)
+        ? (oscuro ? Qt.rgba(0.08, 0.07, 0.16, 0.08) : Qt.rgba(1, 1, 1, 0.05))     // «más cristal» (4-dic)
+        : (oscuro ? Qt.rgba(0.22, 0.22, 0.30, 0.50) : Qt.rgba(1, 1, 1, 0.34))
+    readonly property color cBorde: oscuro ? Qt.rgba(1, 1, 1, 0.30) : Qt.rgba(1, 1, 1, 0.80)
     readonly property color cPunto: oscuro ? Qt.rgba(1, 1, 1, 0.85) : Qt.rgba(0, 0, 0, 0.62)
 
     // sombra suave (debajo de todo: no oscurece el cristal)
@@ -130,7 +130,7 @@ Item {
             x: { cristal.x; cristal.width; dock.width; return Screen.virtualX - vidrio.mapToGlobal(0, 0).x }
             y: { cristal.y; cristal.height; dock.height; return Screen.virtualY - vidrio.mapToGlobal(0, 0).y }
             layer.enabled: true
-            layer.effect: MultiEffect { blurEnabled: true; blur: 1.0; blurMax: 64; saturation: 0.35 }
+            layer.effect: MultiEffect { blurEnabled: true; blur: 1.0; blurMax: 40; saturation: 0.6; brightness: 0.03 }
         }
         // el fondo cambia poco a poco durante el día (aurora-fondo, cada 10 min)
         Timer {
@@ -158,8 +158,20 @@ Item {
         // brillo de arriba (como el cristal líquido)
         Forma {
             anchors.fill: parent; anchors.margins: 1; radio: parent.radius - 1
-            colores: [Qt.rgba(1, 1, 1, dock.oscuro ? 0.16 : 0.35), Qt.rgba(1, 1, 1, 0)]
-            posiciones: [0, 0.45]
+            // brillo arriba, transparente en medio y un reflejo suave abajo (como un vidrio)
+            colores: [Qt.rgba(1, 1, 1, dock.oscuro ? 0.20 : 0.32), Qt.rgba(1, 1, 1, dock.oscuro ? 0.02 : 0.04), Qt.rgba(1, 1, 1, dock.oscuro ? 0.06 : 0.10)]
+            posiciones: [0, 0.42, 1]
+        }
+        // filo de luz arriba (el canto del cristal)
+        Rectangle {
+            x: parent.radius * 0.5; y: 1; width: parent.width - parent.radius; height: 1
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0) }
+                GradientStop { position: 0.15; color: Qt.rgba(1, 1, 1, dock.oscuro ? 0.45 : 0.75) }
+                GradientStop { position: 0.85; color: Qt.rgba(1, 1, 1, dock.oscuro ? 0.45 : 0.75) }
+                GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0) }
+            }
         }
     }
 

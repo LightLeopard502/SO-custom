@@ -41,6 +41,13 @@ _aurora_estilo_ventanas() {
         # Kvantum solo busca sus temas en /usr/share/Kvantum (o en la carpeta de cada usuario)
         _aurora_copiar_dir "$AURORA_SRC/kvantum/$t" "/usr/share/Kvantum/$t"
     done
+    # Los menús son de cristal: translúcidos y KWin desenfoca lo de detrás. En una máquina virtual
+    # no hay desenfoque (va sin gráfica), así que ahí los menús van macizos para que se lean bien.
+    if systemd-detect-virt --vm --quiet 2>/dev/null; then
+        ejecutar sudo sed -i -e 's/fill="#f9f8fe" fill-opacity="0.76"/fill="#f9f8fe" fill-opacity="1"/g' \
+            -e 's/fill="#22213a" fill-opacity="0.78"/fill="#22213a" fill-opacity="1"/g' /usr/share/Kvantum/Aurora*/*.svg
+    fi
+    _aurora_estilo_propio
     ejecutar sudo install -d -m 0755 /usr/local/share/kio/servicemenus
     ejecutar sudo install -m 0644 "$AURORA_SRC"/servicemenus/*.desktop /usr/local/share/kio/servicemenus/
     # textos cortos («Editar widgets», «Pegar», «Ctrl+V»...): copia aparte, no toca los de Kubuntu
@@ -52,6 +59,37 @@ _aurora_estilo_ventanas() {
             'DPkg::Post-Invoke { "if [ -x /usr/local/bin/aurora-textos ]; then /usr/local/bin/aurora-textos >/dev/null 2>&1 || true; fi"; };' \
             | sudo tee /etc/apt/apt.conf.d/99-aurora-textos >/dev/null
     fi
+}
+
+# Estilo «aurora» (interfaz/estilo): es Kvantum tal cual, más los AVISOS de confirmación como en
+# las maquetas (tarjeta de cristal sin barra de título ni icono, título en negrita y botones en
+# pastilla con el peligroso en rojo suave). Se compila aquí para que encaje con el Qt del sistema.
+# Si no se puede compilar, se sigue usando Kvantum sin más (los temas globales vuelven a kvantum).
+_aurora_estilo_propio() {
+    local arq dir b
+    arq="$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null || echo x86_64-linux-gnu)"
+    dir="/usr/lib/$arq/qt6/plugins/styles"
+    instalar_apt qt6-base-dev libkf6windowsystem-dev cmake g++ make
+    if [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
+        ejecutar "compilar $AURORA_SRC/estilo e instalarlo en $dir/libaurora.so"; return 0
+    fi
+    info "Preparando los avisos de cristal..."
+    b="$(mktemp -d)"
+    if cmake -S "$AURORA_SRC/estilo" -B "$b" -DCMAKE_BUILD_TYPE=Release >>"${REGISTRO:-/dev/null}" 2>&1 && \
+       cmake --build "$b" -j"$(nproc)" >>"${REGISTRO:-/dev/null}" 2>&1 && [[ -f "$b/libaurora.so" ]]; then
+        ejecutar sudo install -D -m 0644 "$b/libaurora.so" "$dir/libaurora.so"
+        ok "Avisos de cristal listos"
+    else
+        aviso "No se pudieron preparar los avisos de cristal; se queda el estilo Kvantum."
+    fi
+    rm -rf "$b"
+    # Pide confirmación antes de mandar algo a la papelera (con el aviso de cristal)
+    _kw --file kiorc --group Confirmations --key ConfirmTrash true
+}
+
+# ¿Está el estilo «aurora»? (si no, se usa kvantum directamente)
+_aurora_hay_estilo() {
+    compgen -G "/usr/lib/*/qt6/plugins/styles/libaurora.so" >/dev/null || [[ "${MODO_SIMULAR:-0}" == "1" ]]
 }
 
 # Iconos de la barra (wifi, sonido, notificaciones, portapapeles...) finos y del color del texto,
@@ -468,6 +506,10 @@ FIN
     _kw --file kwinrc --group Plugins --key fadeEnabled false
     _kw --file kwinrc --group Plugins --key dimscreenEnabled true
     _kw --file kwinrc --group Effect-magiclamp --key AnimationDuration 300
+    # ventanitas de la barra (Centro de control, calendario...): entran y salen rápido, como los
+    # paneles del vídeo de referencia (0,15 s al abrir, 0,13 s al cerrar)
+    _kw --file kwinrc --group Effect-slidingpopups --key SlideInTime 150
+    _kw --file kwinrc --group Effect-slidingpopups --key SlideOutTime 130
     # Arrastrar una ventana al borde la coloca en media pantalla / maximiza (como Windows)
     _kw --file kwinrc --group Windows --key ElectricBorderMaximize true
     _kw --file kwinrc --group Windows --key ElectricBorderTiling true
@@ -502,6 +544,8 @@ FIN
         # pantalla de apagar / reiniciar / cerrar sesión de Aurora (la misma en claro y oscuro)
         ejecutar sudo cp -r "$AURORA_SRC/temas-globales/comun/logout" "/usr/local/share/plasma/look-and-feel/org.aurora.$tg/contents/logout"
         ejecutar sudo sed -i "s/^library=.*/library=$motor_bordes/" "/usr/local/share/plasma/look-and-feel/org.aurora.$tg/contents/defaults"
+        # sin el estilo «aurora» compilado, los temas globales usan Kvantum directamente
+        _aurora_hay_estilo || ejecutar sudo sed -i "s/^widgetStyle=aurora/widgetStyle=kvantum/" "/usr/local/share/plasma/look-and-feel/org.aurora.$tg/contents/defaults"
     done
     _kw --file kcminputrc --group Mouse --key cursorTheme "AuroraCursor"
     _kw --file kcminputrc --group Mouse --key cursorSize 24
@@ -525,10 +569,12 @@ FIN
         if [[ -d /usr/share/Kvantum/AuroraArchivos ]] || [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
             _kw --file "$HOME/.config/Kvantum/kvantum.kvconfig" --group Applications --key AuroraArchivos "dolphin"
         fi
+        local estilo=kvantum
+        _aurora_hay_estilo && estilo=aurora
         if /usr/local/bin/aurora-tema estado 2>/dev/null | grep -q "^Ahora: oscuro"; then
-            _kw --file kdeglobals --group KDE --key widgetStyle "kvantum-dark"
+            _kw --file kdeglobals --group KDE --key widgetStyle "$estilo-dark"
         else
-            _kw --file kdeglobals --group KDE --key widgetStyle "kvantum"
+            _kw --file kdeglobals --group KDE --key widgetStyle "$estilo"
         fi
     fi
     systemd-detect-virt --vm --quiet 2>/dev/null || _kw --file breezerc --group Style --key MenuOpacity 82

@@ -9,9 +9,10 @@ Rectangle {
     property bool principal: false
     property bool ocupado: false
     signal pulsado()
-    implicitWidth: fila.implicitWidth + 26
+    implicitWidth: fila.implicitWidth + 30
     width: implicitWidth
-    height: 30; radius: 8
+    height: 30; radius: height / 2     // en pastilla, como los botones de los avisos de cristal
+    implicitHeight: 30
     anchors.verticalCenter: parent && parent.height > 0 ? parent.verticalCenter : undefined
     color: principal ? (zona.pressed ? Qt.darker(Estilo.acento, 1.15) : Estilo.acento)
                      : (zona.containsMouse ? (Estilo.oscuro ? Qt.rgba(1, 1, 1, 0.15) : Qt.rgba(0.08, 0.08, 0.16, 0.11))

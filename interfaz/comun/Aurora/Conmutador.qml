@@ -5,34 +5,33 @@ Item {
     id: sw
     property bool activo: false
     signal cambiar(bool v)
-    // la bola se estira mientras cruza y se encoge al llegar (vídeo de referencia «Switch»)
-    property real estira: 0
+    // cristal líquido (4-dic): mientras cruza, la bola se vuelve una lupa de cristal y al llegar se asienta
+    property real vidrio: 0
     property real pos: activo ? 1 : 0
-    Behavior on pos { NumberAnimation { duration: 260; easing.type: Easing.InOutQuad } }
+    Behavior on pos { NumberAnimation { duration: 320; easing.type: Easing.InOutCubic } }
     property bool listo: false
     Component.onCompleted: listo = true
-    onActivoChanged: if (listo) animEstira.restart()
-    SequentialAnimation { id: animEstira
-        NumberAnimation { target: sw; property: "estira"; to: 1; duration: 110; easing.type: Easing.OutQuad }
-        NumberAnimation { target: sw; property: "estira"; to: 0; duration: 190; easing.type: Easing.InOutQuad }
+    onActivoChanged: if (listo) animVidrio.restart()
+    SequentialAnimation { id: animVidrio
+        NumberAnimation { target: sw; property: "vidrio"; to: 1; duration: 130; easing.type: Easing.OutQuad }
+        PauseAnimation { duration: 60 }
+        NumberAnimation { target: sw; property: "vidrio"; to: 0; duration: 220; easing.type: Easing.InOutQuad }
     }
     width: 42; height: 25
     Rectangle {
         anchors.fill: parent; radius: height / 2
-        color: sw.activo ? Estilo.acento : Estilo.apagado
-        border.color: sw.activo ? "transparent" : Estilo.borde
-        Behavior on color { ColorAnimation { duration: Estilo.normal } }
+        color: Estilo.apagado
+        border.color: sw.pos > 0.99 ? "transparent" : Estilo.borde
     }
-    Rectangle {
-        width: (sw.height - 4) * (1 + 0.42 * sw.estira); height: sw.height - 4; radius: height / 2
-        y: 2; x: Math.min(2 + (sw.width - sw.height) * sw.pos, sw.width - 2 - width)
-        color: "white"
-        border.color: Qt.rgba(0, 0, 0, 0.06)
-        Rectangle {   // sombra suave
-            z: -1; anchors.centerIn: parent; anchors.verticalCenterOffset: 1
-            width: parent.width + 1; height: parent.height + 1; radius: height / 2
-            color: Qt.rgba(0, 0, 0, 0.12)
-        }
+    Rectangle {    // el color avanza con la bola (bajo el cristal se ve a medio llenar)
+        height: parent.height; radius: height / 2
+        width: sw.height + (sw.width - sw.height) * sw.pos
+        color: Estilo.acento; opacity: Math.min(1, sw.pos * 4)
+    }
+    BolaCristal {
+        lado: sw.height - 4; vidrio: sw.vidrio
+        cx: 2 + (sw.height - 4) / 2 + (sw.width - sw.height) * sw.pos
+        cy: sw.height / 2
     }
     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: sw.cambiar(!sw.activo) }
 }

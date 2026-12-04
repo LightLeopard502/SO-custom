@@ -754,6 +754,10 @@ def principal(oculto, primera=""):
     motor = QQmlApplicationEngine()
     iconos = Iconos()       # guardado en una variable: si Python lo borra, los iconos no salen
     motor.addImageProvider("icono", iconos)
+    for comun in (Path("/usr/local/share/aurora/comun"), DIR.parent / "comun"):
+        if (comun / "Aurora" / "qmldir").is_file():
+            motor.addImportPath(str(comun))
+            break
     motor.rootContext().setContextProperty("lanzador", lanzador)
     motor.load(QUrl.fromLocalFile(str(DIR / ("AppsWayland.qml" if wayland else "AppsX11.qml"))))
     if not motor.rootObjects():
