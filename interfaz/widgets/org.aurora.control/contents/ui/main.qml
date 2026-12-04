@@ -43,6 +43,11 @@ PlasmoidItem {
         Panel {
             id: panel
             anchors.fill: parent
+            // al abrirse, el contenido sale al 98 % y se asienta en 0,14 s (vídeo de referencia)
+            transformOrigin: Item.Top
+            scale: root.expanded ? 1 : 0.98
+            Behavior on scale { NumberAnimation { duration: root.expanded ? 140 : 0
+                easing.type: Easing.BezierSpline; easing.bezierCurve: [0.15, 0.5, 0.6, 1, 1, 1] } }
             datos: root.datos
             oscuro: root.oscuro
             acento: Kirigami.Theme.highlightColor

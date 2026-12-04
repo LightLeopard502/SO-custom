@@ -468,6 +468,10 @@ FIN
     _kw --file kwinrc --group Plugins --key fadeEnabled false
     _kw --file kwinrc --group Plugins --key dimscreenEnabled true
     _kw --file kwinrc --group Effect-magiclamp --key AnimationDuration 300
+    # ventanitas de la barra (Centro de control, calendario...): entran y salen rápido, como los
+    # paneles del vídeo de referencia (0,15 s al abrir, 0,13 s al cerrar)
+    _kw --file kwinrc --group Effect-slidingpopups --key SlideInTime 150
+    _kw --file kwinrc --group Effect-slidingpopups --key SlideOutTime 130
     # Arrastrar una ventana al borde la coloca en media pantalla / maximiza (como Windows)
     _kw --file kwinrc --group Windows --key ElectricBorderMaximize true
     _kw --file kwinrc --group Windows --key ElectricBorderTiling true

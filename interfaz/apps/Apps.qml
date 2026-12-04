@@ -624,11 +624,14 @@ Item {
             height: cabecera.height + (cuerpo.visible ? cuerpo.height + 1 : 0)
             anchors.horizontalCenter: parent.horizontalCenter
             y: Math.round(raiz.height * 0.2)
+            // como los paneles del vídeo de referencia: sale de golpe al 98 % y se asienta en 0,14 s;
+            // al cerrar se desvanece en 0,13 s
             opacity: raiz.abierto ? 1 : 0
-            scale: raiz.abierto ? 1 : 0.96
+            scale: raiz.abierto ? 1 : 0.98
             transformOrigin: Item.Top
-            Behavior on opacity { Suave { duration: raiz.abierto ? 160 : 120 } }
-            Behavior on scale { Muelle { duration: 300 } }
+            Behavior on opacity { NumberAnimation { duration: raiz.abierto ? 16 : 130; easing.type: Easing.OutQuad } }
+            Behavior on scale { NumberAnimation { duration: raiz.abierto ? 140 : 130
+                easing.type: Easing.BezierSpline; easing.bezierCurve: [0.15, 0.5, 0.6, 1, 1, 1] } }
             Behavior on height { Suave { duration: 220 } }
 
             RectangularShadow {
