@@ -245,6 +245,10 @@ _aurora_arranque() {
         ejecutar sudo install -m 0755 "$src/grub/aurora-grub" /usr/local/bin/aurora-grub
         ejecutar sudo /usr/local/bin/aurora-grub instalar \
             || aviso "No se pudo poner el menú de arranque de Aurora; se queda el de antes."
+        # al arrancar revisa que el tema sea de la resolución con la que arranca de verdad el PC
+        ejecutar sudo install -m 0644 "$src/grub/aurora-grub.service" /etc/systemd/system/aurora-grub.service
+        ejecutar sudo systemctl daemon-reload
+        ejecutar sudo systemctl enable aurora-grub.service >/dev/null 2>&1 || true
     else
         saltado "Menú de arranque: este equipo no arranca con GRUB"
     fi

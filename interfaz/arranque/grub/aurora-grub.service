@@ -1,0 +1,12 @@
+[Unit]
+Description=Aurora: menú de arranque a la resolución con la que arranca de verdad este PC
+After=local-fs.target
+ConditionPathExists=/etc/default/grub.d/99-aurora.cfg
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/aurora-grub revisar
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

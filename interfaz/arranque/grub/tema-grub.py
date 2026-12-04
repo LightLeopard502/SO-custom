@@ -83,6 +83,7 @@ def main():
     ap.add_argument("--pie", required=True)
     ap.add_argument("--fondo", default=str(AQUI / "fondo-base.jpg"))
     ap.add_argument("--sora", default="")
+    ap.add_argument("--entradas", type=int, default=4)   # opciones del menú (la tarjeta mide justo eso)
     a = ap.parse_args()
 
     app = QGuiApplication(["tema-grub", "-platform", "offscreen"])  # noqa: F841 (tiene que seguir viva)
@@ -101,7 +102,8 @@ def main():
                 break
 
     # medidas (las de la maqueta aprobada, en una pantalla de 1080)
-    marca_alto, hueco, item, relleno, n_items = 77, 56, 60, 12, 4
+    marca_alto, hueco, item, relleno = 77, 56, 60, 12
+    n_items = max(2, min(6, a.entradas))
     lista_alto = relleno * 2 + item * n_items
     arriba = 540 - (marca_alto + hueco + lista_alto) / 2
     marca_y = arriba + marca_alto / 2
