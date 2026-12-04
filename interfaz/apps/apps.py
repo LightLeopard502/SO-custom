@@ -476,6 +476,7 @@ def principal(oculto, primera=""):
         cambioPortapapeles = pyqtSignal()
         abrir = pyqtSignal(str, int)      # modo («apps» o «buscar»), pestaña
         cerrar = pyqtSignal()
+        escribir = pyqtSignal(str)        # texto tecleado en el escritorio
 
         def __init__(self):
             super().__init__()
@@ -583,6 +584,17 @@ def principal(oculto, primera=""):
         @pyqtSlot(int)
         def buscadorEn(self, pestana):
             self._alternar("buscar", pestana)
+
+        @pyqtSlot(str)
+        def buscadorCon(self, texto):
+            """Abre el Buscador (si no lo estaba) con ese texto ya escrito."""
+            if not (self._visible and self._modo == "buscar"):
+                if not self._visible:
+                    self._preparar()
+                self._modo = "buscar"
+                self.abrir.emit("buscar", 0)
+            if texto:
+                self.escribir.emit(texto)
 
         @pyqtSlot()
         def alternarSiVisible(self):
@@ -768,6 +780,42 @@ def principal(oculto, primera=""):
     bus = QDBusConnection.sessionBus()
     if bus.registerService("org.aurora.Apps"):
         bus.registerObject("/Apps", lanzador, QDBusConnection.RegisterOption.ExportAllSlots)
+
+    # Al escribir en el escritorio sin nada seleccionado, Plasma manda el texto a KRunner
+    # (org.kde.krunner). Aurora se queda ese nombre para que salga su Buscador; Alt+Espacio,
+    # que arranca KRunner, también acaba aquí (KRunner ve el nombre ocupado y nos lo pasa).
+    @pyqtClassInfo("D-Bus Interface", "org.freedesktop.Application")
+    class EnVezDeKRunner(QObject):
+        @pyqtSlot("QVariantMap")
+        def Activate(self, datos):
+            lanzador.buscadorCon("")
+
+        @pyqtSlot(str, "QVariantList", "QVariantMap")
+        def ActivateAction(self, accion, args, datos):
+            texto = str(args[0]) if args else ""
+            lanzador.buscadorCon(texto if accion in ("Query", "RunClipboard") else "")
+
+        @pyqtSlot("QStringList", "QVariantMap")
+        def Open(self, uris, datos):
+            lanzador.buscadorCon("")
+
+    en_vez_de_krunner = EnVezDeKRunner(app)
+    intentos = [0]
+
+    def quedarse_krunner():
+        if bus.registerService("org.kde.krunner"):
+            bus.registerObject("/org/kde/krunner", en_vez_de_krunner,
+                               QDBusConnection.RegisterOption.ExportAllSlots)
+            return
+        # KRunner ya estaba en marcha: se le cierra y se vuelve a probar
+        subprocess.run(["qdbus6", "org.kde.krunner", "/MainApplication", "quit"],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+        intentos[0] += 1
+        if intentos[0] < 6:
+            QTimer.singleShot(1500, quedarse_krunner)
+
+    if os.environ.get("AURORA_KRUNNER", "1") != "0":
+        quedarse_krunner()
 
     # ...o por el comando «aurora-apps»
     QLocalServer.removeServer(NOMBRE_SOCKET)

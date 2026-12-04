@@ -71,6 +71,7 @@ Item {
         target: lanzador
         function onAbrir(m, pestana) { raiz.abrir(m, pestana) }
         function onCerrar() { raiz.cerrar() }
+        function onEscribir(t) { buscador.escribir(t) }
     }
 
     // icono de trazo fino (dibujado: siempre nítido y del color que toque)
@@ -501,6 +502,8 @@ Item {
             lanzador.buscarArchivos("")
         }
         function enfocar() { entrada.forceActiveFocus() }
+        // lo que se escribe en el escritorio sin nada seleccionado llega aquí
+        function escribir(t) { entrada.text = t; entrada.cursorPosition = t.length; entrada.forceActiveFocus() }
         function ponerPestana(p) {
             pestana = (pestana === p && p !== 0) ? 0 : p
             seleccion = 0
