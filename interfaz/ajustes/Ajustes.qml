@@ -219,9 +219,9 @@ Window {
             readonly property bool sinGrafica: GraphicsInfo.api === GraphicsInfo.Software
             Item {
                 id: pastillaCab
-                x: Math.max(16, (parent.width - Math.min(720, parent.width - 64)) / 2 - 8)
+                x: Math.round((parent.width - width) / 2)   // centrada, como en la maqueta
                 y: 11; height: 42
-                width: filaCab.implicitWidth + 20
+                width: filaCab.implicitWidth + 14
                 // lo que hay debajo (la página), desenfocado y recortado con la forma de la pastilla
                 RectangularShadow {   // sombra suave para que flote
                     anchors.fill: parent; radius: height / 2; visible: !cabecera.sinGrafica
@@ -260,6 +260,8 @@ Window {
                         Rectangle {
                             required property var modelData
                             required property int index
+                            // «adelante» solo aparece cuando hay a dónde ir (como en la maqueta: solo «atrás»)
+                            visible: index === 0 || modelData.ok
                             width: 30; height: 30; radius: 15; anchors.verticalCenter: parent.verticalCenter
                             color: zonaN.containsMouse && modelData.ok ? Estilo.hover : "transparent"
                             Icono { anchors.centerIn: parent; nombre: modelData.n; lado: 16; color: Estilo.texto
@@ -274,7 +276,20 @@ Window {
                         text: ventana.info(ventana.actual).titulo
                         font.family: "Sora"; font.weight: Font.DemiBold; font.pixelSize: 17
                     }
-                    Item { width: 8; height: 1 }
+                    Item { width: 14; height: 1 }
+                    // buscador dentro de la pastilla: escribe en el mismo buscador de la barra lateral
+                    Campo {
+                        id: buscaCab
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 196; height: 30; radius: 15
+                        color: Estilo.oscuro ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0.55, 0.36, 1, 0.08)
+                        icono: "buscar"; pista: "Buscar ajuste"
+                        onTextoChanged: if (buscador.texto !== texto) buscador.texto = texto
+                        onAceptar: if (resultados.count > 0) { ventana.ir(resultados.itemAt(0).idPag); texto = "" }
+                        Keys.onEscapePressed: texto = ""
+                        Connections { target: buscador; function onTextoChanged() { if (buscaCab.texto !== buscador.texto) buscaCab.texto = buscador.texto } }
+                    }
+                    Item { width: 0; height: 1 }
                 }
             }
         }

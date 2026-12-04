@@ -156,62 +156,64 @@ Item {
         // Lupa de cristal: aparece en el borde del relleno mientras arrastras
         property real lupa: 0
         Behavior on lupa { NumberAnimation { duration: sl.arrastrando ? 180 : 320; easing.type: sl.arrastrando ? Easing.OutQuad : Easing.OutBack } }
+        // Igual que la maqueta: una cápsula de cristal más alta que la pista, con la bola blanca
+        // (el final del relleno, aumentado) a la izquierda, la pista clarita a la derecha y el
+        // borde que separa los colores: azul por la izquierda y naranja por la derecha.
         Item {
             id: lente
             readonly property real fin: Math.max(pista.height, pista.width * sl.local / 100)
-            readonly property bool sinGrafica: GraphicsInfo.api === GraphicsInfo.Software
-            readonly property real aumento: 1.5
+            readonly property real alto: sl.height * 1.55
+            readonly property real bola: alto - 6
             visible: sl.lupa > 0.01
-            width: 70 * (0.6 + 0.4 * sl.lupa); height: 44 * (0.6 + 0.4 * sl.lupa)
-            x: Math.max(0, Math.min(sl.width - width, fin - width / 2 - 4))
+            width: alto * 1.75 * (0.7 + 0.3 * sl.lupa); height: alto * (0.7 + 0.3 * sl.lupa)
+            // el borde derecho de la bola queda justo donde acaba el relleno
+            x: Math.max(-4, Math.min(sl.width - width + 4, fin - bola - 3))
             anchors.verticalCenter: parent.verticalCenter
             opacity: Math.min(1, sl.lupa * 1.4)
-            // sombra suave solo por fuera (por dentro se ve lo de debajo)
-            MultiEffect {
-                anchors.fill: parent; visible: !lente.sinGrafica
-                source: formaLente; shadowEnabled: true; shadowColor: Qt.rgba(0, 0, 0, 0.35); shadowBlur: 0.5
-                shadowVerticalOffset: 3; maskEnabled: true; maskSource: formaLente; maskInverted: true
-                maskThresholdMin: 0.5; maskSpreadAtMin: 0.5
+            RectangularShadow {   // sombra suave debajo
+                anchors.fill: parent; radius: height / 2
+                blur: 14; offset.y: 4; spread: -3
+                color: Qt.rgba(0.1, 0.05, 0.3, panel.oscuro ? 0.5 : 0.22)
             }
-            // lo que hay debajo, aumentado (como una lupa de verdad), recortado con la forma de la lente
-            Item {
-                id: aumentado
-                anchors.fill: parent; visible: false; layer.enabled: !lente.sinGrafica
-                ShaderEffectSource {
-                    sourceItem: pista; live: true; hideSource: false
-                    width: pista.width * lente.aumento; height: pista.height * lente.aumento
-                    x: lente.width / 2 - (lente.x + lente.width / 2) * lente.aumento
-                    y: (lente.height - height) / 2
+            Rectangle {   // borde: azul a la izquierda, blanco arriba y abajo, naranja a la derecha
+                anchors.fill: parent; radius: height / 2; antialiasing: true
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: "#7EA6FF" }
+                    GradientStop { position: 0.16; color: panel.oscuro ? Qt.rgba(1, 1, 1, 0.55) : "white" }
+                    GradientStop { position: 0.84; color: panel.oscuro ? Qt.rgba(1, 1, 1, 0.55) : "white" }
+                    GradientStop { position: 1.0; color: "#FFA36B" }
                 }
             }
-            Rectangle { id: formaLente; anchors.fill: parent; radius: height / 2; visible: false; layer.enabled: !lente.sinGrafica }
-            MultiEffect {
-                anchors.fill: parent; visible: !lente.sinGrafica
-                source: aumentado; maskEnabled: true; maskSource: formaLente; autoPaddingEnabled: false
-                maskThresholdMin: 0.5; maskSpreadAtMin: 0.5
-            }
-            Rectangle {   // cuerpo de cristal
-                anchors.fill: parent; radius: height / 2; antialiasing: true
-                color: Qt.rgba(1, 1, 1, lente.sinGrafica ? (panel.oscuro ? 0.16 : 0.32) : 0.06)
-            }
-            // borde que separa un poco los colores (azul a un lado, naranja al otro)
-            Rectangle { anchors.fill: parent; anchors.leftMargin: -1; anchors.rightMargin: 1; radius: height / 2
-                color: "transparent"; border.width: 1.6; border.color: Qt.rgba(1, 0.52, 0.2, 0.55) }
-            Rectangle { anchors.fill: parent; anchors.leftMargin: 1; anchors.rightMargin: -1; radius: height / 2
-                color: "transparent"; border.width: 1.6; border.color: Qt.rgba(0.24, 0.52, 1, 0.55) }
-            Rectangle { anchors.fill: parent; radius: height / 2; color: "transparent"
-                border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.95) }
-            Rectangle {   // brillo arriba
-                x: parent.height * 0.3; width: parent.width - 2 * x; y: 2; height: parent.height * 0.34
-                radius: height / 2
-                gradient: Gradient {
-                    GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0.75) }
-                    GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0) }
+            Rectangle {   // interior de cristal: la pista vista a través de la lupa
+                id: dentro
+                anchors.fill: parent; anchors.margins: 2.2; radius: height / 2; antialiasing: true
+                clip: true
+                color: panel.oscuro ? "#3A3852" : "#EEEDF3"
+                Rectangle {   // brillo de arriba
+                    x: parent.height * 0.4; width: parent.width - 2 * x; y: 1; height: parent.height * 0.3
+                    radius: height / 2
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: Qt.rgba(1, 1, 1, panel.oscuro ? 0.22 : 0.9) }
+                        GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0) }
+                    }
+                }
+                RectangularShadow {   // sombrita de la bola sobre la pista
+                    x: bolaL.x + 2; y: bolaL.y + 1; width: bolaL.width; height: bolaL.height; radius: width / 2
+                    blur: 6; color: Qt.rgba(0.1, 0.05, 0.3, panel.oscuro ? 0.45 : 0.16)
+                }
+                Rectangle {   // la bola blanca (el final del relleno, más grande)
+                    id: bolaL
+                    x: 1; anchors.verticalCenter: parent.verticalCenter
+                    width: lente.bola * (0.7 + 0.3 * sl.lupa) - 4; height: width; radius: width / 2
+                    antialiasing: true
+                    color: panel.oscuro ? "#F2F2FA" : "white"
+                    border.width: 1; border.color: Qt.rgba(0.1, 0.08, 0.3, 0.06)
                 }
             }
             Rectangle {   // reflejo abajo
-                x: parent.height * 0.38; width: parent.width - 2 * x; height: 1.4; y: parent.height - 4
-                radius: 1; color: Qt.rgba(1, 1, 1, 0.6)
+                x: parent.height * 0.6; width: parent.width - 2 * x; height: 1.2; y: parent.height - 3.5
+                radius: 1; color: Qt.rgba(1, 1, 1, panel.oscuro ? 0.35 : 0.8)
             }
         }
         Timer { id: espera; interval: 1200 }     // tras soltar, no hacer caso a datos viejos un momento

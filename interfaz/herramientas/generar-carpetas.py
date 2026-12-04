@@ -17,6 +17,7 @@ ICONOS = Path(__file__).resolve().parent.parent / "iconos"
 # Dibujos de línea (24x24) compartidos por las carpetas y la barra lateral
 GLIFOS = {
     "documentos": '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+    "comprimir": '<path d="M12 4v10M8 10.5 12 14.5l4-4M5 19h14"/>',
     "descargas": '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v8M8.5 12.5 12 16l3.5-3.5"/>',
     "imagenes": '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-9 8.5"/>',
     "musica": '<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
@@ -140,7 +141,9 @@ ACCIONES = {
     "go-previous": "atras", "go-next": "adelante", "go-up": "arriba", "go-home": "casa",
     "view-list-details": "lista", "view-list-tree": "tabla", "view-split-left-right": "dividir",
     "view-filter": "filtro", "document-share": "compartir",
-    "emblem-shared-symbolic": "compartir", "tag": "etiqueta", "tag-symbolic": "etiqueta",
+    "emblem-shared-symbolic": "compartir",
+    "archive-insert": "comprimir", "archive-insert-directory": "comprimir",
+    "user-trash": "papelera", "edit-trash": "papelera", "trash": "papelera", "tag": "etiqueta", "tag-symbolic": "etiqueta",
 }
 
 

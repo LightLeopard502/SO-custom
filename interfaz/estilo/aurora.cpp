@@ -17,7 +17,10 @@
 #include <QGridLayout>
 #include <QLayout>
 #include <QListWidget>
+#include <QIcon>
+#include <QMenu>
 #include <QMouseEvent>
+#include <QStyleOptionMenuItem>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPointer>
@@ -85,6 +88,14 @@ bool esPeligro(const QString &t)
     static const QRegularExpression rx(QStringLiteral("papelera|eliminar|borrar|vaciar|descartar|trash|delete|discard"),
                                        QRegularExpression::CaseInsensitiveOption);
     return rx.match(t).hasMatch();
+}
+
+bool esPeligroMenu(const QString &t)
+{
+    // solo las opciones que borran: «Mover a la papelera», «Eliminar», «Borrar», «Vaciar papelera»
+    static const QRegularExpression rx(QStringLiteral("^(&?mover a la papelera|&?tirar a la papelera|&?eliminar|&?borrar|&?vaciar (la )?papelera|move to trash|delete|empty trash)"),
+                                       QRegularExpression::CaseInsensitiveOption);
+    return rx.match(t.section(QLatin1Char('\t'), 0, 0).trimmed()).hasMatch();
 }
 
 // Saca el título (en negrita) y el texto de debajo a partir del mensaje original.
@@ -230,6 +241,46 @@ public:
         if (ce == CE_PushButton && w && w->property("auroraBoton").toBool()) {
             pintarBoton(static_cast<const QStyleOptionButton *>(opt), p, w);
             return;
+        }
+        // en los menús, la opción peligrosa («Mover a la papelera», «Eliminar»...) en rojo, como en la maqueta
+        if (ce == CE_MenuItem && w && qobject_cast<const QMenu *>(w)) {
+            if (auto *mi = qstyleoption_cast<const QStyleOptionMenuItem *>(opt);
+                mi && mi->menuItemType == QStyleOptionMenuItem::Normal && (mi->state & State_Enabled) && esPeligroMenu(mi->text)) {
+                // Kvantum coge el color del texto de su tema (no de la paleta), así que se pinta la
+                // opción sin el texto y luego el texto aparte, en rojo
+                const QColor rojo = oscuro(w) ? QColor(0xff, 0x8f, 0x99) : QColor(0xd3, 0x2a, 0x3c);
+                const QString atajo = mi->text.contains(QLatin1Char('\t')) ? mi->text.mid(mi->text.indexOf(QLatin1Char('\t'))) : QString();
+                QStyleOptionMenuItem sinTexto(*mi);
+                sinTexto.text = atajo.isEmpty() ? QStringLiteral(" ") : QStringLiteral(" ") + atajo;
+                sinTexto.icon = QIcon();   // el icono también va en rojo (va con el texto)
+                QProxyStyle::drawControl(ce, &sinTexto, p, w);
+                // solo letras: la opción sin marcar (sin fondo) con texto, menos la misma sin texto
+                const qreal dpr = p->device() ? p->device()->devicePixelRatioF() : 1.0;
+                const QRect r = mi->rect;
+                auto pintar = [&](const QStyleOptionMenuItem &x) {
+                    QImage im((r.size() * dpr), QImage::Format_ARGB32_Premultiplied);
+                    im.setDevicePixelRatio(dpr);
+                    im.fill(Qt::transparent);
+                    QPainter q(&im);
+                    QStyleOptionMenuItem y(x);
+                    y.rect = QRect(QPoint(0, 0), r.size());
+                    y.state &= ~(State_Selected | State_Sunken | State_MouseOver);
+                    QProxyStyle::drawControl(ce, &y, &q, w);
+                    q.end();
+                    return im;
+                };
+                QImage con = pintar(*mi), sin = pintar(sinTexto);
+                for (int yy = 0; yy < con.height(); ++yy) {
+                    auto *a = reinterpret_cast<QRgb *>(con.scanLine(yy));
+                    const auto *b = reinterpret_cast<const QRgb *>(sin.constScanLine(yy));
+                    for (int xx = 0; xx < con.width(); ++xx) {
+                        const int al = qMax(0, qAlpha(a[xx]) - qAlpha(b[xx]));
+                        a[xx] = qPremultiply(qRgba(rojo.red(), rojo.green(), rojo.blue(), al));
+                    }
+                }
+                p->drawImage(r.topLeft(), con);
+                return;
+            }
         }
         QProxyStyle::drawControl(ce, opt, p, w);
     }
