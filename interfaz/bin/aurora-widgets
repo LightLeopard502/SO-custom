@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""aurora-widgets — datos de los widgets del dock de Aurora (modo widgets, Super+W).
+
+  aurora-widgets evento            -> próximo evento de tu Google Calendar (el de la isla) en JSON
+  aurora-widgets agua              -> vasos de agua de hoy {vasos, meta, proximo}
+  aurora-widgets agua mas          -> suma un vaso
+  aurora-widgets agua menos        -> quita un vaso
+  aurora-widgets agua posponer MIN -> el próximo aviso, dentro de MIN minutos
+  aurora-widgets agua meta N       -> cuántos vasos al día (de serie, 8)
+  aurora-widgets movil             -> batería y nombre de tu móvil (KDE Connect)
+  aurora-widgets juego             -> si el modo juego está activo
+
+Todo es local: nada sale del PC salvo la descarga del calendario que ya hace la isla.
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+HOME = Path.home()
+ESTADO = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local" / "state")) / "aurora"
+CACHE = Path(os.environ.get("XDG_CACHE_HOME", HOME / ".cache")) / "aurora"
+CONF_ISLA = HOME / ".config" / "aurora" / "isla.conf"
+QDBUS = shutil.which("qdbus6") or shutil.which("qdbus") or "qdbus6"
+
+
+def sh(*orden, t=3):
+    try:
+        return subprocess.run(orden, capture_output=True, text=True, timeout=t).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def leer_json(ruta, defecto):
+    try:
+        return json.loads(Path(ruta).read_text())
+    except (OSError, ValueError):
+        return defecto
+
+
+def guardar_json(ruta, datos):
+    ruta = Path(ruta)
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    tmp = ruta.with_suffix(".tmp")
+    tmp.write_text(json.dumps(datos, ensure_ascii=False))
+    tmp.replace(ruta)
+
+
+# ------------------------------------------------------------------ calendario
+def url_calendario():
+    try:
+        for linea in CONF_ISLA.read_text().splitlines():
+            if linea.strip().startswith("CALENDARIO_URL="):
+                return linea.split("=", 1)[1].strip().strip('"').strip("'")
+    except OSError:
+        pass
+    return ""
+
+
+def evento():
+    url = url_calendario()
+    if not url:
+        return {"hay": False, "conectado": False}
+    cache = CACHE / "eventos.json"
+    datos = leer_json(cache, {})
+    # se descarga como mucho cada 10 minutos
+    if time.time() - datos.get("t", 0) > 600:
+        try:
+            import urllib.request
+            sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "isla"))
+            sys.path.insert(0, "/usr/local/share/aurora/isla")
+            from vigilantes import proximos_eventos
+            req = urllib.request.Request(url, headers={"User-Agent": "Aurora"})
+            with urllib.request.urlopen(req, timeout=12) as r:
+                lista = proximos_eventos(r.read(), horas=72)
+            datos = {"t": time.time(), "lista": [
+                {"titulo": e.get("titulo") or "Evento", "inicio": _iso(e.get("inicio")),
+                 "enlace": e.get("enlace") or ""} for e in lista]}
+            guardar_json(cache, datos)
+        except Exception:
+            datos.setdefault("lista", [])
+    ahora = datetime.now(timezone.utc)
+    for e in sorted(datos.get("lista", []), key=lambda x: x["inicio"]):
+        try:
+            ini = datetime.fromisoformat(e["inicio"])
+        except (ValueError, TypeError):
+            continue
+        if ini >= ahora - timedelta(minutes=10):
+            local = ini.astimezone()
+            hoy = date.today()
+            dia = "Hoy" if local.date() == hoy else ("Mañana" if (local.date() - hoy).days == 1
+                                                     else ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"][local.weekday()])
+            falta = int((ini - ahora).total_seconds() // 60)
+            if falta < 60:
+                cuando = f"en {max(0, falta)} min"
+            elif falta < 24 * 60:
+                h, m = divmod(falta, 60)
+                cuando = f"en {h} h" + (f" {m} min" if m else "")
+            else:
+                cuando = "Calendario"
+            return {"hay": True, "conectado": True, "titulo": e["titulo"], "hora": f"{dia} · {local:%H:%M}",
+                    "cuando": cuando, "enlace": e.get("enlace", "")}
+    return {"hay": False, "conectado": True}
+
+
+def _iso(v):
+    if isinstance(v, datetime):
+        return (v if v.tzinfo else v.astimezone()).astimezone(timezone.utc).isoformat()
+    return str(v or "")
+
+
+# ------------------------------------------------------------------ agua
+def agua(a):
+    ruta = ESTADO / "agua.json"
+    d = leer_json(ruta, {})
+    hoy = date.today().isoformat()
+    if d.get("dia") != hoy:
+        d = {"dia": hoy, "vasos": 0, "meta": d.get("meta", 8), "proximo": 0}
+    if a[:1] == ["mas"]:
+        d["vasos"] = min(30, d["vasos"] + 1)
+        d["proximo"] = 0
+    elif a[:1] == ["menos"]:
+        d["vasos"] = max(0, d["vasos"] - 1)
+    elif a[:1] == ["posponer"] and len(a) > 1 and a[1].isdigit():
+        d["proximo"] = time.time() + int(a[1]) * 60
+    elif a[:1] == ["meta"] and len(a) > 1 and a[1].isdigit():
+        d["meta"] = max(1, min(20, int(a[1])))
+    if a:
+        guardar_json(ruta, d)
+    return d
+
+
+# ------------------------------------------------------------------ móvil (KDE Connect)
+def movil():
+    if not shutil.which("kdeconnect-cli"):
+        return {"hay": False}
+    ids = sh("kdeconnect-cli", "-a", "--id-only").split()
+    if not ids:
+        return {"hay": False}
+    i = ids[0]
+    ruta = f"/modules/kdeconnect/devices/{i}"
+    nombre = sh(QDBUS, "org.kde.kdeconnect", ruta, "org.kde.kdeconnect.device.name") or "Mi móvil"
+    carga = sh(QDBUS, "org.kde.kdeconnect", ruta + "/battery", "org.kde.kdeconnect.device.battery.charge")
+    cargando = sh(QDBUS, "org.kde.kdeconnect", ruta + "/battery", "org.kde.kdeconnect.device.battery.isCharging")
+    return {"hay": True, "nombre": nombre, "bateria": int(carga) if carga.lstrip("-").isdigit() else -1,
+            "cargando": cargando == "true"}
+
+
+def juego():
+    return {"activo": "ACTIVO" in sh("aurora-juego", "estado")}
+
+
+def main():
+    a = sys.argv[1:]
+    que = a[0] if a else ""
+    if que == "evento":
+        r = evento()
+    elif que == "agua":
+        r = agua(a[1:])
+    elif que == "movil":
+        r = movil()
+    elif que == "juego":
+        r = juego()
+    else:
+        print(__doc__)
+        return 1
+    print(json.dumps(r, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

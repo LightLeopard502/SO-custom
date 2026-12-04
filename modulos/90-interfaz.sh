@@ -663,7 +663,7 @@ FIN
         mkdir -p "$HOME/.config/autostart"
         cp "$AURORA_SRC/aplicaciones/aurora-atajos.desktop" "$HOME/.config/autostart/aurora-atajos.desktop"
         if busctl --user status org.kde.kglobalaccel >/dev/null 2>&1; then
-            /usr/local/bin/aurora-atajos >/dev/null 2>&1 && ok "Atajos: Super+D dictado, Super+Mayús+D órdenes por voz, Super+Mayús+S captura, Super+Ctrl+D mostrar escritorio" \
+            /usr/local/bin/aurora-atajos >/dev/null 2>&1 && ok "Atajos: Super+D dictado, Super+Mayús+D órdenes por voz, Super+Mayús+S captura, Super+Ctrl+D mostrar escritorio, Super+W widgets del dock" \
                 || aviso "No se pudieron cambiar los atajos ahora; se aplicarán al volver a entrar en la sesión."
         fi
     fi
