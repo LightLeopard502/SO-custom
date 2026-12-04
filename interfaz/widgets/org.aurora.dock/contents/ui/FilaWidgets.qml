@@ -116,7 +116,8 @@ Item {
         visible: opacity > 0
         opacity: f.editando ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 140 } }
-        x: 150; y: -44; height: 26; radius: 13; width: pista.implicitWidth + 24
+        // pegado al borde izquierdo del dock, como en la maqueta 7
+        x: f.relleno; y: -44; height: 26; radius: 13; width: pista.implicitWidth + 24
         color: f.oscuro ? Qt.rgba(0.13, 0.12, 0.22, 0.85) : Qt.rgba(1, 1, 1, 0.78)
         border.width: 1; border.color: f.oscuro ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(1, 1, 1, 0.9)
         Text { id: pista; anchors.centerIn: parent; textFormat: Text.StyledText

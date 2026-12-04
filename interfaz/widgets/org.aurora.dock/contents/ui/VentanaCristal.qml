@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Window
+import QtQuick.Layouts
 
 // Ventanita de cristal que sale del dock al pulsar un widget (maqueta 3). Cristal esmerilado
 // «de verdad»: el fondo de pantalla de ahora, desenfocado, recortado con la forma de la ventana
@@ -20,6 +21,19 @@ Item {
     property real altoContenido: 200
     implicitWidth: anchoContenido + 12
     implicitHeight: altoContenido + alturaPico + 12      // 6 px de margen para la sombra
+    // La ventana de Plasma (PlasmaCore.Dialog) fija a mano el tamaño de esto en cuanto se abre por
+    // primera vez, y desde entonces deja de seguir a implicitWidth/Height: la segunda ventanita que se
+    // abría salía con el tamaño de la primera (cortada, o pequeña y flotando lejos del dock).
+    // Con mínimo = máximo = el tamaño de ahora, Plasma ajusta la ventana a cada contenido.
+    Layout.minimumWidth: implicitWidth
+    Layout.maximumWidth: implicitWidth
+    Layout.preferredWidth: implicitWidth
+    Layout.minimumHeight: implicitHeight
+    Layout.maximumHeight: implicitHeight
+    Layout.preferredHeight: implicitHeight
+    function ajustar() { width = implicitWidth; height = implicitHeight }
+    onImplicitWidthChanged: ajustar()
+    onImplicitHeightChanged: ajustar()
 
     // animación de entrada (la llama main.qml al abrir)
     function aparecer() { cuerpo.scale = 0.98; entrada.restart() }

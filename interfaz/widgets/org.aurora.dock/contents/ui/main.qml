@@ -432,6 +432,8 @@ PlasmoidItem {
         if (ventana.visible && ventana.que === que && !esAviso) { ventana.cerrar(); return }
         // el panel de widgets sale centrado encima del dock
         if (que === "galeria" && dockItem) item = dockItem.filaWidgets
+        // si ya había otra abierta, se cierra antes: así Plasma vuelve a medir y colocar la ventana
+        if (ventana.visible) ventana.visible = false
         ventana.que = que
         ventana.aviso = !!esAviso
         ventana.ancla = item
@@ -440,6 +442,7 @@ PlasmoidItem {
         if (que === "rapidos") { pedir("control", "aurora-control estado"); pedir("movil", "aurora-widgets movil") }
         if (que === "portapapeles") pedir("portapapeles", "aurora-estado portapapeles")
         if (que === "galeria") { pedir("control", "aurora-control estado"); pedir("equipo", "aurora-estado equipo") }
+        cristalV.ajustar()          // tamaño de este contenido (no el de la ventanita anterior)
         ventana.visible = true
         ventana.requestActivate()
         cristalV.aparecer()
