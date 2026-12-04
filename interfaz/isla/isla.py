@@ -81,7 +81,7 @@ def leer_conf_defecto():
     return {"MOSTRAR_SIEMPRE": "1", "MUSICA": "1", "VOLUMEN": "1", "DESCARGAS": "1",
             "SERVIDORES": "1", "IA": "1", "WHATSAPP": "1", "LLAMADAS": "1", "PRIVACIDAD": "1",
             "TAREAS": "1", "GPU": "1", "FOCO": "1", "BATERIA": "1", "BLUETOOTH": "1",
-            "CAPTURAS": "1", "PORTAPAPELES": "1", "CLIMA": "1", "CIUDAD": "", "REPRODUCTORES": "spotify",
+            "CAPTURAS": "1", "PORTAPAPELES": "1", "CLIMA": "1", "ONDAS": "1", "CIUDAD": "", "REPRODUCTORES": "spotify",
             "CIUDADES": "Nueva York=America/New_York,Tokio=Asia/Tokyo", "CALENDARIO_URL": ""}
 
 
@@ -235,6 +235,7 @@ def main_isla():
     class Isla(QObject):
         cambio = pyqtSignal()
         colorPortada = pyqtSignal(str, str)     # (url de la portada, color) desde el hilo que la lee
+        golpe = pyqtSignal(str, float)          # golpe de la música (bombo / palma): onda de cristal
 
         def __init__(self):
             super().__init__()
@@ -756,6 +757,8 @@ def main_isla():
         def linea_musica(self, linea):
             p = linea.split("\x1f")
             if len(p) < 6 or not p[1].strip():
+                if getattr(self, "ritmo", None):
+                    self.ritmo.apagar()
                 self._musica_previa = None
                 self._musica = {}
                 self.base_musica = False
@@ -764,6 +767,8 @@ def main_isla():
                 return
             estado, titulo, artista, arte, largo, reproductor = p[:6]
             sonando = estado == "Playing"
+            if getattr(self, "ritmo", None):
+                self.ritmo.poner(sonando)      # solo se escucha el ritmo mientras suena
             try:
                 dur = int(int(largo) / 1_000_000) if largo else 0
             except ValueError:
@@ -994,6 +999,15 @@ def main_isla():
         def leer_pm():
             while pm.canReadLine():
                 isla.linea_musica(bytes(pm.readLine()).decode(errors="replace").rstrip("\n"))
+
+        # onda de cristal: los golpes de la música (solo escucha mientras suena)
+        if activo("ONDAS"):
+            try:
+                import ritmo
+                isla.ritmo = ritmo.Ritmo(app)
+                isla.ritmo.golpe.connect(isla.golpe)
+            except Exception as e:
+                print("Ritmo de la isla:", e, file=sys.stderr)
 
         pm.readyReadStandardOutput.connect(leer_pm)
         # si se cierra (p. ej. reinicio del audio), se vuelve a abrir
