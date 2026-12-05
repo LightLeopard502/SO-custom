@@ -336,6 +336,36 @@ def generar(voces, textos, por_hablante, rng, max_hablantes=None, trabajo=None, 
     return salida
 
 
+def espeak(textos, n, rng, sustituto=None):
+    """voces de espeak-ng (muy distintas a Piper): para que «voz rara» no sea pista de nada"""
+    import shutil
+    import subprocess
+    import soundfile as sf
+    if not shutil.which("espeak-ng"):
+        print("  (sin espeak-ng)", flush=True)
+        return []
+    voces = ["es", "es-419"]
+    variantes = ["", "+m1", "+m2", "+m3", "+m4", "+m5", "+m6", "+m7", "+f1", "+f2", "+f3", "+f4", "+f5",
+                 "+klatt", "+klatt2", "+croak", "+whisper", "+Andy", "+Annie", "+Denis", "+Gene", "+Jacky",
+                 "+Lee", "+Mario", "+Michael", "+Mr serious", "+Storm", "+Tweaky", "+Diogo", "+Henrique"]
+    salida = []
+    for _ in range(n):
+        t = textos[rng.integers(len(textos))]
+        if sustituto:
+            t = t.replace("Auraxia", sustituto)
+        v = rng.choice(voces) + rng.choice(variantes)
+        r = subprocess.run(["espeak-ng", "-v", v, "-s", str(int(rng.uniform(120, 200))), "-p", str(int(rng.uniform(20, 80))),
+                            "--stdout", t], capture_output=True)
+        if r.returncode or not r.stdout:
+            continue
+        x, sr = sf.read(io.BytesIO(r.stdout), dtype="float32")
+        x = recortar(a16k(x * 20000, sr))
+        if len(x) > 1600:
+            salida.append((x, t, "espeak-" + v))
+    print(f"  espeak {'sí' if sustituto is not None else 'no'}: {len(salida)} clips", flush=True)
+    return salida
+
+
 # ----------------------------------------------------------------------------- datos reales
 def fleurs(trabajo, idioma, partes, maximo):
     """gente real leyendo frases (Google FLEURS, CC-BY)"""
@@ -441,6 +471,10 @@ def _todas(args):
     x, semilla, paso, sucio = args
     rirs, fondos = ENTORNO
     rng = np.random.default_rng(semilla)
+    # igual que a los positivos: otra persona (tono y velocidad). Si solo se hiciera a «Auraxia»,
+    # el modelo aprendería «voz con el tono cambiado = Auraxia» (pasó en el 1.er entrenamiento)
+    if sucio is not None and rng.random() < 0.7:
+        x = variar(x, rng)
     if len(x) < LARGO:
         x = np.concatenate([np.zeros(LARGO - len(x), np.float32), x])
     x = Ensuciar(rirs, fondos, rng)(x, sucio) if sucio is not None else x
@@ -499,7 +533,7 @@ def entrenar_red(P, grupos, pasos, rng, log):
             xs.append(A[idx])
             ys.append(np.zeros(c))
             # saltar sin querer molesta más que no oírla una vez: los negativos pesan más al final
-            ws.append(np.full(c, 1.0 + 9.0 * min(1.0, paso / (pasos * 0.7))))
+            ws.append(np.full(c, 1.0 + 99.0 * min(1.0, paso / (pasos * 0.7)) ** 2))
         x = torch.from_numpy(np.concatenate(xs).astype(np.float32))
         y = torch.from_numpy(np.concatenate(ys).astype(np.float32))
         w = torch.from_numpy(np.concatenate(ws).astype(np.float32))
@@ -605,6 +639,10 @@ def main():
                    int(400 * k), rng, max_hablantes=None if a.rapido else 200, trabajo=trabajo, nombre="no-en")
     parec = generar([(v, None) for v in VOCES_ES], PARECIDAS, int(450 * k), rng, trabajo=trabajo, nombre="parecidas")
     cortas = generar([(v, None) for v in VOCES_ES], CORTADAS, int(150 * k), rng, trabajo=trabajo, nombre="cortadas")
+    pos += espeak(POSITIVOS, int(1500 * k), rng, sustituto="Auraxia")
+    neg += espeak(textos_no, int(3000 * k), rng)
+    parec += espeak(PARECIDAS, int(1200 * k), rng)
+    examen_espeak = espeak(FRASES, int(300 * k) + 20, np.random.default_rng(99))
     examen_parec = generar([(v, None) for v in VOCES_EXAMEN], PARECIDAS, int(120 * k), rng, trabajo=trabajo, nombre="examen-parecidas")
 
     log("2/6 Audio real (eco de habitaciones y gente hablando)…")
@@ -644,7 +682,7 @@ def main():
         log(f"  negativos «{g}»: {len(A)}")
 
     log("4/6 Entrenando…")
-    m = entrenar_red(P, grupos, int(30000 * (0.05 if a.rapido else 1)), rng, log)
+    m = entrenar_red(P, grupos, int(40000 * (0.05 if a.rapido else 1)), rng, log)
 
     log("5/6 Examen…")
     E_lim = np.stack(en_paralelo(_colocar, [(x, None, 0, next(semilla), 0.0) for x, _, _ in examen_pos], a.hilos))
@@ -660,22 +698,25 @@ def main():
         Vv = V_acav if V_acav.ndim == 3 else np.lib.stride_tricks.sliding_window_view(V_acav, (rasgos.VENTANA, 96))[:, 0]
         s_val = notas(m, Vv)
         horas_val = len(s_val) * 0.08 / 3600
+    s_esp = np.concatenate([notas(m, v) for v in en_paralelo(_todas, [(x, next(semilla), 1, 0.3) for x, _, _ in examen_espeak], a.hilos)]) if examen_espeak else np.zeros(0)
+    horas_esp = len(s_esp) * 0.08 / 3600
     pl, pr, pp = notas(m, E_lim), notas(m, E_ruido), notas(m, E_parec)
     tabla = []
-    for u in [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 0.98]:
+    for u in [0.3, 0.5, 0.7, 0.8, 0.9, 0.95, 0.98, 0.99, 0.995]:
         tabla.append({"umbral": u, "oye_limpio": float((pl >= u).mean()), "oye_con_ruido": float((pr >= u).mean()),
                       "salta_con_parecidas": float((pp >= u).mean()),
                       "saltos_hora_gente": saltos_por_hora(s_real, u, horas_real) if horas_real else None,
-                      "saltos_hora_audio_variado": saltos_por_hora(s_val, u, horas_val) if horas_val else None})
+                      "saltos_hora_audio_variado": saltos_por_hora(s_val, u, horas_val) if horas_val else None,
+                      "saltos_hora_voz_robotica": saltos_por_hora(s_esp, u, horas_esp) if horas_esp else None})
         log("  " + json.dumps(tabla[-1]))
 
     def fp(u):
-        vals = [saltos_por_hora(s, u, h) for s, h in ((s_real, horas_real), (s_val, horas_val)) if h]
+        vals = [saltos_por_hora(s, u, h) for s, h in ((s_real, horas_real), (s_val, horas_val), (s_esp, horas_esp)) if h]
         return max(vals) if vals else 0.0
 
     def mejor(limite):
-        candidatos = [u for u in np.arange(0.2, 0.995, 0.01) if fp(u) <= limite]
-        return float(min(candidatos)) if candidatos else 0.99
+        candidatos = [u for u in list(np.arange(0.2, 0.99, 0.01)) + [0.99, 0.993, 0.996, 0.998] if fp(u) <= limite]
+        return float(min(candidatos)) if candidatos else 0.998
     # Normal: como mucho ~1 salto cada 2 h de charla (Whisper descarta luego casi todos)
     umbrales = {"baja": mejor(0.1), "normal": mejor(0.5), "alta": mejor(2.0)}
     if not (horas_real or horas_val):
