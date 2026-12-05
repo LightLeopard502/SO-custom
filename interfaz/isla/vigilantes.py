@@ -128,13 +128,15 @@ def arrancar(app, isla, conf, activo):
         if activo("LLAMADAS"):
             en_llamada = any(es_whatsapp(p) for p in micro_apps if p)
             ahora = time.time()
-            if en_llamada:
+            if en_llamada and isla._llamada.get("app") not in (None, "WhatsApp"):
+                pass                    # ya hay una llamada del móvil en la isla (puente_movil.py)
+            elif en_llamada:
                 estado_llamada["visto"] = ahora
                 if not isla._llamada.get("activa"):
                     estado_llamada["desde"] = ahora
                     isla.poner("llamada", {"activa": True, "desde": ahora, "app": "WhatsApp",
                                            "abrir": ABRIR_WHATSAPP, "camara": camara})
-            elif isla._llamada.get("activa") and ahora - estado_llamada["visto"] > 4:
+            elif isla._llamada.get("app") == "WhatsApp" and ahora - estado_llamada["visto"] > 4:
                 dur = int(estado_llamada["visto"] - estado_llamada["desde"])
                 isla.poner("llamada", {})
                 isla.avisar("Llamada terminada", f"WhatsApp · {dur // 60}:{dur % 60:02d}", "telefono", "#25d366", 3)
@@ -161,6 +163,10 @@ def arrancar(app, isla, conf, activo):
                 if len(datos) < 5:
                     continue
                 app_nombre, _, _, titulo, cuerpo = datos[:5]
+                # con los avisos de Aurora (tarjetas arriba a la derecha, con «Responder…») los
+                # mensajes de WhatsApp ya salen allí: la isla no los repite
+                if getattr(isla, "avisos", None) is not None:
+                    continue
                 pid = _pid_de(m.get("sender", ""))
                 cuerpo = re.sub(r"<[^>]+>", "", str(cuerpo))
                 titulo = str(titulo).strip()
@@ -685,13 +691,14 @@ def _icono_clima(codigo):
     return "lluvia"
 
 
-def proximos_eventos(ics, horas=26):
-    """Eventos (también los que se repiten) que empiezan en las próximas «horas»."""
+def proximos_eventos(ics, horas=26, desde=None):
+    """Eventos (también los que se repiten) que empiezan en las próximas «horas» (desde ahora o
+    desde «desde», para ver un mes entero en el calendario de la barra)."""
     from icalendar import Calendar
     from dateutil.rrule import rrulestr
 
     cal = Calendar.from_ical(ics)
-    ahora = datetime.now(timezone.utc)
+    ahora = desde.astimezone(timezone.utc) + timedelta(minutes=10) if desde else datetime.now(timezone.utc)
     hasta = ahora + timedelta(hours=horas)
     salida = []
     cambios = {}

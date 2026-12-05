@@ -79,7 +79,7 @@ def leer_conf():
 
 def leer_conf_defecto():
     return {"MOSTRAR_SIEMPRE": "1", "MUSICA": "1", "VOLUMEN": "1", "DESCARGAS": "1",
-            "SERVIDORES": "1", "IA": "1", "WHATSAPP": "1", "LLAMADAS": "1", "PRIVACIDAD": "1",
+            "SERVIDORES": "1", "IA": "1", "WHATSAPP": "1", "AVISOS": "1", "LLAMADAS": "1", "PRIVACIDAD": "1",
             "TAREAS": "1", "GPU": "1", "FOCO": "1", "BATERIA": "1", "BLUETOOTH": "1",
             "CAPTURAS": "1", "PORTAPAPELES": "1", "SMS": "1", "CLIMA": "1", "RESUMEN": "1", "RESUMEN_NOCHE": "0", "RESUMEN_FRASE": "1", "ONDAS": "1", "CIUDAD": "", "REPRODUCTORES": "spotify",
             "CIUDADES": "Nueva York=America/New_York,Tokio=Asia/Tokyo", "CALENDARIO_URL": "",
@@ -1103,6 +1103,15 @@ def main_isla():
         except Exception as e:
             print("Indicador de volumen/brillo:", e, file=sys.stderr)
 
+    # avisos de las apps (sustituye a la campana de Plasma): tarjetas de cristal arriba a la derecha
+    isla.avisos = None
+    if activo("AVISOS"):
+        try:
+            import avisos
+            avisos.arrancar(app, motor, isla, wayland, DIR, tema_oscuro_ahora, activo)
+        except Exception as e:
+            print("Avisos de Aurora:", e, file=sys.stderr)
+
     if not wayland:
         # En X11 la ventana va fuera del gestor de ventanas: se centra a mano arriba de la
         # pantalla principal, también si la pantalla aún no estaba lista o cambia de tamaño.
@@ -1319,6 +1328,10 @@ def main():
             pass
         enviar({"tipo": "menu", "fin": fin})
         return 0
+    if a and a[0] == "eventos":
+        # el calendario de la barra (widget org.aurora.reloj): eventos del mes en JSON
+        import calendario
+        return calendario.main(a[1:])
     if a and a[0] == "movil" and len(a) > 1:
         # Super+Mayús+V: aurora-isla movil pegar (pega lo último que copiaste en el móvil)
         return 0 if enviar({"tipo": "movil", "que": a[1]}) else 1

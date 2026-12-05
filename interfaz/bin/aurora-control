@@ -13,6 +13,13 @@
   aurora-control tema            -> cambia entre modo claro y oscuro
   aurora-control musica play|siguiente|anterior|abrir
   aurora-control modo examen|cine|concentracion|fin|poner ...   -> modos de Aurora (ver aurora-modo)
+  aurora-control energia         -> JSON del panel de Energía (modo, pantalla siempre encendida, batería)
+  aurora-control perfil ahorro|equilibrado|rendimiento
+  aurora-control despierto on|off  -> no apagar la pantalla ni suspender hasta que lo quites
+  aurora-control movil           -> JSON del panel «Mi móvil» (batería, conexión y sus avisos)
+  aurora-control escritorio carpeta|documento|pegar|editar|mostrar  -> menú «Escritorio» de la barra
+  aurora-control equipo          -> JSON para el menú del logo (tu nombre, tu foto, procesador y gráfica)
+  aurora-control movil sonar|enviar|pegar|pantalla|borrar ID|borrar-todo
 """
 import json
 import os
@@ -248,6 +255,215 @@ def modo():
         return None
 
 
+# --- Energía (panel del cohete de la barra) -------------------------------------------------------
+PERFILES = {"ahorro": "power-saver", "equilibrado": "balanced", "rendimiento": "performance"}
+DESPIERTO = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/tmp/aurora-{os.getuid()}") / "aurora-despierto.pid"
+
+
+def despierto():
+    try:
+        pid = int(DESPIERTO.read_text().strip())
+        os.kill(pid, 0)
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def bateria():
+    for b in Path("/sys/class/power_supply").glob("BAT*"):
+        try:
+            nivel = int((b / "capacity").read_text().strip())
+            est = (b / "status").read_text().strip()
+            return {"hay": True, "nivel": nivel, "cargando": est in ("Charging", "Full")}
+        except (OSError, ValueError):
+            continue
+    return {"hay": False}
+
+
+def energia():
+    actual = sh("powerprofilesctl", "get")
+    disponibles = re.findall(r"^\*?\s*([a-z-]+):\s*$", sh("powerprofilesctl", "list"), re.M)
+    inverso = {v: k for k, v in PERFILES.items()}
+    return {"perfil": inverso.get(actual, "equilibrado" if not actual else actual),
+            "perfiles": [inverso[p] for p in disponibles if p in inverso] or ["ahorro", "equilibrado", "rendimiento"],
+            "hayPerfiles": bool(shutil.which("powerprofilesctl")) and bool(actual),
+            "despierto": despierto(), "bateria": bateria()}
+
+
+def mantener_despierto():
+    """Proceso que se queda en marcha: mientras viva, ni se apaga la pantalla ni se suspende."""
+    from PyQt6.QtCore import QCoreApplication
+    from PyQt6.QtDBus import QDBusConnection, QDBusInterface
+    app = QCoreApplication([])
+    bus = QDBusConnection.sessionBus()
+    for servicio, ruta, ifz, args in (
+            ("org.freedesktop.ScreenSaver", "/ScreenSaver", "org.freedesktop.ScreenSaver", ["Aurora", "No apagar la pantalla"]),
+            ("org.freedesktop.PowerManagement", "/org/freedesktop/PowerManagement/Inhibit",
+             "org.freedesktop.PowerManagement.Inhibit", ["Aurora", "No apagar la pantalla"])):
+        QDBusInterface(servicio, ruta, ifz, bus).call("Inhibit", *args)
+    DESPIERTO.write_text(str(os.getpid()))
+    app.exec()
+
+
+# --- Mi móvil (KDE Connect) ------------------------------------------------------------------------
+KDC = "org.kde.kdeconnect"
+
+
+def _kdc():
+    from PyQt6.QtDBus import QDBusConnection, QDBusMessage
+    bus = QDBusConnection.sessionBus()
+
+    def llamar(ruta, ifz, metodo, *args):
+        m = QDBusMessage.createMethodCall(KDC, ruta, ifz, metodo)
+        if args:
+            m.setArguments(list(args))
+        r = bus.call(m, timeout=1500)
+        return r.arguments() if r.type() == QDBusMessage.MessageType.ReplyMessage else None
+
+    def prop(ruta, ifz, nombre, defecto=None):
+        r = llamar(ruta, "org.freedesktop.DBus.Properties", "Get", ifz, nombre)
+        if not r:
+            return defecto
+        v = r[0]
+        return v.value() if hasattr(v, "value") else v
+    return llamar, prop
+
+
+def movil_ruta(llamar, prop):
+    r = llamar("/modules/kdeconnect", "org.kde.kdeconnect.daemon", "devices", False, True)
+    ids = [str(i) for i in (r[0] if r else [])]
+    alcance = [i for i in ids if prop(f"/modules/kdeconnect/devices/{i}", "org.kde.kdeconnect.device", "isReachable", False)]
+    i = (alcance or ids or [""])[0]
+    return (f"/modules/kdeconnect/devices/{i}" if i else ""), bool(alcance)
+
+
+def movil():
+    if not shutil.which("kdeconnect-cli"):
+        return {"hay": False, "motivo": "sin-kdeconnect"}
+    llamar, prop = _kdc()
+    ruta, conectado = movil_ruta(llamar, prop)
+    if not ruta:
+        return {"hay": False, "motivo": "sin-emparejar"}
+    d = {"hay": True, "conectado": conectado, "nombre": prop(ruta, "org.kde.kdeconnect.device", "name", "Tu móvil"),
+         "bateria": prop(ruta + "/battery", "org.kde.kdeconnect.device.battery", "charge", -1),
+         "cargando": bool(prop(ruta + "/battery", "org.kde.kdeconnect.device.battery", "isCharging", False)),
+         "avisos": []}
+    if conectado:
+        r = llamar(ruta + "/notifications", "org.kde.kdeconnect.device.notifications", "activeNotifications")
+        for n in (r[0] if r else [])[-12:][::-1]:
+            base = f"{ruta}/notifications/{n}"
+            ifz = "org.kde.kdeconnect.device.notifications.notification"
+            titulo, texto = prop(base, ifz, "title", ""), prop(base, ifz, "text", "")
+            if not (titulo or texto):
+                continue
+            d["avisos"].append({"id": str(n), "app": prop(base, ifz, "appName", ""), "titulo": titulo, "texto": texto,
+                                "icono": prop(base, ifz, "iconPath", ""), "quitable": bool(prop(base, ifz, "dismissable", True))})
+    return d
+
+
+def movil_orden(a):
+    llamar, prop = _kdc()
+    ruta, _ = movil_ruta(llamar, prop)
+    que = a[0] if a else ""
+    if que == "pantalla":
+        lanzar("aurora-movil")
+    elif que == "pegar":
+        lanzar("aurora-isla", "movil", "pegar")
+    elif not ruta:
+        return
+    elif que == "sonar":
+        llamar(ruta + "/findmyphone", "org.kde.kdeconnect.device.findmyphone", "ring")
+    elif que == "enviar":
+        archivos = sh("kdialog", "--multiple", "--separate-output", "--title", "Enviar al móvil",
+                      "--getopenfilename", str(Path.home()), t=600).splitlines()
+        urls = ["file://" + f for f in archivos if f.strip()]
+        if urls:
+            llamar(ruta + "/share", "org.kde.kdeconnect.device.share", "shareUrls", urls)
+    elif que == "borrar" and len(a) > 1:
+        llamar(f"{ruta}/notifications/{a[1]}", "org.kde.kdeconnect.device.notifications.notification", "dismiss")
+    elif que == "borrar-todo":
+        r = llamar(ruta + "/notifications", "org.kde.kdeconnect.device.notifications", "activeNotifications")
+        for n in (r[0] if r else []):
+            llamar(f"{ruta}/notifications/{n}", "org.kde.kdeconnect.device.notifications.notification", "dismiss")
+
+
+# --- Menú del logo: quién eres y qué equipo tienes -------------------------------------------------
+def equipo():
+    import pwd
+    cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "aurora" / "equipo.json"
+    try:
+        d = json.loads(cache.read_text())
+    except (OSError, ValueError):
+        d = {}
+        cpu = ""
+        try:
+            m = re.search(r"model name\s*:\s*(.+)", Path("/proc/cpuinfo").read_text())
+            cpu = m.group(1) if m else ""
+        except OSError:
+            pass
+        cpu = re.sub(r"\(R\)|\(TM\)|CPU|Processor|with Radeon Graphics|\d+-Core|@.*", "", cpu)
+        cpu = re.sub(r"^(AMD|Intel)\s+", "", " ".join(cpu.split())).replace("Core ", "")
+        gpu = ""
+        for linea in sh("lspci", t=3).splitlines():
+            if re.search(r"VGA|3D controller", linea):
+                m = re.search(r"\[((?:GeForce |Radeon )?(?:RTX|GTX|RX|Arc)[^\]]*)\]", linea)
+                if m:
+                    gpu = m.group(1).replace("GeForce ", "").split("/")[0].strip()
+                    break
+        d = {"cpu": cpu.strip(), "gpu": gpu}
+        try:
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            cache.write_text(json.dumps(d, ensure_ascii=False))
+        except OSError:
+            pass
+    nombre = (pwd.getpwuid(os.getuid()).pw_gecos.split(",")[0] or pwd.getpwuid(os.getuid()).pw_name).strip()
+    foto = next((str(f) for f in (Path.home() / ".face.icon", Path.home() / ".face") if f.is_file()), "")
+    d.update(nombre=nombre, foto=foto)
+    return d
+
+
+# --- Menú «Escritorio» de la barra ------------------------------------------------------------------
+def carpeta_escritorio():
+    d = sh("xdg-user-dir", "DESKTOP")
+    return Path(d) if d and Path(d).is_dir() else Path.home() / "Escritorio"
+
+
+def nombre_libre(carpeta, base, ext=""):
+    n, i = f"{base}{ext}", 1
+    while (carpeta / n).exists():
+        i += 1
+        n = f"{base} {i}{ext}"
+    return carpeta / n
+
+
+def escritorio(que):
+    d = carpeta_escritorio()
+    if que == "carpeta":
+        nombre_libre(d, "Carpeta nueva").mkdir(parents=True)
+    elif que == "documento":
+        nombre_libre(d, "Documento nuevo", ".txt").touch()
+    elif que == "pegar":
+        # archivos copiados en Archivos (Ctrl+C) → al escritorio; texto → un .txt
+        lista = sh("wl-paste", "--no-newline", "--type", "text/uri-list", t=3) if shutil.which("wl-paste") else ""
+        rutas = [l.strip()[7:] for l in lista.splitlines() if l.strip().startswith("file://")]
+        if rutas:
+            from urllib.parse import unquote
+            for r in rutas:
+                r = Path(unquote(r))
+                if r.exists():
+                    destino = nombre_libre(d, r.stem, r.suffix) if (d / r.name).exists() else d / r.name
+                    (shutil.copytree if r.is_dir() else shutil.copy2)(r, destino)
+        else:
+            texto = sh("wl-paste", "--no-newline", t=3) if shutil.which("wl-paste") else ""
+            if texto:
+                nombre_libre(d, "Texto pegado", ".txt").write_text(texto)
+    elif que == "editar":
+        sh("gdbus", "call", "--session", "--dest", "org.kde.plasmashell", "--object-path", "/PlasmaShell",
+           "--method", "org.freedesktop.DBus.Properties.Set", "org.kde.PlasmaShell", "editMode", "<true>")
+    elif que == "mostrar":
+        sh(QDBUS, "org.kde.kglobalaccel", "/component/kwin", "invokeShortcut", "Show Desktop")
+
+
 def estado():
     v, m = volumen()
     d = {"vol": v, "mudo": m, "salidas": salidas(), "brillo": brillo(), "red": red(), "bt": bluetooth(),
@@ -292,6 +508,35 @@ def main():
             ok = False
         if not ok:
             print("«No molestar» necesita la isla de Aurora en marcha (aurora-isla &)", file=sys.stderr)
+    elif orden == "energia":
+        print(json.dumps(energia(), ensure_ascii=False))
+    elif orden == "perfil" and len(a) > 1 and a[1] in PERFILES:
+        sh("powerprofilesctl", "set", PERFILES[a[1]], t=5)
+    elif orden == "despierto" and len(a) > 1:
+        if a[1] == "on" and not despierto():
+            # systemd-inhibit además impide suspender (por si la app de energía no hiciera caso)
+            pre = ["systemd-inhibit", "--what=idle:sleep", "--who=Aurora", "--why=No apagar la pantalla"] \
+                if shutil.which("systemd-inhibit") else []
+            lanzar(*pre, sys.executable, os.path.abspath(__file__), "_despierto")
+            avisar_isla({"tipo": "aviso", "titulo": "La pantalla no se apagará", "texto": "Hasta que lo quites en Energía",
+                         "icono": "sol", "color": "#ff9f0a", "segundos": 2.5})
+        elif a[1] == "off" and despierto():
+            try:
+                os.kill(int(DESPIERTO.read_text().strip()), 15)
+            except (OSError, ValueError):
+                pass
+            DESPIERTO.unlink(missing_ok=True)
+    elif orden == "escritorio" and len(a) > 1:
+        escritorio(a[1])
+    elif orden == "equipo":
+        print(json.dumps(equipo(), ensure_ascii=False))
+    elif orden == "movil":
+        if len(a) > 1:
+            movil_orden(a[1:])
+        else:
+            print(json.dumps(movil(), ensure_ascii=False))
+    elif orden == "_despierto":
+        mantener_despierto()
     elif orden == "tema":
         lanzar("aurora-tema", "alternar")
     elif orden == "modo" and len(a) > 1:

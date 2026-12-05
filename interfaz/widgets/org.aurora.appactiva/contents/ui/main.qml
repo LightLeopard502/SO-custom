@@ -45,11 +45,17 @@ PlasmoidItem {
     }
     Component.onCompleted: actualizar()
 
+    readonly property bool oscuro: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
+
     function accion(que) {
         root.expanded = false
         const i = tareas.activeTask
         if (que === "ajustes") { exe.connectSource("aurora-ajustes"); return }
         if (que === "apps") { exe.connectSource("aurora-apps"); return }
+        if (que === "fondo") { exe.connectSource("aurora-ajustes fondo"); return }
+        if (["carpeta", "documento", "pegar", "editar", "mostrar"].indexOf(que) >= 0) {
+            exe.connectSource("aurora-control escritorio " + que); return
+        }
         if (!i || !i.valid) return
         if (que === "ocultar") tareas.requestToggleMinimized(i)
         else if (que === "maximizar") tareas.requestToggleMaximized(i)
@@ -57,6 +63,29 @@ PlasmoidItem {
         else if (que === "cerrar") tareas.requestClose(i)
         else if (que === "forzar" && root.pid > 0) exe.connectSource("kill -9 " + root.pid)
     }
+
+    // [texto, id, icono, atajo]  ("-" = separador)
+    readonly property var opciones: root.hayApp ? [
+        ["Ocultar " + root.nombre, "ocultar", "ocultar"],
+        ["Maximizar / restaurar", "maximizar", "maximizar"],
+        ["Pantalla completa", "completa", "completa"],
+        "-",
+        ["Cerrar ventana", "cerrar", "cerrar", "Alt+F4"],
+        ["Forzar salida de " + root.nombre, "forzar", "forzar"],
+        "-",
+        ["Ajustes…", "ajustes", "ajuste"]
+    ] : [
+        ["Nueva carpeta", "carpeta", "carpeta"],
+        ["Nuevo documento de texto", "documento", "doc"],
+        ["Pegar", "pegar", "pegar", "Ctrl+V"],
+        "-",
+        ["Cambiar fondo…", "fondo", "fondo"],
+        ["Modo edición", "editar", "lapiz"],
+        ["Mostrar escritorio", "mostrar", "escritorio", "Super+Ctrl+D"],
+        "-",
+        ["Aplicaciones", "apps", "apps"],
+        ["Ajustes…", "ajustes", "ajuste"]
+    ]
 
     compactRepresentation: MouseArea {
         id: boton
@@ -82,55 +111,22 @@ PlasmoidItem {
         }
     }
 
-    fullRepresentation: ColumnLayout {
-        Layout.minimumWidth: Kirigami.Units.gridUnit * 12
-        Layout.preferredWidth: Kirigami.Units.gridUnit * 13
-        spacing: 1
-        readonly property var opciones: root.hayApp ? [
-            ["Ocultar " + root.nombre, "ocultar"],
-            ["Maximizar / restaurar", "maximizar"],
-            ["Pantalla completa", "completa"],
-            "-",
-            ["Cerrar ventana", "cerrar"],
-            ["Forzar salida de " + root.nombre, "forzar"],
-            "-",
-            ["Preferencias del sistema…", "ajustes"]
-        ] : [
-            ["Aplicaciones", "apps"],
-            ["Preferencias del sistema…", "ajustes"]
-        ]
-        Repeater {
-            model: parent.opciones
-            delegate: Loader {
-                required property var modelData
-                Layout.fillWidth: true
-                sourceComponent: modelData === "-" ? separador : opcion
-                Component {
-                    id: separador
-                    Item {
-                        implicitHeight: Kirigami.Units.smallSpacing * 2 + 1
-                        Rectangle { anchors.centerIn: parent; width: parent.width - Kirigami.Units.smallSpacing * 2; height: 1; color: Kirigami.Theme.textColor; opacity: 0.12 }
-                    }
-                }
-                Component {
-                    id: opcion
-                    Rectangle {
-                        implicitHeight: Kirigami.Units.gridUnit * 1.6
-                        radius: 6
-                        color: zona.containsMouse ? Kirigami.Theme.highlightColor : "transparent"
-                        PC3.Label {
-                            anchors.fill: parent
-                            anchors.leftMargin: Kirigami.Units.smallSpacing * 2.5
-                            anchors.rightMargin: Kirigami.Units.smallSpacing * 2
-                            verticalAlignment: Text.AlignVCenter
-                            elide: Text.ElideRight
-                            text: modelData[0]
-                            color: zona.containsMouse ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
-                        }
-                        MouseArea { id: zona; anchors.fill: parent; hoverEnabled: true; onClicked: root.accion(modelData[1]) }
-                    }
-                }
-            }
+    // Menú compacto con el estilo de Aurora (MenuAurora.qml): mide lo que ocupan sus opciones,
+    // así Plasma ya no lo estira (antes salían huecos enormes entre «Aplicaciones» y «Preferencias»)
+    fullRepresentation: Item {
+        Layout.preferredWidth: menu.implicitWidth
+        Layout.preferredHeight: menu.implicitHeight
+        Layout.minimumWidth: menu.implicitWidth
+        Layout.minimumHeight: menu.implicitHeight
+        Layout.maximumWidth: menu.implicitWidth
+        Layout.maximumHeight: menu.implicitHeight
+        MenuAurora {
+            id: menu
+            anchors.fill: parent
+            opciones: root.opciones
+            oscuro: root.oscuro
+            acento: Kirigami.Theme.highlightColor
+            onElegido: (id) => root.accion(id)
         }
     }
 }

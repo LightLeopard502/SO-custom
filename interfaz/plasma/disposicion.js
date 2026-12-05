@@ -35,14 +35,22 @@ barra.addWidget("org.kde.plasma.panelspacer");
 // Modo de Aurora en marcha (cuenta atrás del examen, avisos que esperan): sin modo no ocupa nada
 barra.addWidget("org.aurora.modo");
 
-// Iconos de estado: solo los útiles, monocromos y siempre a la vista (sin la flechita de Linux)
+// Avisos (la campana), Energía y Mi móvil: los de Aurora, con su cristal. Sustituyen a los de
+// Plasma y KDE Connect, que se veían genéricos. Los avisos los recibe la isla (avisos.py): la
+// campana de Plasma NO puede estar en la barra o se quedaría ella con el servicio de avisos.
+barra.addWidget("org.aurora.avisos");
+barra.addWidget("org.aurora.energia");
+barra.addWidget("org.aurora.mimovil");
+
+// Iconos de estado de otras apps (Dropbox, Steam...): monocromos y siempre a la vista
 var bandeja = barra.addWidget("org.kde.plasma.systemtray");
 bandeja.currentConfigGroup = ["General"];
 // (Red, Bluetooth, sonido y portapapeles ya están en el Centro de control y en el buscador: fuera de
 //  la barra. Las teclas de volumen siguen funcionando: en Plasma 6 las lleva un servicio aparte.)
-var utiles = ["org.kde.plasma.notifications", "org.kde.plasma.battery", "org.kde.kdeconnect"];
+var utiles = [];
+var deAurora = ["org.kde.plasma.notifications", "org.kde.plasma.battery", "org.kde.kdeconnect"];
 // «conocidos»: así Plasma no vuelve a añadir los que hemos quitado (tiempo, teclado, cámara...)
-var conocidos = utiles.concat(["org.kde.plasma.volume", "org.kde.plasma.clipboard", "org.kde.plasma.bluetooth",
+var conocidos = deAurora.concat(["org.kde.plasma.volume", "org.kde.plasma.clipboard", "org.kde.plasma.bluetooth",
     "org.kde.plasma.networkmanagement", "org.kde.plasma.keyboardlayout", "org.kde.plasma.manage-inputmethod",
     "org.kde.plasma.weather", "org.kde.plasma.devicenotifier", "org.kde.plasma.keyboardindicator",
     "org.kde.plasma.cameraindicator", "org.kde.plasma.mediacontroller", "org.kde.kscreen",
@@ -77,21 +85,8 @@ ia.writeConfig("texto", "Auraxia");
 // Centro de control (como el del Mac): sonido, brillo, red, Bluetooth, No molestar, música...
 barra.addWidget("org.aurora.control");
 
-var reloj = barra.addWidget("org.kde.plasma.digitalclock");
-reloj.currentConfigGroup = ["Appearance"];
-reloj.writeConfig("showDate", true);
-reloj.writeConfig("dateDisplayFormat", "BesideTime");
-reloj.writeConfig("dateFormat", "custom");
-reloj.writeConfig("customDateFormat", "ddd d MMM");
-reloj.writeConfig("showSeconds", "Never");
-reloj.writeConfig("use24hFormat", 2);
-reloj.writeConfig("autoFontAndSize", false);   // mismo tamaño que el resto de la barra
-// misma letra que la maqueta: Inter, un poco gruesa (como el resto de la barra)
-reloj.writeConfig("fontFamily", "Inter");
-reloj.writeConfig("fontWeight", 500);
-reloj.writeConfig("fontStyleName", "Medium");
-reloj.writeConfig("boldText", false);
-reloj.writeConfig("fontSize", 10);
+// Fecha y hora («sáb 5 dic  16:40»); al pulsarla, el calendario con tus eventos de Google Calendar
+barra.addWidget("org.aurora.reloj");
 
 // 3) Dock, como el del Mac: cristal redondeado, lupa al pasar el ratón, nombre en una etiqueta de
 //    cristal, rebote al abrir, un punto bajo las apps abiertas y una rayita antes de Descargas y Papelera.

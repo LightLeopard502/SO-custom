@@ -733,14 +733,15 @@ Item {
             }
         }
 
-        // llamada de WhatsApp en curso: tiempo y, al tocar, vuelve a la llamada
+        // llamada en curso (WhatsApp o tu móvil): tiempo y, al tocar, vuelve a la llamada
         Capa { nombre: "llamada"
             Row {
                 anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 8
-                Rectangle { width: 18; height: 18; radius: 9; color: "#25d366"; anchors.verticalCenter: parent.verticalCenter
+                Rectangle { width: 18; height: 18; radius: 9; color: isla.llamada.app === "WhatsApp" || !isla.llamada.app ? "#25d366" : "#30c85a"; anchors.verticalCenter: parent.verticalCenter
                     Icono { anchors.centerIn: parent; que: "telefono"; lado: 11; grosor: 2.2; tinta: "white" } }
-                Texto { id: llamadaT; anchors.verticalCenter: parent.verticalCenter; text: "WhatsApp"; color: "#7ef0a8" }
-                Item { width: parent.width - 18 - llamadaT.implicitWidth - reloj.width - ondasL.width - 32; height: 1 }
+                Texto { id: llamadaT; anchors.verticalCenter: parent.verticalCenter; text: isla.llamada.app || "WhatsApp"; color: "#7ef0a8"
+                    elide: Text.ElideRight; width: Math.min(implicitWidth, 150) }
+                Item { width: parent.width - 18 - llamadaT.width - reloj.width - ondasL.width - 32; height: 1 }
                 Ondas { id: ondasL; alto: 11; barras: 4; activas: raiz.vista === "llamada"; tinta: "#7ef0a8"; anchors.verticalCenter: parent.verticalCenter }
                 Texto { id: reloj; anchors.verticalCenter: parent.verticalCenter; font.features: { "tnum": 1 }
                     property int seg: 0
