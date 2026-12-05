@@ -1,0 +1,86 @@
+1/6 Voces sintéticas…
+2/6 Audio real (eco de habitaciones y gente hablando)…
+3/6 Huellas de los ejemplos…
+  positivos: 30160
+  negativos «parecidas»: 9450
+  negativos «cortadas»: 3150
+  negativos «frases»: 60354
+  negativos «gente real»: 100508
+  negativos «ruido y música»: 19760
+  negativos «2000 h de audio»: 600000
+4/6 Entrenando…
+  paso 0/30000 pérdida 0.6883
+  paso 500/30000 pérdida 0.2024
+  paso 1000/30000 pérdida 0.1832
+  paso 1500/30000 pérdida 0.1503
+  paso 2000/30000 pérdida 0.1526
+  paso 2500/30000 pérdida 0.0993
+  paso 3000/30000 pérdida 0.0866
+  paso 3500/30000 pérdida 0.1223
+  paso 4000/30000 pérdida 0.1580
+  paso 4500/30000 pérdida 0.1388
+  paso 5000/30000 pérdida 0.0905
+  paso 5500/30000 pérdida 0.0694
+  paso 6000/30000 pérdida 0.0562
+  paso 6500/30000 pérdida 0.1329
+  paso 7000/30000 pérdida 0.1128
+  paso 7500/30000 pérdida 0.1403
+  paso 8000/30000 pérdida 0.0988
+  paso 8500/30000 pérdida 0.0666
+  paso 9000/30000 pérdida 0.0756
+  paso 9500/30000 pérdida 0.0873
+  paso 10000/30000 pérdida 0.0604
+  paso 10500/30000 pérdida 0.0820
+  paso 11000/30000 pérdida 0.0534
+  paso 11500/30000 pérdida 0.0563
+  paso 12000/30000 pérdida 0.0529
+  paso 12500/30000 pérdida 0.1661
+  paso 13000/30000 pérdida 0.1607
+  paso 13500/30000 pérdida 0.1059
+  paso 14000/30000 pérdida 0.0621
+  paso 14500/30000 pérdida 0.1048
+  paso 15000/30000 pérdida 0.0710
+  paso 15500/30000 pérdida 0.0515
+  paso 16000/30000 pérdida 0.0506
+  paso 16500/30000 pérdida 0.0381
+  paso 17000/30000 pérdida 0.0433
+  paso 17500/30000 pérdida 0.0830
+  paso 18000/30000 pérdida 0.0539
+  paso 18500/30000 pérdida 0.0097
+  paso 19000/30000 pérdida 0.0256
+  paso 19500/30000 pérdida 0.0176
+  paso 20000/30000 pérdida 0.0086
+  paso 20500/30000 pérdida 0.0146
+  paso 21000/30000 pérdida 0.0008
+  paso 21500/30000 pérdida 0.0021
+  paso 22000/30000 pérdida 0.0065
+  paso 22500/30000 pérdida 0.0134
+  paso 23000/30000 pérdida 0.0009
+  paso 23500/30000 pérdida 0.0089
+  paso 24000/30000 pérdida 0.0003
+  paso 24500/30000 pérdida 0.0004
+  paso 25000/30000 pérdida 0.0012
+  paso 25500/30000 pérdida 0.0029
+  paso 26000/30000 pérdida 0.0004
+  paso 26500/30000 pérdida 0.0002
+  paso 27000/30000 pérdida 0.0002
+  paso 27500/30000 pérdida 0.0002
+  paso 28000/30000 pérdida 0.0003
+  paso 28500/30000 pérdida 0.0001
+  paso 29000/30000 pérdida 0.0001
+  paso 29500/30000 pérdida 0.0001
+  paso 29999/30000 pérdida 0.0001
+5/6 Examen…
+  {"umbral": 0.3, "oye_limpio": 0.916, "oye_con_ruido": 0.818, "salta_con_parecidas": 0.07916666666666666, "saltos_hora_gente": 223.88442468798087, "saltos_hora_audio_variado": 253.73444414435}
+  {"umbral": 0.4, "oye_limpio": 0.916, "oye_con_ruido": 0.811, "salta_con_parecidas": 0.075, "saltos_hora_gente": 217.3448452726962, "saltos_hora_audio_variado": 242.04807512517397}
+  {"umbral": 0.5, "oye_limpio": 0.916, "oye_con_ruido": 0.809, "salta_con_parecidas": 0.07083333333333333, "saltos_hora_gente": 210.42058471533596, "saltos_hora_audio_variado": 232.13803419691268}
+  {"umbral": 0.6, "oye_limpio": 0.916, "oye_con_ruido": 0.807, "salta_con_parecidas": 0.07083333333333333, "saltos_hora_gente": 204.26568644212688, "saltos_hora_audio_variado": 221.66704755573096}
+  {"umbral": 0.7, "oye_limpio": 0.916, "oye_con_ruido": 0.804, "salta_con_parecidas": 0.07083333333333333, "saltos_hora_gente": 194.64865789023767, "saltos_hora_audio_variado": 212.50493424469695}
+  {"umbral": 0.8, "oye_limpio": 0.914, "oye_con_ruido": 0.8, "salta_con_parecidas": 0.07083333333333333, "saltos_hora_gente": 182.33886134381947, "saltos_hora_audio_variado": 200.7250742733675}
+  {"umbral": 0.9, "oye_limpio": 0.914, "oye_con_ruido": 0.791, "salta_con_parecidas": 0.0625, "saltos_hora_gente": 170.41374593947685, "saltos_hora_audio_variado": 185.8600128809756}
+  {"umbral": 0.95, "oye_limpio": 0.914, "oye_con_ruido": 0.788, "salta_con_parecidas": 0.0625, "saltos_hora_gente": 155.0265002564541, "saltos_hora_audio_variado": 172.0233519622712}
+  {"umbral": 0.98, "oye_limpio": 0.908, "oye_con_ruido": 0.784, "salta_con_parecidas": 0.05416666666666667, "saltos_hora_gente": 142.71670371003592, "saltos_hora_audio_variado": 155.94290819188498}
+  umbrales: {'baja': 0.99, 'normal': 0.99, 'alta': 0.99}
+  Whisper base: {"confirma_positivos": 0.9047619047619048, "rechaza_falsos": 0.875, "segundos_por_clip": 0.6163821498167168}
+  Whisper small: {"confirma_positivos": 0.8888888888888888, "rechaza_falsos": 0.925, "segundos_por_clip": 1.5030908677184467}
+6/6 Guardando…
