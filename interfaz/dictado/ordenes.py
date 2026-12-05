@@ -739,6 +739,8 @@ def interpretar(texto):
 
     # --- abrir apps, webs y carpetas («abre X», «lanza X»...). Varias: «abre spotify y chrome» → IA
     m = re.match(r"^(?:abre|abreme|abrir|lanza|inicia|ejecuta|arranca|entra en|ve a|vete a|llevame a)\s+(.+)$", t)
+    if m and re.match(r"^(el |un |este |ese )?(comando|script|programa para|codigo)\b", m.group(1)):
+        return None                                   # «ejecuta el comando de…»: eso lo hace la IA
     if m and not re.search(r"\b(y|luego|despues|entonces)\b", m.group(1)):
         return _app_o_web(m.group(1))
 
@@ -761,7 +763,19 @@ def interpretar_varias(texto):
             a = interpretar(f"{verbo} {p}")              # «abre Spotify y Chrome»
         if a is None or a.pregunta:
             return None
+        if a.icono == "app" and not getattr(a, "conocida", False):
+            try:                                       # «abre una terminal y en ella…»: si no es una app de verdad, IA
+                if _acciones().buscar_app(a.app, minimo=60)[0] is None:
+                    return None
+            except Exception:
+                return None
         acciones.append(a)
+    # «abre chrome y busca X»: la búsqueda ya se abre en Chrome, no hace falta una ventana vacía antes
+    if len(acciones) >= 2 and getattr(acciones[0], "app", "") == "Google Chrome" and acciones[1].icono == "web":
+        acciones = acciones[1:]
+    # «…y escribe X» / «…en ella / en esa…» después de abrir algo: hacerlo dentro de la app → IA
+    if re.search(r"\b(en ella|en el|en esa|en ese|en la misma|ahi|dentro)\b", t) and any(a.icono == "app" for a in acciones):
+        return None
     return acciones
 
 
@@ -772,7 +786,9 @@ def hacer(texto, avisar, pedir_permiso, parar=None):
     varias = None if frase_crear(texto) else interpretar_varias(texto)
     if varias:
         hechos, app = [], ""
-        for a in varias:
+        for i, a in enumerate(varias):
+            if i and varias[i - 1].icono == "app" and a.icono == "escribir":
+                time.sleep(2.5)                        # que la app recién abierta esté delante
             try:
                 r = a.fn()
             except Exception as e:
