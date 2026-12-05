@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Oye Auraxia: encender o apagar
+GenericName=Que Auraxia responda al decir su nombre
+Comment=Enciende o apaga «Oye Auraxia» (Super+Mayús+A)
+Exec=aurora-oyente alternar
+Icon=auraxia
+Terminal=false
+Categories=Utility;Accessibility;
+Keywords=voz;auraxia;oye;alexa;asistente;micro;escuchar;palabra;
+NoDisplay=false
+X-KDE-Shortcuts=Meta+Shift+A

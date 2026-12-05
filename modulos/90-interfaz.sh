@@ -384,6 +384,8 @@ modulo_interfaz() {
     _aurora_copiar_dir "$AURORA_SRC/aspecto" "$AURORA_DST/aspecto"
     _aurora_copiar_dir "$AURORA_SRC/ajustes" "$AURORA_DST/ajustes"
     _aurora_copiar_dir "$AURORA_SRC/dictado" "$AURORA_DST/dictado"
+    # «Oye Auraxia»: el detector de su nombre (modelos pequeños, sin internet) y el «tin»
+    _aurora_copiar_dir "$AURORA_SRC/oyente" "$AURORA_DST/oyente"
     _aurora_copiar_dir "$AURORA_SRC/captura" "$AURORA_DST/captura"
     # estilo común (cristal, colores, interruptores, deslizadores) que usan todas las ventanas de Aurora
     _aurora_copiar_dir "$AURORA_SRC/comun" "$AURORA_DST/comun"
@@ -656,6 +658,7 @@ FIN
     _kw --file kglobalshortcutsrc --group services --group aurora-dictado.desktop --key _launch "Meta+D"
     _kw --file kglobalshortcutsrc --group services --group aurora-ordenes.desktop --key _launch "Meta+Shift+D"
     _kw --file kglobalshortcutsrc --group services --group aurora-pegar-movil.desktop --key _launch "Meta+Shift+V"
+    _kw --file kglobalshortcutsrc --group services --group aurora-oyente-alternar.desktop --key _launch "Meta+Shift+A"
     _kw --file kglobalshortcutsrc --group services --group org.kde.krunner.desktop --key _launch $'Alt+Space\tAlt+F2\tSearch'
     # Plasma tiene los atajos en memoria y reescribe kglobalshortcutsrc con lo suyo, así que lo de arriba
     # solo vale para una sesión nueva. Super+D y Super+Mayús+S se aplican también por D-Bus (ahora y
@@ -666,7 +669,7 @@ FIN
         mkdir -p "$HOME/.config/autostart"
         cp "$AURORA_SRC/aplicaciones/aurora-atajos.desktop" "$HOME/.config/autostart/aurora-atajos.desktop"
         if busctl --user status org.kde.kglobalaccel >/dev/null 2>&1; then
-            /usr/local/bin/aurora-atajos >/dev/null 2>&1 && ok "Atajos: Super+D dictado, Super+Mayús+D órdenes por voz, Super+Mayús+S captura, Super+Ctrl+D mostrar escritorio, Super+W widgets del dock" \
+            /usr/local/bin/aurora-atajos >/dev/null 2>&1 && ok "Atajos: Super+D dictado, Super+Mayús+D órdenes por voz, Super+Mayús+A «Oye Auraxia», Super+Mayús+S captura, Super+Ctrl+D mostrar escritorio, Super+W widgets del dock" \
                 || aviso "No se pudieron cambiar los atajos ahora; se aplicarán al volver a entrar en la sesión."
         fi
     fi
@@ -821,6 +824,8 @@ FIN
     else
         mkdir -p "$HOME/.config/autostart"
         cp "$AURORA_SRC/aplicaciones/aurora-isla.desktop" "$HOME/.config/autostart/aurora-isla.desktop"
+        # «Oye Auraxia»: escucha su nombre desde que entras (se apaga en Ajustes, Centro de control o Super+Mayús+A)
+        cp "$AURORA_SRC/aplicaciones/aurora-oyente.desktop" "$HOME/.config/autostart/aurora-oyente.desktop"
         cp "$AURORA_SRC/aplicaciones/aurora-apps-inicio.desktop" "$HOME/.config/autostart/aurora-apps-inicio.desktop"
     fi
     # WhatsApp al encender el PC: opcional (así llegan sus avisos sin abrirlo a mano). Apagado de serie.
@@ -889,6 +894,7 @@ FIN
     info "        Super+flechas colocar ventanas · Ctrl+Shift+Esc tareas · Super+Shift+S captura inteligente"
     info "        Super+D dictado por voz (hablas y se escribe donde esté el cursor)"
     info "        Super+Mayús+D órdenes por voz para Auraxia («abre Spotify», «siguiente canción»)"
+    info "        «Auraxia, …» en voz alta: responde sin pulsar nada (Super+Mayús+A lo enciende o apaga)"
     info "Modo claro/oscuro: automático (8:00-20:00). Para cambiarlo: aurora-tema claro | oscuro | auto"
 }
 
@@ -923,6 +929,34 @@ _aurora_voz_y_teclado() {
         info "Dictado: descargando el modelo de voz ($modelo)..."
         "$py" -c "from faster_whisper.utils import download_model; download_model('$modelo')" >/dev/null 2>&1 \
             && ok "Dictado listo: Super+D" || aviso "El modelo de voz se descargará la primera vez que dictes."
+    fi
+
+    # «Oye Auraxia»: Whisper pequeño (en el procesador) que confirma que dijiste «Auraxia», y una voz
+    # española (Piper) por si activas «Contestar también en voz alta». Todo se queda en el PC.
+    local confirmar
+    confirmar="$(python3 -c 'import json;print(json.load(open("'"$AURORA_SRC"'/oyente/modelos/auraxia.json")).get("confirmar","base"))' 2>/dev/null || echo base)"
+    if [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
+        ejecutar "descargar el modelo de voz $confirmar y la voz española de Piper"
+    elif "$py" -c "import faster_whisper" 2>/dev/null; then
+        "$py" -c "from faster_whisper.utils import download_model; download_model('$confirmar')" >/dev/null 2>&1 \
+            && ok "Oye Auraxia: confirmación de su nombre lista" || aviso "Oye Auraxia descargará su modelo la primera vez."
+        if ! "$py" -c "import piper" 2>/dev/null; then
+            ejecutar sudo "$AURORA_DST/venv/bin/pip" install --quiet "piper-tts>=1.3" \
+                || aviso "Sin voz para contestar en voz alta (lo demás funciona igual)."
+        fi
+        local voz=/usr/local/share/aurora/voz base=https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/sharvard/medium
+        if [[ ! -f "$voz/es_ES-sharvard-medium.onnx" ]]; then
+            ejecutar sudo install -d -m 0755 "$voz"
+            sudo curl -fsSL -o "$voz/es_ES-sharvard-medium.onnx" "$base/es_ES-sharvard-medium.onnx" \
+                && sudo curl -fsSL -o "$voz/es_ES-sharvard-medium.onnx.json" "$base/es_ES-sharvard-medium.onnx.json" \
+                || { sudo rm -f "$voz"/es_ES-sharvard-medium.onnx*; aviso "No se pudo descargar la voz (se puede repetir luego)."; }
+        fi
+    fi
+    if [[ "${MODO_SIMULAR:-0}" == "0" ]]; then
+        pkill -f "/usr/local/share/aurora/oyente/oyente.py" 2>/dev/null; sleep 0.5
+        if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
+            (setsid aurora-oyente >/dev/null 2>&1 &) ; ok "Oye Auraxia escuchando su nombre (puntito cian en la isla)"
+        fi
     fi
 
     # teclado virtual (ydotoold), solo para tu usuario

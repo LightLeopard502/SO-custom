@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Oye Auraxia
+Comment=Auraxia responde al decir su nombre (todo en tu PC, sin enviar audio)
+Exec=aurora-oyente
+Icon=auraxia
+NoDisplay=true
+X-KDE-autostart-phase=2
+OnlyShowIn=KDE;
