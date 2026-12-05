@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Pegar del móvil
+Comment=Pega lo último que copiaste en tu móvil (Super+Mayús+V)
+Exec=aurora-isla movil pegar
+Icon=aurora-movil
+NoDisplay=true
+Terminal=false
+X-KDE-GlobalAccel-CommandShortcut=true

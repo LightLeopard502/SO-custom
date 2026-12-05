@@ -654,6 +654,7 @@ FIN
     _kw --file kglobalshortcutsrc --group kwin --key "Show Desktop" "Meta+Ctrl+D,Meta+D,Mostrar el escritorio"
     _kw --file kglobalshortcutsrc --group services --group aurora-dictado.desktop --key _launch "Meta+D"
     _kw --file kglobalshortcutsrc --group services --group aurora-ordenes.desktop --key _launch "Meta+Shift+D"
+    _kw --file kglobalshortcutsrc --group services --group aurora-pegar-movil.desktop --key _launch "Meta+Shift+V"
     _kw --file kglobalshortcutsrc --group services --group org.kde.krunner.desktop --key _launch $'Alt+Space\tAlt+F2\tSearch'
     # Plasma tiene los atajos en memoria y reescribe kglobalshortcutsrc con lo suyo, así que lo de arriba
     # solo vale para una sesión nueva. Super+D y Super+Mayús+S se aplican también por D-Bus (ahora y

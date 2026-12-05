@@ -385,6 +385,15 @@ def arrancar(app, isla, conf, activo):
         vigia.directoryChanged.connect(nueva_captura)
         app._vigia_capturas = vigia
 
+    # ---------------------------------------------------------- tu móvil (KDE Connect)
+    # portapapeles compartido, llamadas y SMS del móvil en la isla (puente_movil.py)
+    if (activo("LLAMADAS") or activo("SMS") or activo("PORTAPAPELES")) and shutil.which("kdeconnect-cli"):
+        try:
+            import puente_movil
+            puente_movil.arrancar(app, isla, conf, activo)
+        except Exception as e:
+            print("Móvil en la isla:", e, flush=True)
+
     # ---------------------------------------------------------- portapapeles
     def guardar_copiado(texto):
         """Historial para el Buscador (Ctrl+4): lo de las últimas 8 horas, solo en tu PC.
@@ -437,14 +446,22 @@ def arrancar(app, isla, conf, activo):
                         return
                     ultimo["texto"] = texto
                     guardar_copiado(texto)
-                    # avisos «grandes» o llamadas en curso tienen prioridad
-                    if isla.temporal in ("aviso", "avisoBotones", "iaLista"):
-                        return
-                    corto = " ".join(texto.split())
-                    isla._aviso = {"titulo": "Copiado", "texto": (corto[:70] + "…") if len(corto) > 70 else corto,
-                                   "icono": "copiar", "color": "#8b5cff", "botones": [], "imagen": ""}
-                    isla.cambio.emit()
-                    isla.temporal_("copiado", 1.6)
+
+                    def normal():
+                        # avisos «grandes» o llamadas en curso tienen prioridad
+                        if isla.temporal in ("aviso", "avisoBotones", "iaLista", "movilSms", "movilCodigo"):
+                            return
+                        corto = " ".join(texto.split())
+                        isla._aviso = {"titulo": "Copiado", "texto": (corto[:70] + "…") if len(corto) > 70 else corto,
+                                       "icono": "copiar", "color": "#8b5cff", "botones": [], "imagen": ""}
+                        isla.cambio.emit()
+                        isla.temporal_("copiado", 1.6)
+                    # ¿lo has copiado en el móvil? (puente_movil.py lo distingue y lo enseña distinto)
+                    puente = getattr(isla, "puente_movil", None)
+                    if puente:
+                        puente.copiado(texto, normal)
+                    else:
+                        normal()
 
             receptor = Receptor(app)
             QDBusConnection.sessionBus().connect("org.kde.klipper", "/klipper", "org.kde.klipper.klipper",

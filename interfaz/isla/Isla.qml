@@ -66,6 +66,11 @@ Item {
         "orden":         [420, 36, 18],
         "ordenHecha":    [300, 30, 15],
         "ordenConfirmar": [470, 128, 32],
+        // tu móvil (puente_movil.py)
+        "movilCopiado":  [500, 86, 30],
+        "movilLlamada":  [600, 118, 36],
+        "movilSms":      [580, 138, 34],
+        "movilCodigo":   [470, 80, 30],
         "oculta":        [50, 10, 5]
     })
     // con el ratón encima en reposo: Auraxia + tiempo y hora de otras ciudades (si están)
@@ -89,6 +94,7 @@ Item {
                            : vista === "orden" && isla.orden.estado === "trabajando"
                              ? [Math.max(380, Math.min(520, medidaOrden.width + 130)), 30, 15]
                            : vista === "ordenHecha" ? [Math.max(220, Math.min(540, medidaHecha.width + 76)), 30, 15]
+                           : vista === "movilSms" && !isla.movil.puedeResponder ? [580, 96, 32]
                            : (tam[vista] || tam["reposo"])
 
     TextMetrics { id: medidaOrden; font.family: "Inter"; font.pixelSize: 14; font.weight: Font.Medium
@@ -312,6 +318,7 @@ Item {
                 else if (vista === "dictado") isla.accion("parar-dictado")
                 else if (vista === "orden" && isla.orden.estado === "escuchando") isla.accion("parar-dictado")
                 else if (vista === "ordenHecha") isla.accion("cerrar")
+                else if (vista === "movilCopiado") isla.accion("movil:cerrar")
                 else if (vista === "musica") raiz.abierta = true
                 else if (vista === "musicaGrande") ondaGrande.lanzar("toque", 1, toqueIsla.point.position.x, toqueIsla.point.position.y)
             }
@@ -419,6 +426,10 @@ Item {
                     "enviar":  "M4 11.5 L20 4.5 L14.8 20 L11.4 13 Z M11.4 13 L20 4.5",
                     "borrar":  "M5 7 H19 M9.5 7 V4.5 H14.5 V7 M7 7 L8 20 H16 L17 7 M10.5 10.5 V16.5 M13.5 10.5 V16.5",
                     "candado": "M7 11 H17 V19.5 H7 Z M9 11 V8 A3 3 0 0 1 15 8 V11",
+                    "movil":   "M8.5 3 H15.5 A1.8 1.8 0 0 1 17.3 4.8 V19.2 A1.8 1.8 0 0 1 15.5 21 H8.5 A1.8 1.8 0 0 1 6.7 19.2 V4.8 A1.8 1.8 0 0 1 8.5 3 Z M10.8 18 H13.2",
+                    "sms":     "M5 4.5 H19 A2 2 0 0 1 21 6.5 V14.5 A2 2 0 0 1 19 16.5 H11 L6.5 20 V16.5 H5 A2 2 0 0 1 3 14.5 V6.5 A2 2 0 0 1 5 4.5 Z M7.5 9 H16.5 M7.5 12 H13",
+                    "sinTimbre": "M6.5 16.5 V11 A5.5 5.5 0 0 1 15.4 6.7 M17.5 10.5 V16.5 H8.5 M10 19.5 A2 2 0 0 0 14 19.5 M4 4 L20 20",
+                    "subir":   "M12 19 V5.5 M6.5 11 L12 5.5 L17.5 11",
                     "wifi":    "M3.5 9.5 A12 12 0 0 1 20.5 9.5 M6.5 12.8 A7.6 7.6 0 0 1 17.5 12.8 M9.4 16 A3.4 3.4 0 0 1 14.6 16 M12 19 V19.1",
                     "bluetooth": "M7 7.5 L17 16.5 L12 20.5 V3.5 L17 7.5 L7 16.5",
                     "web":     "M20.5 12 A8.5 8.5 0 1 1 3.5 12 A8.5 8.5 0 1 1 20.5 12 Z M3.5 12 H20.5 M12 3.5 C9.3 6.3 9.3 17.7 12 20.5 C14.7 17.7 14.7 6.3 12 3.5 Z",
@@ -690,6 +701,191 @@ Item {
                     text: Math.floor(seg / 60) + ":" + ("0" + (seg % 60)).slice(-2)
                     Timer { interval: 500; repeat: true; triggeredOnStart: true; running: raiz.vista === "llamada"
                         onTriggered: reloj.seg = Math.max(0, Math.floor(Date.now() / 1000 - (isla.llamada.desde || 0))) } }
+            }
+        }
+
+        // ---------- tu móvil (puente_movil.py) ----------
+        component CuadroMovil: Rectangle {
+            property string que: "movil"
+            property real lado: 46
+            width: lado; height: lado; radius: lado * 0.27
+            gradient: Gradient {
+                GradientStop { position: 0; color: "#46d97f" }
+                GradientStop { position: 1; color: "#1fae55" }
+            }
+            Icono { anchors.centerIn: parent; que: parent.que; lado: parent.lado * 0.5; grosor: 2; tinta: "white" }
+        }
+        component Tecla: Rectangle {
+            property string texto
+            height: 22; width: Math.max(24, tt.implicitWidth + 12); radius: 6
+            color: Qt.rgba(1, 1, 1, 0.14); border.color: Qt.rgba(1, 1, 1, 0.10)
+            Texto { id: tt; anchors.centerIn: parent; text: parent.texto; font.pixelSize: 12; font.weight: Font.DemiBold }
+        }
+        component BotonRedondo: Column {
+            property string icono
+            property string texto
+            property color fondo: Qt.rgba(1, 1, 1, 0.14)
+            property real giro: 0
+            property bool apagado: false
+            signal pulsado()
+            spacing: 5
+            opacity: apagado ? 0.4 : 1
+            Rectangle {
+                width: 44; height: 44; radius: 22; color: parent.fondo
+                anchors.horizontalCenter: parent.horizontalCenter
+                scale: pulsaR.pressed ? 0.9 : (sobreR.hovered ? 1.07 : 1)
+                Behavior on scale { NumberAnimation { duration: 120 } }
+                Icono { anchors.centerIn: parent; que: parent.parent.icono; lado: 21; grosor: 2; tinta: "white"
+                    rotation: parent.parent.giro }
+                HoverHandler { id: sobreR; cursorShape: Qt.PointingHandCursor }
+                TapHandler { id: pulsaR; onTapped: if (!parent.parent.apagado) parent.parent.pulsado() }
+            }
+            Texto { anchors.horizontalCenter: parent.horizontalCenter; text: parent.texto; font.pixelSize: 11
+                color: Qt.rgba(1, 1, 1, 0.72) }
+        }
+
+        // «Copiado en tu S24 Ultra»: lo copiaste en el móvil y ya está en el PC
+        Capa { nombre: "movilCopiado"
+            Row {
+                anchors.fill: parent; anchors.leftMargin: 26; anchors.rightMargin: 26; anchors.topMargin: 8
+                spacing: 14
+                CuadroMovil { anchors.verticalCenter: parent.verticalCenter }
+                Column {
+                    width: parent.width - 46 - teclas.width - 28; anchors.verticalCenter: parent.verticalCenter; spacing: 5
+                    Texto { width: parent.width; text: isla.movil.titulo || ""; font.pixelSize: 15; font.weight: Font.DemiBold }
+                    Texto { width: parent.width; text: isla.movil.texto || ""; font.family: "JetBrains Mono"
+                        font.pixelSize: 12; color: Qt.rgba(1, 1, 1, 0.66) }
+                }
+                Column {
+                    id: teclas; anchors.verticalCenter: parent.verticalCenter; spacing: 5
+                    Row { spacing: 4; anchors.horizontalCenter: parent.horizontalCenter
+                        Tecla { texto: "Ctrl" } Tecla { texto: "V" } }
+                    Texto { anchors.horizontalCenter: parent.horizontalCenter; text: "para pegar"; font.pixelSize: 11
+                        color: Qt.rgba(1, 1, 1, 0.55) }
+                }
+            }
+        }
+
+        // te están llamando al móvil: Rechazar / Silenciar / Responder
+        Capa { nombre: "movilLlamada"
+            Row {
+                anchors.fill: parent; anchors.leftMargin: 30; anchors.rightMargin: 28; anchors.topMargin: 6
+                spacing: 16
+                Item {
+                    width: 62; height: 62; anchors.verticalCenter: parent.verticalCenter
+                    // ondas que laten mientras suena
+                    Repeater { model: 2
+                        Rectangle { anchors.centerIn: parent; width: 62; height: 62; radius: 31; color: "transparent"
+                            border.width: 2; border.color: "#34c759"
+                            property real f: 0
+                            scale: 1 + f * 0.38; opacity: (1 - f) * 0.55
+                            SequentialAnimation on f { running: raiz.vista === "movilLlamada" && !isla.movil.silenciada
+                                loops: Animation.Infinite
+                                PauseAnimation { duration: index * 700 }
+                                NumberAnimation { from: 0; to: 1; duration: 1400; easing.type: Easing.OutCubic } } } }
+                    Rectangle {
+                        anchors.fill: parent; radius: 31
+                        gradient: Gradient {
+                            GradientStop { position: 0; color: "#ff9a6b" }
+                            GradientStop { position: 1; color: "#e24c8a" }
+                        }
+                        Text { anchors.centerIn: parent; text: isla.movil.iniciales || "?"; color: "white"
+                            font.family: "Sora"; font.pixelSize: 22; font.weight: Font.DemiBold }
+                    }
+                }
+                Column {
+                    width: parent.width - 62 - botonesL.width - 32; anchors.verticalCenter: parent.verticalCenter; spacing: 5
+                    Text { width: parent.width; text: isla.movil.nombre || ""; color: "white"; elide: Text.ElideRight
+                        font.family: "Sora"; font.pixelSize: 19; font.weight: Font.DemiBold }
+                    Row { spacing: 6
+                        Icono { que: "movil"; lado: 13; grosor: 1.8; tinta: Qt.rgba(1, 1, 1, 0.62); anchors.verticalCenter: parent.verticalCenter }
+                        Texto { text: isla.movil.botones === false ? "Abre «Mi móvil» para contestar desde el PC"
+                                    : isla.movil.silenciada ? "Sin timbre · sigue en tu móvil" : "Llamada en tu móvil"
+                            font.pixelSize: 12; color: Qt.rgba(1, 1, 1, 0.62) } }
+                }
+                Row {
+                    id: botonesL; spacing: 16; anchors.verticalCenter: parent.verticalCenter
+                    BotonRedondo { icono: "telefono"; giro: 135; texto: "Rechazar"; fondo: "#ff3b30"; apagado: isla.movil.botones === false
+                        onPulsado: isla.accion("movil:rechazar") }
+                    BotonRedondo { icono: "sinTimbre"; texto: "Silenciar"; apagado: !!isla.movil.silenciada || isla.movil.botones === false
+                        onPulsado: isla.accion("movil:silenciar") }
+                    BotonRedondo { icono: "telefono"; texto: "Responder"; fondo: "#34c759"; apagado: isla.movil.botones === false
+                        onPulsado: isla.accion("movil:responder") }
+                }
+            }
+        }
+
+        // SMS del móvil: se lee y se contesta aquí (Intro envía, Esc lo deja)
+        Capa { nombre: "movilSms"
+            Item {
+                anchors.fill: parent; anchors.leftMargin: 26; anchors.rightMargin: 26; anchors.topMargin: 18
+                Row {
+                    id: cabSms; width: parent.width; spacing: 14
+                    CuadroMovil { que: "sms"; lado: 44 }
+                    Column {
+                        width: parent.width - 58; spacing: 4
+                        Row { width: parent.width
+                            Texto { width: parent.width - horaSms.width; text: isla.movil.titulo || ""; font.pixelSize: 15; font.weight: Font.DemiBold }
+                            Texto { id: horaSms; text: "SMS · ahora"; font.pixelSize: 12; color: Qt.rgba(1, 1, 1, 0.5) } }
+                        Text { width: parent.width; text: isla.movil.texto || ""; color: Qt.rgba(1, 1, 1, 0.78)
+                            font.family: "Inter"; font.pixelSize: 13; wrapMode: Text.Wrap; maximumLineCount: 2
+                            elide: Text.ElideRight; lineHeight: 1.1 }
+                    }
+                }
+                Row {
+                    visible: !!isla.movil.puedeResponder
+                    anchors.left: parent.left; anchors.leftMargin: 58; anchors.right: parent.right
+                    anchors.bottom: parent.bottom; anchors.bottomMargin: 18; spacing: 10
+                    Rectangle {
+                        width: parent.width - 48; height: 38; radius: 19
+                        color: Qt.rgba(1, 1, 1, 0.10); border.color: campoSms.activeFocus ? "#9a7bff" : Qt.rgba(1, 1, 1, 0.14)
+                        TextInput {
+                            id: campoSms
+                            anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16
+                            verticalAlignment: TextInput.AlignVCenter; clip: true
+                            color: "white"; font.family: "Inter"; font.pixelSize: 13; selectionColor: "#7b4dff"
+                            property bool avisado: false
+                            onActiveFocusChanged: if (activeFocus && !avisado) { avisado = true; isla.accion("movil:escribiendo") }
+                            onAccepted: if (text.trim() !== "") { isla.accion("movil:responder:" + text); text = ""; avisado = false }
+                            Keys.onEscapePressed: { text = ""; avisado = false; isla.accion("movil:cerrar") }
+                            Text { anchors.verticalCenter: parent.verticalCenter; visible: !parent.text && !parent.activeFocus
+                                text: "Responder…"; color: Qt.rgba(1, 1, 1, 0.45); font.family: "Inter"; font.pixelSize: 13 }
+                            TapHandler { onTapped: campoSms.forceActiveFocus() }
+                        }
+                    }
+                    Rectangle {
+                        width: 38; height: 38; radius: 19; color: campoSms.text.trim() ? "#8b5cff" : Qt.rgba(1, 1, 1, 0.14)
+                        Icono { anchors.centerIn: parent; que: "subir"; lado: 18; grosor: 2.2; tinta: "white" }
+                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+                        TapHandler { onTapped: campoSms.accepted() }
+                    }
+                }
+            }
+        }
+
+        // código de verificación de un SMS, en grande y con «Copiar»
+        Capa { nombre: "movilCodigo"
+            Row {
+                anchors.fill: parent; anchors.leftMargin: 22; anchors.rightMargin: 22; anchors.topMargin: 6
+                spacing: 13
+                CuadroMovil { que: "sms"; lado: 40; anchors.verticalCenter: parent.verticalCenter }
+                Column {
+                    width: parent.width - 40 - botonCod.width - 26; anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                    Texto { width: parent.width; text: isla.movil.origen || "Código"; font.pixelSize: 12; color: Qt.rgba(1, 1, 1, 0.6) }
+                    Text { text: isla.movil.codigo || ""; color: "white"; font.family: "JetBrains Mono"; font.pixelSize: 19
+                        font.weight: Font.DemiBold; font.letterSpacing: 2 }
+                }
+                Rectangle {
+                    id: botonCod; anchors.verticalCenter: parent.verticalCenter
+                    height: 30; radius: 15; width: filaCod.implicitWidth + 28; color: "#8b5cff"
+                    scale: pulsaCod.pressed ? 0.94 : 1
+                    Behavior on scale { NumberAnimation { duration: 120 } }
+                    Row { id: filaCod; anchors.centerIn: parent; spacing: 6
+                        Icono { que: "copiar"; lado: 14; grosor: 2; tinta: "white"; anchors.verticalCenter: parent.verticalCenter }
+                        Texto { text: "Copiar"; font.pixelSize: 13; font.weight: Font.DemiBold } }
+                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+                    TapHandler { id: pulsaCod; onTapped: isla.accion("movil:copiar-codigo") }
+                }
             }
         }
 
