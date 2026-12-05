@@ -128,13 +128,15 @@ def arrancar(app, isla, conf, activo):
         if activo("LLAMADAS"):
             en_llamada = any(es_whatsapp(p) for p in micro_apps if p)
             ahora = time.time()
-            if en_llamada:
+            if en_llamada and isla._llamada.get("app") not in (None, "WhatsApp"):
+                pass                    # ya hay una llamada del móvil en la isla (puente_movil.py)
+            elif en_llamada:
                 estado_llamada["visto"] = ahora
                 if not isla._llamada.get("activa"):
                     estado_llamada["desde"] = ahora
                     isla.poner("llamada", {"activa": True, "desde": ahora, "app": "WhatsApp",
                                            "abrir": ABRIR_WHATSAPP, "camara": camara})
-            elif isla._llamada.get("activa") and ahora - estado_llamada["visto"] > 4:
+            elif isla._llamada.get("app") == "WhatsApp" and ahora - estado_llamada["visto"] > 4:
                 dur = int(estado_llamada["visto"] - estado_llamada["desde"])
                 isla.poner("llamada", {})
                 isla.avisar("Llamada terminada", f"WhatsApp · {dur // 60}:{dur % 60:02d}", "telefono", "#25d366", 3)

@@ -5,7 +5,10 @@ Usa KDE Connect, que ya está emparejado con el móvil, y la conexión de «Mi m
     («Copiado en tu S24 Ultra»). Super+Mayús+V pega lo último del móvil aunque después hayas
     copiado otra cosa en el PC (aurora-isla movil pegar).
   - Llamadas: Rechazar, Silenciar y Responder desde la isla. Los botones necesitan «Mi móvil»
-    conectado (adb); la voz sigue en el móvil.
+    conectado (adb); la voz sigue en el móvil. Si la coges, la isla cuenta el tiempo.
+    Llegan por tres caminos, por si uno falla: el aviso de llamada de KDE Connect (necesita los
+    permisos de teléfono en el móvil: se dan solos por adb), el estado del teléfono por adb
+    (con «Mi móvil» conectado) y las notificaciones del móvil («Llamada entrante», «Llamada perdida»).
   - SMS: se leen y se contestan desde la isla (respuesta rápida de la notificación del móvil).
   - Códigos de verificación: en grande, con botón Copiar.
 
@@ -29,6 +32,17 @@ IFZ_UNA = "org.kde.kdeconnect.device.notifications.notification"
 IFZ_TEL = "org.kde.kdeconnect.device.telephony"
 VERDE = "#30c85a"
 LISTO_PORTAPAPELES = Path.home() / ".config" / "aurora" / "movil-portapapeles-listo"
+LISTO_LLAMADAS = Path.home() / ".config" / "aurora" / "movil-llamadas-listo"
+# permisos que necesita el «Aviso de llamadas» de KDE Connect en Android (sin ellos no manda nada)
+PERMISOS_LLAMADAS = ("android.permission.READ_PHONE_STATE", "android.permission.READ_CALL_LOG",
+                     "android.permission.READ_CONTACTS")
+# notificaciones de la app Teléfono del móvil (Samsung, Google...)
+APPS_TELEFONO = re.compile(r"tel[eé]fono|phone|dialer|incall|llamadas?\b|calls?\b", re.I)
+ENTRANTE = re.compile(r"entrante|incoming|te est[aá] llamando|llamando", re.I)
+PERDIDA = re.compile(r"perdida|missed", re.I)
+# estado del teléfono por adb (una sola conexión que va leyendo; muy poco gasto)
+ORDEN_ESTADO = ("while true; do dumpsys telephony.registry | grep -E 'mCallState=|mCallIncomingNumber='; "
+                "echo FIN; sleep 1; done")
 
 # Códigos de verificación: una palabra clave y un número de 4 a 8 cifras (o «123 456»)
 CLAVE_CODIGO = re.compile(r"c[oó]digo|code|clave|verificaci|\botp\b|\bpin\b|token|contrase|autentic", re.I)
@@ -148,6 +162,10 @@ def arrancar(app, isla, conf, activo):
             self.serie = ""                 # móvil por adb (para los botones de las llamadas)
             self.sms = {}                   # SMS que se enseña (ruta del dispositivo, replyId)
             self.fin_llamada = None
+            self.ultima_llamada = {"t": 0, "evento": "", "nombre": ""}   # para no avisar dos veces
+            self.estado_tel = 0             # 0 = nada, 1 = sonando, 2 = en llamada (por adb)
+            self.tel_proc = None            # el adb que lee el estado del teléfono
+            self.tel_intento = 0
             isla.manejadores["movil"] = self.mensaje
             isla.puente_movil = self
 
@@ -263,49 +281,181 @@ def arrancar(app, isla, conf, activo):
             self.en_hilo(dar, luego)
 
         # ------------------------------------------------------------ llamadas
+        def repetida(self, evento, nombre=""):
+            """El mismo aviso puede llegar por KDE Connect, por adb y por la notificación del móvil."""
+            u = self.ultima_llamada
+            return u["evento"] == evento and time.time() - u["t"] < (60 if evento == "perdida" else 30)
+
+        def sonando(self, nombre, numero="", origen=""):
+            """Te están llamando: la isla enseña quién, con Rechazar / Silenciar / Responder."""
+            if not activo("LLAMADAS"):
+                return
+            nombre = (nombre or "").strip()
+            ya = isla._movil.get("llamada")
+            # si ya está en la isla, solo se mejora el nombre (KDE Connect lo trae de tus contactos)
+            if ya and (not nombre or nombre == isla._movil.get("nombre")):
+                return
+            if not ya and self.repetida("sonando") and not nombre:
+                return
+            nombre = nombre or numero or "Llamada entrante"
+            iniciales = "".join(p[0] for p in re.findall(r"[^\W\d_]+", nombre)[:2]).upper()
+            datos = dict(vista="llamada", llamada=True, nombre=nombre, numero=numero, iniciales=iniciales,
+                         desde=(isla._movil.get("desde") if ya else None) or time.time(),
+                         botones=bool(self.serie))
+            self.poner(**datos)
+            self.ultima_llamada = {"t": time.time(), "evento": "sonando", "nombre": nombre}
+            if not ya:
+                self.fin_llamada = time.time() + 45
+                QTimer.singleShot(46_000, self.revisar_llamada)
+                if not self.tel_vivo():
+                    # buscar el móvil por adb para que funcionen los botones (si no, solo se avisa)
+                    self.en_hilo(lambda: movil_adb(buscar=True), self.adb_listo)
+
+        def perdida(self, nombre):
+            if isla._movil.get("llamada"):
+                self.fin_llamada = None
+                self.quitar("llamada")
+            nombre = (nombre or "").strip()
+            if nombre == "Llamada entrante":
+                nombre = ""
+            # repetida: no se avisa otra vez, salvo que ahora sí se sepa quién era
+            if self.repetida("perdida") and (not nombre or self.ultima_llamada.get("nombre") != "un número oculto"):
+                return
+            antes = self.ultima_llamada.get("nombre", "")
+            nombre = nombre or (antes if antes != "Llamada entrante" else "") or "un número oculto"
+            self.ultima_llamada = {"t": time.time(), "evento": "perdida", "nombre": nombre}
+            self.aviso(f"Llamada perdida de {nombre}", "En tu móvil", "telefono", "#ff3b30", 6)
+
+        def cogida(self):
+            """La has cogido (en el móvil o desde la isla): la isla cuenta el tiempo."""
+            nombre = isla._movil.get("nombre") or self.ultima_llamada.get("nombre") or "Tu móvil"
+            if nombre == "Llamada entrante":
+                nombre = "Tu móvil"
+            self.fin_llamada = None
+            self.quitar("llamada")
+            if not isla._llamada.get("activa"):
+                isla.poner("llamada", {"activa": True, "desde": time.time(), "app": nombre,
+                                       "abrir": "aurora-movil", "movil": True})
+
+        def colgada(self):
+            ll = isla._llamada
+            if ll.get("movil"):
+                dur = int(time.time() - ll.get("desde", time.time()))
+                isla.poner("llamada", {})
+                isla.avisar("Llamada terminada", f"{ll.get('app', 'Tu móvil')} · {dur // 60}:{dur % 60:02d}",
+                            "telefono", VERDE, 3)
+
         @pyqtSlot(QDBusMessage)
         def llamada(self, msg):
+            """Señal callReceived de KDE Connect: (evento, número, nombre)."""
             if not activo("LLAMADAS"):
                 return
             a = list(msg.arguments()) + ["", "", ""]
-            evento, numero, nombre = str(a[0]), str(a[1]), str(a[2] or a[1])
+            evento, numero, nombre = str(a[0]), str(a[1]), str(a[2] or "")
+            if nombre == numero:
+                nombre = ""
             if evento == "callReceived":
-                iniciales = "".join(p[0] for p in re.findall(r"[^\W\d_]+", nombre)[:2]).upper()
-                self.poner(vista="llamada", llamada=True, nombre=nombre or "Número oculto", numero=numero,
-                           iniciales=iniciales, desde=time.time())
-                self.fin_llamada = time.time() + 40
-                QTimer.singleShot(41_000, self.revisar_llamada)
-                # buscar el móvil por adb para que funcionen los botones (si no, solo se avisa)
-                self.en_hilo(lambda: movil_adb(buscar=True), self.adb_listo)
+                self.sonando(nombre, numero, "kdeconnect")
             elif evento == "missedCall":
-                self.fin_llamada = None
-                self.quitar("llamada")
-                self.aviso(f"Llamada perdida de {nombre}", "En tu móvil", "telefono", "#ff3b30", 5)
+                self.perdida(nombre or numero)
 
         def adb_listo(self, serie):
             self.serie = serie
+            if serie:
+                self.preparar_llamadas()
+                self.vigilar_telefono()
             if isla._movil.get("llamada"):
                 isla._movil = dict(isla._movil, botones=bool(serie))
                 isla.cambio.emit()
-                if serie:
-                    self.vigilar_llamada()
 
-        def vigilar_llamada(self):
-            """Con adb se sabe cuándo deja de sonar (cogida en el móvil, colgada...)."""
-            def estado():
-                _, out = _adb("shell", "dumpsys", "telephony.registry", serie=self.serie, seg=4)
-                m = re.search(r"mCallState=(\d)", out)
-                return int(m.group(1)) if m else -1
+        # --- estado del teléfono por adb: suena (1), en llamada (2), nada (0)
+        def tel_vivo(self):
+            return self.tel_proc is not None and self.tel_proc.poll() is None
 
-            def luego(e):
-                if not isla._movil.get("llamada"):
-                    return
-                if e in (0, 2):           # 0 = ya no suena, 2 = en llamada
-                    self.fin_llamada = None
-                    self.quitar("llamada")
-                else:
-                    QTimer.singleShot(1500, self.vigilar_llamada)
-            self.en_hilo(estado, luego)
+        def vigilar_telefono(self):
+            if self.tel_vivo() or not self.serie or not activo("LLAMADAS") or not shutil.which("adb"):
+                return
+            try:
+                self.tel_proc = subprocess.Popen(["adb", "-s", self.serie, "shell", ORDEN_ESTADO],
+                                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+            except Exception:
+                self.tel_proc = None
+                return
+            proc = self.tel_proc
+
+            def leer():
+                estados, numero = [], ""
+                for linea in proc.stdout:
+                    linea = linea.strip()
+                    if linea.startswith("mCallState="):
+                        m = re.match(r"mCallState=(\d)", linea)
+                        if m:
+                            estados.append(int(m.group(1)))
+                    elif linea.startswith("mCallIncomingNumber="):
+                        n = linea.split("=", 1)[1].strip()
+                        if n and n.lower() not in ("null", "") and not numero:
+                            numero = n
+                    elif linea == "FIN":
+                        e = 2 if 2 in estados else (1 if 1 in estados else 0)
+                        self.hecho.emit(lambda e=e, n=numero: self.estado_telefono(e, n))
+                        estados, numero = [], ""
+            threading.Thread(target=leer, daemon=True).start()
+
+        def estado_telefono(self, e, numero):
+            antes, self.estado_tel = self.estado_tel, e
+            if e == antes:
+                return
+            if e == 1:
+                # suena: sale ya en la isla; el nombre llega por KDE Connect o de tus contactos
+                self.sonando("", numero, "adb")
+                if numero:
+                    self.en_hilo(lambda: self.buscar_contacto(numero),
+                                 lambda n: n and isla._movil.get("llamada") and self.sonando(n, numero, "adb"))
+            elif e == 2:
+                self.cogida()
+            elif e == 0:
+                if antes == 1 and isla._movil.get("llamada"):
+                    # dejó de sonar sin cogerla: perdida (o rechazada); el móvil también lo avisa
+                    QTimer.singleShot(2500, lambda: isla._movil.get("llamada") and self.perdida(
+                        isla._movil.get("nombre", "")))
+                elif antes == 2:
+                    self.colgada()
+
+        def buscar_contacto(self, numero):
+            n = re.sub(r"[^\d+]", "", numero)
+            if not n:
+                return ""
+            _, out = _adb("shell", "content", "query", "--uri", f"content://com.android.contacts/phone_lookup/{n}",
+                          "--projection", "display_name", serie=self.serie, seg=4)
+            m = re.search(r"display_name=([^,\n]+)", out)
+            return m.group(1).strip() if m and m.group(1).strip() != "NULL" else ""
+
+        def preparar_llamadas(self):
+            """El «Aviso de llamadas» de KDE Connect en el móvil no manda nada si no tiene permiso para
+            ver el estado del teléfono, el registro de llamadas y los contactos. Con «Mi móvil»
+            conectado se dan solos (una vez)."""
+            if LISTO_LLAMADAS.exists() or not activo("LLAMADAS"):
+                return
+            serie = self.serie
+
+            def dar():
+                for permiso in PERMISOS_LLAMADAS:
+                    _adb("shell", "pm", "grant", PAQUETE_ANDROID, permiso, serie=serie)
+                _, out = _adb("shell", "dumpsys", "package", PAQUETE_ANDROID, serie=serie, seg=10)
+                ok = all(f"{x}: granted=true" in out for x in PERMISOS_LLAMADAS[:2])
+                if ok:
+                    # que KDE Connect se reinicie para activar el aviso de llamadas
+                    _adb("shell", "am", "force-stop", PAQUETE_ANDROID, serie=serie)
+                    _adb("shell", "monkey", "-p", PAQUETE_ANDROID, "-c", "android.intent.category.LAUNCHER", "1",
+                         serie=serie, seg=10)
+                    _adb("shell", "input", "keyevent", "KEYCODE_HOME", serie=serie)
+                return ok
+
+            def luego(ok):
+                if ok:
+                    LISTO_LLAMADAS.parent.mkdir(parents=True, exist_ok=True)
+                    LISTO_LLAMADAS.write_text("1\n")
+            self.en_hilo(dar, luego)
 
         def revisar_llamada(self):
             if self.fin_llamada and time.time() >= self.fin_llamada - 0.5:
@@ -314,15 +464,20 @@ def arrancar(app, isla, conf, activo):
 
         def tecla_llamada(self, tecla, hecho_titulo):
             serie = self.serie
+            nombre = isla._movil.get("nombre", "")
             self.quitar("llamada")
             self.fin_llamada = None
+            if tecla == "KEYCODE_ENDCALL":
+                self.ultima_llamada = {"t": time.time(), "evento": "perdida", "nombre": nombre}  # sin «perdida»
 
             def pulsar():
                 s = serie or movil_adb(buscar=True)
                 return bool(s) and _adb("shell", "input", "keyevent", tecla, serie=s)[0] == 0
 
             def luego(ok):
-                if ok:
+                if ok and tecla == "KEYCODE_CALL":
+                    self.cogida()
+                elif ok:
                     self.aviso(hecho_titulo, "", "telefono", VERDE, 2)
                 else:
                     self.aviso("No llego a tu móvil", "Abre «Mi móvil» una vez para conectarlo por wifi",
@@ -346,6 +501,16 @@ def arrancar(app, isla, conf, activo):
                 return
             app_n, titulo, texto = str(p.get("appName", "")), str(p.get("title", "")), str(p.get("text", ""))
             if NO_SMS.search(app_n):
+                return
+            if activo("LLAMADAS") and APPS_TELEFONO.search(app_n) and not APPS_SMS.search(app_n):
+                # la app Teléfono del móvil: «Llamada entrante» / «Llamadas perdidas · Mamá»
+                junto = f"{titulo} {texto}"
+                if PERDIDA.search(junto):
+                    quien = texto if PERDIDA.search(titulo) else titulo
+                    self.perdida(re.sub(r"\s*\(\d+\)$", "", quien.split("\n")[0]).strip())
+                elif ENTRANTE.search(junto):
+                    quien = texto if ENTRANTE.search(titulo) else titulo
+                    self.sonando(quien.split("\n")[0].strip(), "", "notificacion")
                 return
             codigo = buscar_codigo(f"{titulo} {texto}") if activo("SMS") else ""
             if codigo:
@@ -413,6 +578,10 @@ def arrancar(app, isla, conf, activo):
             alcance.update(ruta=p.dispositivo(), t=time.time())
             if alcance["ruta"] and activo("PORTAPAPELES"):
                 p.preparar_portapapeles()
+        if alcance["ruta"] and activo("LLAMADAS") and not p.tel_vivo() and time.time() - p.tel_intento > 60:
+            # con «Mi móvil» conectado se vigila el estado del teléfono (y se dan los permisos)
+            p.tel_intento = time.time()
+            p.en_hilo(lambda: movil_adb(buscar=True), p.adb_listo)
         if alcance["ruta"]:
             p.muestrear()
         else:
@@ -423,4 +592,7 @@ def arrancar(app, isla, conf, activo):
     if activo("LLAMADAS") and shutil.which("kwriteconfig6"):
         subprocess.Popen(["kwriteconfig6", "--file", "kdeconnect.notifyrc", "--group", "Event/callReceived",
                           "--key", "Action", ""], **nulo)
+        subprocess.Popen(["kwriteconfig6", "--file", "kdeconnect.notifyrc", "--group", "Event/missedCall",
+                          "--key", "Action", ""], **nulo)
+    app.aboutToQuit.connect(lambda: p.tel_vivo() and p.tel_proc.terminate())
     return p
