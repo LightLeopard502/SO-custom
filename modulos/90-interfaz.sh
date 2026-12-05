@@ -370,7 +370,8 @@ modulo_interfaz() {
                  python3-pil python3-numpy dbus-bin qml6-module-qtcore qml6-module-qtquick-effects \
                  ydotool tesseract-ocr tesseract-ocr-spa tesseract-ocr-eng \
                  python3-pyqt6.qtsvg qml6-module-qtquick-controls qml6-module-qtquick-dialogs \
-                 qml6-module-qtquick-layouts qt6-style-kvantum qt6-l10n-tools
+                 qml6-module-qtquick-layouts qt6-style-kvantum qt6-l10n-tools \
+                 poppler-utils xclip
 
     # 2) Archivos de Aurora en el sistema (para todos los usuarios del PC)
     info "Copiando temas, iconos, fondo, widgets y Auraxia..."
@@ -387,6 +388,8 @@ modulo_interfaz() {
     # «Oye Auraxia»: el detector de su nombre (modelos pequeños, sin internet) y el «tin»
     _aurora_copiar_dir "$AURORA_SRC/oyente" "$AURORA_DST/oyente"
     _aurora_copiar_dir "$AURORA_SRC/captura" "$AURORA_DST/captura"
+    # traductor (Super+T) y subtítulos en directo (Super+Mayús+T); los modelos los baja _aurora_traductor
+    _aurora_copiar_dir "$AURORA_SRC/traductor" "$AURORA_DST/traductor"
     # modos examen, cine y concentración (aurora-modo): el telón del cine y el fondo de la concentración
     _aurora_copiar_dir "$AURORA_SRC/modos" "$AURORA_DST/modos"
     # estilo común (cristal, colores, interruptores, deslizadores) que usan todas las ventanas de Aurora
@@ -458,6 +461,9 @@ modulo_interfaz() {
 
     # 3b) Dictado por voz (Whisper en la gráfica) y teclado virtual (dictado y control del PC)
     _aurora_voz_y_teclado
+
+    # 3c) Traductor sin internet (Super+T), subtítulos en directo y Auraxia tutora
+    _aurora_traductor_y_tutora
 
     # 4) Copia de seguridad de tu escritorio actual
     _aurora_copia_seguridad
@@ -669,6 +675,8 @@ FIN
     _kw --file kglobalshortcutsrc --group services --group aurora-dictado.desktop --key _launch "Meta+D"
     _kw --file kglobalshortcutsrc --group services --group aurora-ordenes.desktop --key _launch "Meta+Shift+D"
     _kw --file kglobalshortcutsrc --group services --group aurora-oyente-alternar.desktop --key _launch "Meta+Shift+A"
+    _kw --file kglobalshortcutsrc --group services --group aurora-traducir.desktop --key _launch "Meta+T"
+    _kw --file kglobalshortcutsrc --group services --group aurora-subtitulos.desktop --key _launch "Meta+Shift+T"
     _kw --file kglobalshortcutsrc --group services --group org.kde.krunner.desktop --key _launch $'Alt+Space\tAlt+F2\tSearch'
     # Plasma tiene los atajos en memoria y reescribe kglobalshortcutsrc con lo suyo, así que lo de arriba
     # solo vale para una sesión nueva. Super+D y Super+Mayús+S se aplican también por D-Bus (ahora y
@@ -681,7 +689,7 @@ FIN
         # modos: si el PC se apagó en medio de un examen o del cine, al entrar se deja todo como estaba
         cp "$AURORA_SRC/aplicaciones/aurora-modo-restaurar.desktop" "$HOME/.config/autostart/aurora-modo-restaurar.desktop"
         if busctl --user status org.kde.kglobalaccel >/dev/null 2>&1; then
-            /usr/local/bin/aurora-atajos >/dev/null 2>&1 && ok "Atajos: Super+D dictado, Super+Mayús+D órdenes por voz, Super+Mayús+A «Oye Auraxia», Super+Mayús+S captura, Super+Ctrl+D mostrar escritorio, Super+W widgets del dock, Super+M modos" \
+            /usr/local/bin/aurora-atajos >/dev/null 2>&1 && ok "Atajos: Super+D dictado, Super+Mayús+D órdenes por voz, Super+Mayús+A «Oye Auraxia», Super+Mayús+S captura, Super+Ctrl+D mostrar escritorio, Super+W widgets del dock, Super+M modos, Super+T traducir, Super+Mayús+T subtítulos" \
                 || aviso "No se pudieron cambiar los atajos ahora; se aplicarán al volver a entrar en la sesión."
         fi
     fi
@@ -898,6 +906,8 @@ FIN
     info "        Super+D dictado por voz (hablas y se escribe donde esté el cursor)"
     info "        Super+Mayús+D órdenes por voz para Auraxia («abre Spotify», «siguiente canción»)"
     info "        «Auraxia, …» en voz alta: responde sin pulsar nada (Super+Mayús+A lo enciende o apaga)"
+    info "        Super+T traduce lo seleccionado · Super+Mayús+T subtítulos en directo de lo que suena"
+    info "        Auraxia › Tutora: contesta con tus apuntes · la isla te enseña el resumen del día"
     info "Modo claro/oscuro: automático (8:00-20:00). Para cambiarlo: aurora-tema claro | oscuro | auto"
 }
 
@@ -977,6 +987,58 @@ _aurora_voz_y_teclado() {
         ejecutar sudo systemctl enable --now aurora-ydotoold.service || aviso "No se pudo arrancar el teclado virtual."
     else
         aviso "Falta ydotool: el dictado dejará el texto copiado para pegarlo con Ctrl+V."
+    fi
+}
+
+# Traductor de Aurora: modelos pequeños de Argos Translate (CTranslate2, en el procesador, ~100 MB
+# cada idioma) en /usr/local/share/aurora/traductor-modelos/<origen>_<destino>. Y para Auraxia
+# tutora, el modelo de «embeddings» de Ollama (buscar en tus apuntes por significado).
+_aurora_traductor_y_tutora() {
+    local py="$AURORA_DST/venv/bin/python3" dir=/usr/local/share/aurora/traductor-modelos
+    if [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
+        ejecutar "pip install ctranslate2 sentencepiece; descargar modelos de traducción en $dir"
+        ejecutar "ollama pull qwen3-embedding:0.6b"
+        return 0
+    fi
+    if ! "$py" -c "import ctranslate2, sentencepiece" 2>/dev/null; then
+        info "Traductor: instalando el motor de traducción (sin internet una vez instalado)..."
+        ejecutar sudo "$AURORA_DST/venv/bin/pip" install --quiet ctranslate2 sentencepiece \
+            || aviso "No se pudo instalar el traductor (Super+T usará la IA local)."
+    fi
+    ejecutar sudo install -d -m 0755 "$dir"
+    local indice par url tmp
+    indice="$(curl -fsSL https://raw.githubusercontent.com/argosopentech/argospm-index/main/index.json 2>/dev/null)"
+    for par in en_es es_en fr_en de_en it_en pt_en pt_es; do
+        if ls "$dir/$par"/*/model/model.bin >/dev/null 2>&1; then
+            continue
+        fi
+        url="$(printf '%s' "$indice" | python3 -c "import json,sys
+o,d='$par'.split('_')
+for p in json.load(sys.stdin):
+    if p.get('from_code')==o and p.get('to_code')==d:
+        print(next(l for l in p['links'] if l.startswith('http'))); break" 2>/dev/null)"
+        [[ -z "$url" ]] && { aviso "Traductor: no encuentro el idioma $par (se puede repetir luego)."; continue; }
+        info "Traductor: descargando ${par/_/ → } (~100 MB)..."
+        tmp="$(mktemp --suffix=.zip)"
+        if curl -fsSL -o "$tmp" "$url"; then
+            sudo rm -rf "$dir/$par" && sudo install -d -m 0755 "$dir/$par" \
+                && sudo python3 -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$tmp" "$dir/$par" \
+                || aviso "Traductor: no se pudo descomprimir $par."
+        else
+            aviso "Traductor: no se pudo descargar $par (se puede repetir luego)."
+        fi
+        rm -f "$tmp"
+    done
+    sudo chmod -R a+rX "$dir"
+    ls "$dir"/en_es/*/model/model.bin >/dev/null 2>&1 && ok "Traductor listo: selecciona un texto y pulsa Super+T"
+    if existe_comando ollama; then
+        if ollama list 2>/dev/null | grep -q "^qwen3-embedding:0.6b"; then
+            ok "Auraxia tutora: buscador de apuntes listo"
+        else
+            info "Auraxia tutora: descargando el buscador de apuntes (qwen3-embedding, ~640 MB)..."
+            ollama pull qwen3-embedding:0.6b >/dev/null 2>&1 && ok "Auraxia tutora: buscador de apuntes listo" \
+                || aviso "Sin el buscador por significado: la tutora buscará por palabras."
+        fi
     fi
 }
 

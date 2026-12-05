@@ -1,0 +1,3 @@
+#!/bin/sh
+# Tus tareas pendientes (salen en el resumen del día de la isla). Ver: aurora-tareas ayuda
+exec /usr/bin/python3 /usr/local/share/aurora/isla/tareas.py "$@"

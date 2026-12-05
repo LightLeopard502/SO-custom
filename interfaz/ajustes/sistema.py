@@ -574,7 +574,7 @@ def isla():
     if not m:
         return {"opciones": [], "falta": "la isla"}
     conf = m.leer()
-    ops = [{"clave": k, "texto": t, "activa": conf.get(k, "1") == "1"} for k, t in m.OPCIONES]
+    ops = [{"clave": k, "texto": t, "activa": conf.get(k, "0" if k == "RESUMEN_NOCHE" else "1") == "1"} for k, t in m.OPCIONES]
     return {"opciones": ops, "ciudad": conf.get("CIUDAD", ""), "calendario": bool(conf.get("CALENDARIO_URL"))}
 
 

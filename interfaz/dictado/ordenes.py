@@ -414,6 +414,22 @@ def interpretar(texto):
         url = "https://www.google.com/search?q=" + q
         return Accion("Buscando en Google", lambda: lanzar("xdg-open", url), "web")
 
+    # --- tareas («apúntame entregar la práctica para el viernes»): salen en el resumen del día
+    m = re.match(r"^\s*(?:ap[uú]ntame|apunta(?:r)?|an[oó]tame|anota(?:r)?|a[ñn][aá]de(?:me)? a (?:mis |las )?tareas|"
+                 r"pon(?:me)? en (?:mis |las )?tareas)(?:\s+que)?[\s,:]+(.+)$", texto, re.I)
+    if m:
+        import importlib.util
+        for d in (Path(__file__).resolve().parent.parent / "isla", Path("/usr/local/share/aurora/isla")):
+            if (d / "tareas.py").exists():
+                spec = importlib.util.spec_from_file_location("tareas", d / "tareas.py")
+                tareas = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(tareas)
+                tarea, vence = tareas.separar(m.group(1))
+                if tarea:
+                    cuando = tareas.cuando_bonito(vence)
+                    return Accion(f"Apuntado: {tarea}" + (f" {cuando}" if cuando else ""), lambda: tareas.anadir(tarea, vence) and None, "ok")
+                break
+
     # --- captura, hora
     if re.search(r"\b(haz|hazme|saca)( una)? captura( de pantalla)?\b|^captura( de pantalla)?$", t):
         return Accion("Captura guardada en Imágenes", lambda: lanzar("spectacle", "-b", "-n", "-f"), "captura")

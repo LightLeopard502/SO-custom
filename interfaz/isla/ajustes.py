@@ -31,6 +31,9 @@ OPCIONES = [
     ("BLUETOOTH", "Auriculares Bluetooth al conectarse"),
     ("SERVIDORES", "Tu VPS y n8n si se caen (cuando lo añadas en el widget Servidores)"),
     ("CLIMA", "Tiempo y hora de otras ciudades (al pasar el ratón)"),
+    ("RESUMEN", "Resumen del día por la mañana (tiempo, calendario y tareas)"),
+    ("RESUMEN_NOCHE", "Repaso de mañana por la noche (a partir de las 21:00)"),
+    ("RESUMEN_FRASE", "Consejo de Auraxia en el resumen (IA de tu PC)"),
 ]
 
 
@@ -141,7 +144,7 @@ def main(que):
     casillas = {}
     for k, texto in OPCIONES:
         c = QCheckBox(texto)
-        c.setChecked(conf.get(k, "1") != "0")
+        c.setChecked(conf.get(k, "0" if k == "RESUMEN_NOCHE" else "1") != "0")
         casillas[k] = c
         v.addWidget(c)
     wa = QCheckBox("Abrir WhatsApp al encender el PC (para que lleguen sus avisos sin abrirlo tú)")
