@@ -1243,6 +1243,28 @@ def main_isla():
     except Exception as e:
         print("Resumen del día:", e, file=sys.stderr)
 
+    # «Oye Auraxia»: si está encendido en Ajustes pero el servicio no está en marcha (no arrancó al entrar,
+    # o se cerró), la isla lo arranca. Así nunca pone «Escuchando» sin escuchar de verdad.
+    def guardian_oyente():
+        try:
+            import fcntl
+            texto = (Path.home() / ".config/aurora/oyente.conf").read_text() if (Path.home() / ".config/aurora/oyente.conf").exists() else ""
+            if re.search(r"^ACTIVO\s*=\s*0", texto, re.M) or not shutil.which("aurora-oyente"):
+                return
+            run = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}")
+            with open(run / "aurora-oyente.lock", "a") as f:
+                try:
+                    fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    fcntl.flock(f, fcntl.LOCK_UN)
+                except OSError:
+                    return                                  # ya está escuchando
+            subprocess.Popen(["aurora-oyente"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             start_new_session=True)
+        except Exception as e:
+            print("Oye Auraxia:", e, file=sys.stderr)
+    QTimer.singleShot(8000, guardian_oyente)
+    QTimer(app, interval=60000, timeout=guardian_oyente).start()
+
     # si Auraxia se queda «pensando» mucho rato (se cerró a medias), se quita
     QTimer(app, interval=5000, timeout=lambda: (
         isla.ia_pensando and time.time() - getattr(isla, "ia_desde", 0) > 180
