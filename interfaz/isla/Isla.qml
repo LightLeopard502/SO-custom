@@ -66,6 +66,8 @@ Item {
         "orden":         [420, 36, 18],
         "ordenHecha":    [300, 30, 15],
         "ordenConfirmar": [470, 128, 32],
+        "resumen":       [780, 372, 30],
+        "subtitulos":    [310, 30, 15],
         "oculta":        [50, 10, 5]
     })
     // con el ratón encima en reposo: Auraxia + tiempo y hora de otras ciudades (si están)
@@ -93,10 +95,30 @@ Item {
                            : vista === "orden" && isla.orden.estado === "trabajando"
                              ? [Math.max(380, Math.min(520, medidaOrden.width + 130)), 30, 15]
                            : vista === "ordenHecha" ? [Math.max(220, Math.min(540, medidaHecha.width + 76)), 30, 15]
+                           : vista === "resumenMini" ? [Math.max(200, Math.min(440, medidaMini.width + 84)), 30, 15]
                            : (tam[vista] || tam["reposo"])
 
     TextMetrics { id: medidaOrden; font.family: "Inter"; font.pixelSize: 14; font.weight: Font.Medium
         text: isla.orden.estado === "pensando" ? "«" + (isla.orden.texto || "Pensando…") + "»" : (isla.orden.texto || "") }
+    TextMetrics { id: medidaMini; font.family: "Inter"; font.pixelSize: 13; font.weight: Font.DemiBold; text: raiz.textoMini }
+    // pastilla del resumen del día: «14° · Redes en 38 min»
+    property real ahoraMin: Date.now()
+    Timer { interval: 30000; repeat: true; running: raiz.vista === "resumenMini"; triggeredOnStart: true; onTriggered: raiz.ahoraMin = Date.now() }
+    readonly property string textoMini: {
+        const r = isla.resumen || {}
+        const partes = []
+        if (r.tiempo && r.tiempo.temp) partes.push((r.noche ? r.tiempo.max : r.tiempo.temp) + "°")
+        const ev = (r.eventos || []).filter(e => r.noche || e.inicio * 1000 > raiz.ahoraMin)
+        if (ev.length) {
+            const min = Math.round((ev[0].inicio * 1000 - raiz.ahoraMin) / 60000)
+            partes.push(r.noche ? "Mañana: " + ev[0].titulo + " " + ev[0].hora
+                        : ev[0].titulo + (min <= 60 ? " en " + Math.max(1, min) + " min" : " a las " + ev[0].hora))
+        } else {
+            const ta = (r.tareas || []).filter(t => !t.hecha)
+            if (ta.length) partes.push(ta.length === 1 ? "1 tarea pendiente" : ta.length + " tareas pendientes")
+        }
+        return partes.join(" · ") || (r.noche ? "Mañana sin planes" : "Día libre")
+    }
     TextMetrics { id: medidaHecha; font.family: "Inter"; font.pixelSize: 14; font.weight: Font.DemiBold
         text: isla.orden.texto || "" }
 
@@ -316,6 +338,7 @@ Item {
                 else if (vista === "dictado") isla.accion("parar-dictado")
                 else if (vista === "orden" && isla.orden.estado === "escuchando") isla.accion("parar-dictado")
                 else if (vista === "ordenHecha") isla.accion("cerrar")
+                else if (vista === "resumenMini") isla.accion("resumen")
                 else if (vista === "musica") raiz.abierta = true
                 else if (vista === "musicaGrande") ondaGrande.lanzar("toque", 1, toqueIsla.point.position.x, toqueIsla.point.position.y)
             }
@@ -432,6 +455,8 @@ Item {
                     "mudo":    "M4 9.5 h3.5 L12 6 v12 L7.5 14.5 H4 Z M16 9.5 L21 14.5 M21 9.5 L16 14.5",
                     "luna":    "M19.5 14.5 A8 8 0 1 1 9.5 4.5 A6.5 6.5 0 0 0 19.5 14.5 Z",
                     "tema":    "M12 3.5 A8.5 8.5 0 1 0 12 20.5 Z M12 3.5 A8.5 8.5 0 1 1 12 20.5",
+                    "globo":   "M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3 Z M3 12 H21 M12 3 C8.5 6.5 8.5 17.5 12 21 M12 3 C15.5 6.5 15.5 17.5 12 21",
+                    "cc":      "M6 5 H18 A3.5 3.5 0 0 1 21.5 8.5 V15.5 A3.5 3.5 0 0 1 18 19 H6 A3.5 3.5 0 0 1 2.5 15.5 V8.5 A3.5 3.5 0 0 1 6 5 Z M10.5 10.2 A2.4 2.4 0 1 0 10.5 13.8 M17 10.2 A2.4 2.4 0 1 0 17 13.8",
                     "ojo":     "M2.5 12 C5 7 8.5 5 12 5 C15.5 5 19 7 21.5 12 C19 17 15.5 19 12 19 C8.5 19 5 17 2.5 12 Z M14.5 12 A2.5 2.5 0 1 1 9.5 12 A2.5 2.5 0 1 1 14.5 12 Z M4 20 L20 4",
                     "ajustes": "M12 8.8 A3.2 3.2 0 1 1 12 15.2 A3.2 3.2 0 1 1 12 8.8 Z M12 3 V5.5 M12 18.5 V21 M3 12 H5.5 M18.5 12 H21 M5.6 5.6 L7.4 7.4 M16.6 16.6 L18.4 18.4 M5.6 18.4 L7.4 16.6 M16.6 7.4 L18.4 5.6"
                 })[que] || "" }
@@ -1165,7 +1190,198 @@ Item {
                     onPulsado: isla.accion("copiar-ia") }
             }
         }
-    
+
+        // ---------- subtítulos en directo puestos (aurora-subtitulos): CC · EN→ES con ondas
+        Capa { nombre: "subtitulos"
+            Row {
+                anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14; spacing: 9
+                Image { source: raiz.mariposa; width: 16; height: 16; sourceSize: Qt.size(64, 64); smooth: true; mipmap: true
+                    anchors.verticalCenter: parent.verticalCenter }
+                Icono { que: "cc"; lado: 16; grosor: 1.8; anchors.verticalCenter: parent.verticalCenter }
+                Texto { id: subT; text: "Subtítulos" + (isla.subtitulos.texto ? " · " + isla.subtitulos.texto : "")
+                    font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
+                Item { width: parent.width - 16 - 16 - subT.implicitWidth - ondasSub.width - 9 * 4; height: 1 }
+                Row {
+                    id: ondasSub; spacing: 2.5; anchors.verticalCenter: parent.verticalCenter
+                    Repeater {
+                        model: 8
+                        Rectangle {
+                            width: 3; radius: 1.5; anchors.verticalCenter: parent.verticalCenter
+                            property real f: 0.35
+                            height: 4 + 10 * f
+                            gradient: Gradient { GradientStop { position: 0; color: "#3FE0FF" } GradientStop { position: 1; color: "#B45CFF" } }
+                            SequentialAnimation on f { running: raiz.vista === "subtitulos"; loops: Animation.Infinite
+                                PauseAnimation { duration: index * 70 }
+                                NumberAnimation { to: 1; duration: 380 + index * 23; easing.type: Easing.InOutSine }
+                                NumberAnimation { to: 0.25; duration: 420; easing.type: Easing.InOutSine } }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ---------- resumen del día pequeño: «14° · Redes en 38 min» (clic = se vuelve a abrir)
+        Capa { nombre: "resumenMini"
+            Row {
+                anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14; spacing: 9
+                Image { source: raiz.mariposa; width: 16; height: 16; sourceSize: Qt.size(64, 64); smooth: true; mipmap: true
+                    anchors.verticalCenter: parent.verticalCenter }
+                Icono { que: isla.resumen.noche ? "luna" : (isla.resumen.tiempo && isla.resumen.tiempo.icono) || "sol"; lado: 15; grosor: 1.8
+                    tinta: isla.resumen.noche ? "#BFC8FF" : "#FFC233"; anchors.verticalCenter: parent.verticalCenter }
+                Texto { width: parent.width - 16 - 15 - 18; text: raiz.textoMini; font.weight: Font.DemiBold
+                    anchors.verticalCenter: parent.verticalCenter }
+            }
+        }
+
+        // ---------- resumen del día (por la mañana) o repaso de mañana (por la noche)
+        Capa { nombre: "resumen"
+            Item {
+                id: res
+                anchors.fill: parent; anchors.topMargin: 20; anchors.leftMargin: 24; anchors.rightMargin: 24; anchors.bottomMargin: 20
+                readonly property var r: isla.resumen || {}
+                readonly property var ti: r.tiempo || {}
+                readonly property bool hayTiempo: !!ti.temp
+                // cabecera: mariposa, saludo y fecha, botón de cerrar
+                Row {
+                    id: cabRes
+                    width: parent.width; spacing: 12
+                    Image { source: raiz.mariposa; width: 26; height: 26; sourceSize: Qt.size(104, 104); smooth: true; mipmap: true
+                        anchors.verticalCenter: parent.verticalCenter }
+                    Column {
+                        width: parent.width - 26 - 32 - 24; spacing: 2; anchors.verticalCenter: parent.verticalCenter
+                        Texto { width: parent.width; font.family: "Sora"; font.pixelSize: 20; font.weight: Font.DemiBold
+                            text: res.r.noche ? "Mañana, " + (res.r.fecha || "")
+                                : ((new Date().getHours() >= 14 ? "Buenas tardes" : "Buenos días") + (res.r.nombre ? ", " + res.r.nombre : "")) }
+                        Texto { width: parent.width; font.pixelSize: 13; color: "#9c9cb8"; font.weight: Font.Normal
+                            text: res.r.noche ? "Te lo vuelvo a enseñar por la mañana"
+                                : (res.r.fecha || "").charAt(0).toUpperCase() + (res.r.fecha || "").slice(1) }
+                    }
+                    Forma { width: 32; height: 32; radio: 16; anchors.verticalCenter: parent.verticalCenter
+                        relleno: cerrarRes.hovered ? Qt.rgba(1, 1, 1, 0.22) : Qt.rgba(1, 1, 1, 0.12)
+                        Icono { anchors.centerIn: parent; que: "cerrar"; lado: 14; grosor: 2.2 }
+                        HoverHandler { id: cerrarRes; cursorShape: Qt.PointingHandCursor }
+                        TapHandler { onTapped: isla.accion("listo-resumen") } }
+                }
+                // tres columnas: tiempo, calendario, tareas
+                Row {
+                    id: colsRes
+                    y: cabRes.height + 18; width: parent.width; height: 196; spacing: 12
+                    readonly property real anchoCol: (width - 24 - (res.hayTiempo ? 0 : -width * 0.27)) / 3
+                    component Columna: Rectangle {
+                        property string titulo
+                        property string icono
+                        default property alias contenido: dentro.data
+                        height: parent.height; radius: 18; color: Qt.rgba(1, 1, 1, 0.07)
+                        Row {
+                            x: 16; y: 14; spacing: 7
+                            Icono { que: parent.parent.icono; lado: 13; grosor: 1.8; tinta: "#8a8aa8"; anchors.verticalCenter: parent.verticalCenter }
+                            Texto { text: parent.parent.titulo.toUpperCase(); font.pixelSize: 11; font.weight: Font.DemiBold
+                                color: "#8a8aa8"; font.letterSpacing: 0.6; anchors.verticalCenter: parent.verticalCenter }
+                        }
+                        Column { id: dentro; x: 16; y: 40; width: parent.width - 32; spacing: 9 }
+                    }
+                    Columna {
+                        visible: res.hayTiempo
+                        width: colsRes.width * 0.24; titulo: "Tiempo"; icono: res.r.noche ? "luna" : "sol"
+                        Row {
+                            spacing: 8
+                            Icono { que: res.ti.icono || "sol"; lado: 40; grosor: 1.7
+                                tinta: ["sol", "solNube"].indexOf(res.ti.icono) >= 0 ? "#FFC233" : "#cfe0ff"
+                                anchors.verticalCenter: parent.verticalCenter }
+                            Texto { text: (res.r.noche ? res.ti.max : res.ti.temp) + "°"; font.family: "Sora"; font.pixelSize: 36
+                                font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
+                        }
+                        Texto { width: parent.width; text: res.ti.texto || ""; font.pixelSize: 13; font.weight: Font.DemiBold
+                            wrapMode: Text.WordWrap; maximumLineCount: 2 }
+                        Texto { width: parent.width; font.pixelSize: 12; color: "#8a8aa8"; font.weight: Font.Normal
+                            text: "Máx. " + (res.ti.max || "?") + "° · mín. " + (res.ti.min || "?") + "°" }
+                        Texto { width: parent.width; font.pixelSize: 12; font.weight: Font.Normal
+                            color: (res.ti.lluvia || 0) >= 50 ? "#7cc4ff" : "#8a8aa8"
+                            text: (res.ti.lluvia || 0) >= 50 ? "☂ Coge paraguas (" + res.ti.lluvia + " %)" : "Sin lluvia" }
+                    }
+                    Columna {
+                        width: (colsRes.width - (res.hayTiempo ? colsRes.width * 0.24 + 24 : 12)) / 2
+                        titulo: "Calendario · " + (res.r.eventos || []).length; icono: "calendario"
+                        Repeater {
+                            model: (res.r.eventos || []).slice(0, 3)
+                            Row {
+                                spacing: 10; width: parent.width
+                                Rectangle { width: 3.5; radius: 2; height: evC.height; color: modelData.color || "#3F8CFF" }
+                                Texto { width: 46; text: modelData.hora; font.family: "JetBrains Mono"; font.pixelSize: 13
+                                    font.weight: Font.DemiBold; color: "#c5c5df" }
+                                Column {
+                                    id: evC; width: parent.width - 3.5 - 46 - 20; spacing: 2
+                                    Texto { width: parent.width; text: modelData.titulo; font.pixelSize: 13; maximumLineCount: 2
+                                        wrapMode: Text.WordWrap }
+                                    Texto { width: parent.width; visible: text !== ""; font.pixelSize: 12; color: "#8a8aa8"
+                                        font.weight: Font.Normal; text: modelData.lugar || (modelData.enlace ? "Videollamada" : "") }
+                                }
+                                TapHandler { onTapped: isla.accion("evento:" + index) }
+                                HoverHandler { cursorShape: Qt.PointingHandCursor }
+                            }
+                        }
+                        Texto { visible: !(res.r.eventos || []).length; width: parent.width; wrapMode: Text.WordWrap
+                            font.pixelSize: 13; color: "#8a8aa8"; font.weight: Font.Normal
+                            text: res.r.calendario === false ? "Conecta tu Google Calendar en Ajustes › Isla" : "Nada en el calendario" }
+                    }
+                    Columna {
+                        width: (colsRes.width - (res.hayTiempo ? colsRes.width * 0.24 + 24 : 12)) / 2
+                        titulo: "Tareas · " + (res.r.tareas || []).filter(t => !t.hecha).length; icono: "ok"
+                        Repeater {
+                            model: (res.r.tareas || []).slice(0, 3)
+                            Row {
+                                spacing: 10; width: parent.width
+                                opacity: modelData.hecha ? 0.45 : 1
+                                Behavior on opacity { NumberAnimation { duration: 200 } }
+                                Rectangle {
+                                    width: 17; height: 17; radius: 9; y: 1
+                                    color: modelData.hecha ? "#34C759" : "transparent"
+                                    border.width: modelData.hecha ? 0 : 1.8
+                                    border.color: modelData.urgente ? "#FF8A3D" : Qt.rgba(1, 1, 1, 0.4)
+                                    Icono { anchors.centerIn: parent; visible: !!modelData.hecha; que: "ok"; lado: 11; grosor: 2.4 }
+                                    TapHandler { onTapped: isla.accion("tarea:" + modelData.id) }
+                                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+                                }
+                                Column {
+                                    width: parent.width - 27; spacing: 2
+                                    Texto { width: parent.width; text: modelData.texto; font.pixelSize: 13; wrapMode: Text.WordWrap
+                                        maximumLineCount: 2; font.strikeout: !!modelData.hecha }
+                                    Texto { visible: !!modelData.nota; text: modelData.nota || ""; font.pixelSize: 12; font.weight: Font.Normal
+                                        color: modelData.urgente ? "#FF9F5A" : "#8a8aa8" }
+                                }
+                            }
+                        }
+                        Texto { visible: !(res.r.tareas || []).length; width: parent.width; wrapMode: Text.WordWrap
+                            font.pixelSize: 13; color: "#8a8aa8"; font.weight: Font.Normal
+                            text: "Nada pendiente. Dile a Auraxia «apúntame…» y saldrá aquí." }
+                    }
+                }
+                // la frase de Auraxia y los botones
+                Forma {
+                    anchors.bottom: parent.bottom; width: parent.width; height: 52; radio: 16
+                    horizontal: true
+                    colores: [Qt.rgba(0.25, 0.88, 1, 0.13), Qt.rgba(0.55, 0.36, 1, 0.16), Qt.rgba(0.88, 0.25, 0.98, 0.13)]
+                    Row {
+                        anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 10; spacing: 12
+                        Image { source: raiz.mariposa; width: 18; height: 18; sourceSize: Qt.size(72, 72); smooth: true; mipmap: true
+                            anchors.verticalCenter: parent.verticalCenter }
+                        Texto { width: parent.width - 18 - 24 - botonesRes.width; anchors.verticalCenter: parent.verticalCenter
+                            text: res.r.frase || (res.r.noche ? "Que descanses. Mañana te lo recuerdo." : "Que tengas un buen día.")
+                            font.pixelSize: 13; wrapMode: Text.WordWrap; maximumLineCount: 2 }
+                        Row {
+                            id: botonesRes; spacing: 8; anchors.verticalCenter: parent.verticalCenter
+                            Forma { visible: !!res.r.test; width: tTest.implicitWidth + 28; height: 30; radio: 15; horizontal: true
+                                colores: ["#3FE0FF", "#8B5CFF", "#E040FB"]
+                                Texto { id: tTest; anchors.centerIn: parent; text: "Hazme un test"; font.weight: Font.DemiBold }
+                                HoverHandler { cursorShape: Qt.PointingHandCursor }
+                                TapHandler { onTapped: isla.accion("resumen-test") } }
+                            BotonPastilla { texto: "Listo"; width: 76; onPulsado: isla.accion("listo-resumen") }
+                        }
+                    }
+                }
+            }
+        }
+
         // ---------- menú del clic derecho: acciones según lo que enseña la isla
         Capa { nombre: "menu"
             Column {

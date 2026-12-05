@@ -81,11 +81,15 @@ def leer_conf_defecto():
     return {"MOSTRAR_SIEMPRE": "1", "MUSICA": "1", "VOLUMEN": "1", "DESCARGAS": "1",
             "SERVIDORES": "1", "IA": "1", "WHATSAPP": "1", "LLAMADAS": "1", "PRIVACIDAD": "1",
             "TAREAS": "1", "GPU": "1", "FOCO": "1", "BATERIA": "1", "BLUETOOTH": "1",
-            "CAPTURAS": "1", "PORTAPAPELES": "1", "CLIMA": "1", "ONDAS": "1", "CIUDAD": "", "REPRODUCTORES": "spotify",
+            "CAPTURAS": "1", "PORTAPAPELES": "1", "CLIMA": "1", "RESUMEN": "1", "RESUMEN_NOCHE": "0", "RESUMEN_FRASE": "1", "ONDAS": "1", "CIUDAD": "", "REPRODUCTORES": "spotify",
             "CIUDADES": "Nueva York=America/New_York,Tokio=Asia/Tokyo", "CALENDARIO_URL": ""}
 
 
 FIN_MENU = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/tmp/aurora-{os.getuid()}", "aurora-fin-menu")
+
+
+def datetime_hora():
+    return time.localtime().tm_hour
 
 
 def leer_fin_menu():
@@ -236,6 +240,7 @@ def main_isla():
         cambio = pyqtSignal()
         colorPortada = pyqtSignal(str, str)     # (url de la portada, color) desde el hilo que la lee
         golpe = pyqtSignal(str, float)          # golpe de la música (bombo / palma): onda de cristal
+        listoResumen = pyqtSignal(str)          # resumen del día preparado (resumen.py, en otro hilo)
 
         def __init__(self):
             super().__init__()
@@ -258,6 +263,11 @@ def main_isla():
             self._nivel = {}              # volumen o brillo cambiado desde el Centro de control
             self.nivel_hasta = 0          # mientras tanto, el indicador de arriba a la derecha no sale
             self._confirmar = {}          # «¿Apago el ordenador?» de una orden por voz (hasta que respondas)
+            self._resumen = {}            # resumen del día (resumen.py): tiempo, calendario, tareas, frase
+            self.resumen_mini_hasta = 0   # después se queda pequeño en la isla un rato
+            self.pedir_resumen = None
+            self._subtitulos = {}         # subtítulos en directo puestos (aurora-subtitulos)
+            self.listoResumen.connect(self._mostrar_resumen)
             self.botones = {}             # id -> función de los botones del aviso actual
             self.ia_completa = ""
             self.ventana = None
@@ -348,6 +358,23 @@ def main_isla():
         def confirmar(self):
             return self._confirmar
 
+        @pyqtProperty("QVariantMap", notify=cambio)
+        def resumen(self):
+            return self._resumen
+
+        @pyqtProperty("QVariantMap", notify=cambio)
+        def subtitulos(self):
+            return self._subtitulos
+
+        def _mostrar_resumen(self, datos):
+            try:
+                self._resumen = json.loads(datos)
+            except ValueError:
+                return
+            self.resumen_mini_hasta = time.time() + 20 + 10 * 60
+            self.cambio.emit()
+            self.temporal_("resumen", 20)
+
         @pyqtProperty(float, notify=cambio)
         def menuFin(self):
             return self._menu_fin
@@ -401,11 +428,18 @@ def main_isla():
                 op("cerrar", "Descartar", "cerrar")
             elif vista == "progreso":
                 op("quitar-progreso", "Ocultar esta tarea", "cerrar")
+            elif vista == "subtitulos":
+                op("quitar-subtitulos", "Quitar los subtítulos", "cerrar")
+            elif vista in ("resumen", "resumenMini"):
+                op("resumen", "Ver el resumen", "calendario")
+                op("cerrar-resumen", "Quitar de la isla", "cerrar")
             elif vista == "foco":
                 op("quitar-foco", "Ocultar el Foco de la isla", "cerrar")
             else:
                 op("abrir-auraxia", "Preguntar a Auraxia", "auraxia")
                 op("captura", "Hacer una captura", "foto")
+                op("resumen", "Resumen del día", "calendario")
+                op("traducir", "Traducir lo seleccionado", "globo")
             # siempre: sonido, no molestar, tema y ajustes
             op("silencio", "Activar el sonido" if silencio else "Silenciar el sonido",
                "volumen" if silencio else "mudo")
@@ -472,10 +506,14 @@ def main_isla():
                 nuevo = "descarga"
             elif self._progreso.get("activo"):
                 nuevo = "progreso"
+            elif self._subtitulos.get("activo"):
+                nuevo = "subtitulos"
             elif self._foco.get("activo"):
                 nuevo = "foco"
             elif self.base_musica:
                 nuevo = "musica"
+            elif self._resumen and time.time() < self.resumen_mini_hasta:
+                nuevo = "resumenMini"
             else:
                 nuevo = "reposo"
             # Con música sonando y otra cosa a la vez (descarga, tarea, Auraxia pensando o Foco),
@@ -528,6 +566,63 @@ def main_isla():
                 return
             if que == "parar-dictado":
                 subprocess.Popen(["aurora-dictado", "parar"], **nulo)
+                return
+            # resumen del día y subtítulos
+            if que == "resumen":
+                if self._resumen and time.time() - self._resumen.get("_cuando", time.time()) < 3 * 3600:
+                    self.resumen_mini_hasta = max(self.resumen_mini_hasta, time.time() + 20 + 120)
+                    self.temporal_("resumen", 20)
+                elif self.pedir_resumen:
+                    self.pedir_resumen(datetime_hora() >= 21)
+                return
+            if que == "cerrar-resumen":
+                self.resumen_mini_hasta = 0
+                if self.temporal == "resumen":
+                    self.temporal = None
+                self._decidir()
+                return
+            if que == "listo-resumen":
+                if self.temporal == "resumen":
+                    self.temporal = None
+                self._decidir()
+                return
+            if que.startswith("tarea:"):
+                try:
+                    import tareas
+                    ident = int(que[6:])
+                    tareas.marcar(ident)
+                    r = dict(self._resumen)
+                    r["tareas"] = [dict(t, hecha=True) if t.get("id") == ident else t for t in r.get("tareas", [])]
+                    self._resumen = r
+                    self.cambio.emit()
+                except (ValueError, OSError):
+                    pass
+                return
+            if que.startswith("evento:"):
+                try:
+                    e = self._resumen.get("eventos", [])[int(que[7:])]
+                    subprocess.Popen(["xdg-open", e.get("enlace") or "https://calendar.google.com"], **nulo)
+                except (ValueError, IndexError):
+                    pass
+                return
+            if que == "resumen-test":
+                tema = self._resumen.get("test") or ""
+                subprocess.Popen(["auraxia", "--tutora", "--preguntar",
+                                  f"Hazme un test de 5 preguntas para repasar: {tema}"], **nulo)
+                self.temporal = None
+                self._decidir()
+                return
+            if que == "traducir":
+                subprocess.Popen(["aurora-traducir"], **nulo)
+                return
+            if que == "subtitulos":
+                subprocess.Popen(["aurora-subtitulos"], **nulo)
+                return
+            if que == "quitar-subtitulos":
+                subprocess.Popen(["aurora-subtitulos", "quitar"], **nulo)
+                self._subtitulos = {}
+                self.cambio.emit()
+                self._decidir()
                 return
             if que == "parar-control":
                 # Auraxia escucha en su propio socket: «parar» corta lo que esté haciendo
@@ -728,6 +823,20 @@ def main_isla():
                     self._confirmar = {}
                 self.cambio.emit()
                 self._decidir()
+            elif tipo == "subtitulos":
+                # aurora-subtitulos: mientras están puestos, la isla lo enseña (CC · EN→ES)
+                if m.get("estado") == "marcha":
+                    self._subtitulos = {"activo": True, "texto": m.get("texto") or ""}
+                else:
+                    self._subtitulos = {}
+                self.cambio.emit()
+                self._decidir()
+            elif tipo == "resumen":
+                # aurora-isla resumen [noche]: lo prepara y lo enseña ahora
+                if m.get("datos") and os.environ.get("AURORA_ISLA_PRUEBAS") == "1":
+                    self._mostrar_resumen(json.dumps(m["datos"]))   # datos inventados para las capturas
+                elif self.pedir_resumen:
+                    self.pedir_resumen(bool(m.get("noche")))
             elif tipo == "oyente":
                 # «Oye Auraxia» (aurora-oyente): mientras escucha su nombre, puntito cian en la isla
                 nuevo = {"estado": m.get("estado") or "apagado", "motivo": m.get("motivo") or ""}
@@ -1071,6 +1180,13 @@ def main_isla():
     except Exception as e:  # que un vigilante roto nunca tumbe la isla
         print("Vigilantes de la isla:", e, file=sys.stderr)
 
+    # resumen del día por la mañana (y repaso de mañana por la noche, si se activa)
+    try:
+        import resumen
+        resumen.arrancar(app, isla, conf)
+    except Exception as e:
+        print("Resumen del día:", e, file=sys.stderr)
+
     # si Auraxia se queda «pensando» mucho rato (se cerró a medias), se quita
     QTimer(app, interval=5000, timeout=lambda: (
         isla.ia_pensando and time.time() - getattr(isla, "ia_desde", 0) > 180
@@ -1099,6 +1215,7 @@ AYUDA = """Isla dinámica de Aurora
   aurora-isla foco SEG TOTAL | fin temporizador Foco (lo usa el widget Foco)
   aurora-isla ajustes              elige qué enseña la isla (ventana sencilla)
   aurora-isla calendario           conecta tu Google Calendar (avisos 5 min antes)
+  aurora-isla resumen [noche]      enseña ahora el resumen del día (o el repaso de mañana)
   aurora-isla reiniciar            vuelve a arrancarla (tras cambiar ~/.config/aurora/isla.conf)
   aurora-isla salir                la cierra
 """
@@ -1154,6 +1271,8 @@ def main():
             pass
         enviar({"tipo": "menu", "fin": fin})
         return 0
+    if a and a[0] == "resumen":
+        return 0 if enviar({"tipo": "resumen", "noche": len(a) > 1 and a[1] == "noche"}) else 1
     if a and a[0] == "accion" and len(a) > 1:
         return 0 if enviar({"tipo": "accion", "que": a[1]}) else 1
     if a and a[0] == "ia":

@@ -1,0 +1,18 @@
+#!/bin/sh
+# Subtítulos en directo de lo que suena en el PC (Super+Mayús+T). Ver: aurora-subtitulos ayuda
+VENV=/usr/local/share/aurora/venv
+PY=/usr/bin/python3
+[ -x "$VENV/bin/python3" ] && PY="$VENV/bin/python3"
+# Librerías de CUDA que trae pip (cuBLAS y cuDNN) para que Whisper use la gráfica
+# (son paquetes «namespace» sin __init__.py: se buscan por carpeta, no con __file__)
+LIBS=$("$PY" -c '
+import os, sys
+dirs = []
+for base in sys.path:
+    for sub in ("cublas", "cudnn", "cuda_nvrtc", "cuda_runtime"):
+        d = os.path.join(base, "nvidia", sub, "lib")
+        if os.path.isdir(d) and d not in dirs:
+            dirs.append(d)
+print(":".join(dirs))' 2>/dev/null)
+[ -n "$LIBS" ] && export LD_LIBRARY_PATH="$LIBS${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+exec "$PY" /usr/local/share/aurora/traductor/subtitulos.py "$@"

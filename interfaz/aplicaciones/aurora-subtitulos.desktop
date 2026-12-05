@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Subtítulos en directo
+GenericName=Subtítulos de lo que suena en el PC
+Comment=Subtítulos en español de cualquier vídeo, clase o llamada que suene en el PC (Super+Mayús+T)
+Exec=aurora-subtitulos
+Icon=media-view-subtitles
+Terminal=false
+Categories=Utility;Accessibility;AudioVideo;
+Keywords=subtitulos;subtítulos;traducir;video;vídeo;youtube;teams;clase;ingles;inglés;
+X-KDE-Shortcuts=Meta+Shift+T
