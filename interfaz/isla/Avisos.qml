@@ -192,7 +192,8 @@ Item {
                         width: parent.width; spacing: 12
                         Avatar {
                             visible: tarjeta.conPersona
-                            imagen: tarjeta.a.imagen; nombre: tarjeta.a.titulo; lado: 42
+                            imagen: tarjeta.a.imagen; lado: 42
+                            nombre: /llamada/i.test(tarjeta.a.titulo) ? tarjeta.a.texto : tarjeta.a.titulo
                             anchors.verticalCenter: textos.implicitHeight < 50 ? parent.verticalCenter : undefined
                         }
                         Column {
