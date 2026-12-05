@@ -46,7 +46,17 @@ Reglas:
 - Si una herramienta falla, lee el error y prueba otra forma (como mucho 2 veces).
 - En «que_hace» describe el resultado en pocas palabras, como «Volumen al 30 %».
 
+- Si pide hacer algo DENTRO de una app (en una terminal, en Chrome, en el bloc de notas…), hazlo ahí, a la vista,
+  no por detrás: terminal → herramienta «terminal»; web → «abrir» con la URL (se abre en Chrome); otra app →
+  «abrir» la app y luego «escribir_texto» y «pulsar_teclas». En la terminal que ya está abierta: escribir_texto + enter.
+
 Ejemplos:
+- «abre una terminal y ejecuta el comando para ver los puertos en uso» → terminal(comando="ss -tulpn")
+- «en la terminal que tengo abierta haz un ls» → escribir_texto(texto="ls") y pulsar_teclas(teclas="enter")
+- «abre chrome y busca vuelos a Roma» → abrir(que="https://www.google.com/search?q=vuelos+a+Roma")
+- «abre youtube y pon música lofi» → abrir(que="https://www.youtube.com/results?search_query=musica+lofi")
+- «en chrome abre una pestaña nueva con gmail» → abrir(que="https://mail.google.com")
+- «abre el bloc de notas y escribe la lista de la compra: pan, leche» → abrir(que="Kate") y escribir_texto(texto="Lista de la compra: pan, leche")
 - «crea un archivo en descargas que se llame x» → crear_archivo(carpeta="Descargas", nombre="x")
 - «haz una carpeta clientes en documentos y ábrela» → crear_carpeta(carpeta="Documentos", nombre="clientes", abrir=true)
 - «…y dentro un archivo lista.txt» → crear_archivo(carpeta="Documentos/clientes", nombre="lista.txt") (la ruta entera)
@@ -75,6 +85,18 @@ Datos útiles del sistema:
 Hoy es {fecha}."""
 
 HERRAMIENTAS = [
+    {"type": "function", "function": {
+        "name": "terminal",
+        "description": "Abre una ventana de terminal (Konsole) y ejecuta en ella un comando A LA VISTA del usuario; la ventana se queda abierta. Úsala siempre que pida hacer algo «en una terminal». Devuelve lo que ha salido.",
+        "parameters": {"type": "object", "properties": {
+            "comando": {"type": "string", "description": "El comando de bash"},
+            "carpeta": {"type": "string", "description": "Opcional: carpeta donde abrirla"},
+            "que_hace": {"type": "string"}},
+            "required": ["comando", "que_hace"]}}},
+    {"type": "function", "function": {
+        "name": "esperar",
+        "description": "Espera unos segundos (p. ej. a que cargue una app o una web antes de escribir en ella).",
+        "parameters": {"type": "object", "properties": {"segundos": {"type": "number"}}, "required": ["segundos"]}}},
     {"type": "function", "function": {
         "name": "mover",
         "description": "Mueve un archivo o carpeta a otra carpeta y/o le cambia el nombre (nunca pisa ni borra nada). Para renombrar: ruta + nuevo_nombre.",
@@ -452,6 +474,7 @@ class Agente:
             que = args.get("que", "")
             self.avisar({"tipo": "paso", "id": n, "texto": que_hace or f"Abriendo {que}", "detalle": f"abrir {que}", "estado": "marcha"})
             r = abrir(que)
+            self._abierto_en = time.time()
             self.avisar({"tipo": "paso", "id": n, "texto": que_hace or r, "detalle": f"abrir {que}",
                          "estado": "error" if r.startswith("No ") else "hecho"})
             return r
@@ -463,13 +486,27 @@ class Agente:
             return ("Captura hecha." if img else "No se pudo hacer la captura.", img)
         if nombre in ("escribir_texto", "pulsar_teclas"):
             esc = _escribir()
+            falta = 2.5 - (time.time() - getattr(self, "_abierto_en", 0))
+            if falta > 0:                      # que la app recién abierta tenga ya la ventana delante
+                time.sleep(falta)
             if nombre == "escribir_texto":
                 texto = args.get("texto", "")
+                self._ultimo_texto = texto
                 self.avisar({"tipo": "paso", "id": n, "texto": que_hace or "Escribiendo", "detalle": texto[:60], "estado": "marcha"})
                 ok = bool(esc and esc.escribir(texto))
             else:
                 teclas = args.get("teclas", "")
-                if self.voz and re.search(r"(^|\+)(enter|return|intro)$", teclas.strip().lower()):
+                en_terminal = False
+                if esc and re.fullmatch(r"(enter|return|intro)", teclas.strip().lower()):
+                    try:
+                        clase = esc.clase_ventana_activa()
+                        en_terminal = any(t in clase for t in esc.TERMINALES)
+                    except Exception:
+                        pass
+                ultimo = getattr(self, "_ultimo_texto", "")
+                if en_terminal and not necesita_permiso(ultimo):
+                    pass                                 # Intro en la terminal tras un comando que solo mira
+                elif self.voz and re.search(r"(^|\+)(enter|return|intro)$", teclas.strip().lower()):
                     if not self._pedir_permiso(n, que_hace or "¿Lo envío?", "", f"pulsar {teclas}"):
                         self.avisar({"tipo": "paso", "id": n, "texto": "No enviado", "detalle": teclas, "estado": "no"})
                         return "El usuario NO ha dado permiso para enviarlo. No lo envíes y termina."
@@ -487,6 +524,23 @@ class Agente:
                 r, ruta = acciones.crear_carpeta(base, args.get("nombre") or "", bool(args.get("abrir")))
             self.avisar({"tipo": "paso", "id": n, "texto": r, "detalle": str(ruta), "estado": "hecho"})
             return f"{r}. Ruta: {ruta}"
+        if nombre == "terminal":
+            cmd = (args.get("comando") or "").strip()
+            if not cmd:
+                return "Falta el comando."
+            if necesita_permiso(cmd):
+                self.avisar({"tipo": "paso", "id": n, "texto": "Esperando tu permiso…", "detalle": cmd, "estado": "marcha"})
+                if not self._pedir_permiso(n, que_hace or "¿Lo ejecuto en la terminal?", "", cmd):
+                    self.avisar({"tipo": "paso", "id": n, "texto": f"No hecho: {que_hace or cmd}", "detalle": cmd, "estado": "no"})
+                    return "El usuario NO ha dado permiso. No lo hagas; termina."
+            self.avisar({"tipo": "paso", "id": n, "texto": que_hace or "Terminal abierta", "detalle": cmd, "estado": "marcha"})
+            salida = acciones.terminal(cmd, args.get("carpeta") or None)
+            self._abierto_en = time.time()
+            self.avisar({"tipo": "paso", "id": n, "texto": que_hace or "Terminal abierta", "detalle": cmd, "estado": "hecho"})
+            return "Terminal abierta y comando ejecutado a la vista. Salida:\n" + (salida or "(todavía sin salida)")
+        if nombre == "esperar":
+            time.sleep(max(0.2, min(10.0, float(args.get("segundos") or 1))))
+            return "Hecho."
         if nombre == "mover":
             r, final = acciones.mover(args.get("ruta") or "", (args.get("carpeta_destino") or "").strip() or None,
                                       (args.get("nuevo_nombre") or "").strip() or None)
