@@ -163,6 +163,10 @@ def arrancar(app, isla, conf, activo):
                 if len(datos) < 5:
                     continue
                 app_nombre, _, _, titulo, cuerpo = datos[:5]
+                # con los avisos de Aurora (tarjetas arriba a la derecha, con «Responder…») los
+                # mensajes de WhatsApp ya salen allí: la isla no los repite
+                if getattr(isla, "avisos", None) is not None:
+                    continue
                 pid = _pid_de(m.get("sender", ""))
                 cuerpo = re.sub(r"<[^>]+>", "", str(cuerpo))
                 titulo = str(titulo).strip()
