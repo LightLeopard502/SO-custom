@@ -148,11 +148,33 @@ Item {
                     NumberAnimation { target: mover; property: "x"; to: 0; duration: Estilo.lenta; easing.type: Estilo.curva }
                 }
 
-                Rectangle {     // sombra suave
-                    anchors.fill: fondo; anchors.topMargin: 4; anchors.margins: -2
-                    radius: fondo.radius + 2; color: Estilo.sombra; opacity: 0.35
+                // sombra suave solo por fuera (la tarjeta es translúcida: dentro no debe oscurecer)
+                Item {
+                    x: -30; y: -30; width: tarjeta.width + 60; height: tarjeta.height + 60
+                    layer.enabled: true
+                    layer.effect: MultiEffect { maskEnabled: true; maskInverted: true; maskSource: hueco
+                                                maskThresholdMin: 0.5; maskSpreadAtMin: 1.0 }
+                    RectangularShadow {
+                        x: 30; y: 34; width: tarjeta.width; height: tarjeta.height
+                        radius: 18; blur: 22; spread: -2
+                        color: avisos.oscuro ? Qt.rgba(0, 0, 0, 0.45) : Qt.rgba(0.08, 0.12, 0.31, 0.20)
+                    }
                 }
-                Cristal { id: fondo; popup: true; anchors.fill: parent; radius: 18 }
+                Item {
+                    id: hueco
+                    visible: false; layer.enabled: true
+                    x: -30; y: -30; width: tarjeta.width + 60; height: tarjeta.height + 60
+                    Rectangle { x: 30; y: 30; width: tarjeta.width; height: tarjeta.height; radius: 18; color: "black" }
+                }
+                // cristal como en la maqueta: translúcido, con lo de detrás difuminado (desenfoque de KWin,
+                // lo pide avisos.py). Si KWin no puede difuminar, algo más opaco para que se lea bien.
+                Cristal {
+                    id: fondo; popup: true; anchors.fill: parent; radius: 18
+                    color: avisos.desenfoque
+                           ? (avisos.oscuro ? Qt.rgba(0.094, 0.086, 0.165, 0.55) : Qt.rgba(1, 1, 1, 0.34))
+                           : (avisos.oscuro ? Qt.rgba(0.11, 0.10, 0.19, 0.84) : Qt.rgba(0.98, 0.98, 1, 0.86))
+                    border.color: avisos.oscuro ? Qt.rgba(1, 1, 1, 0.11) : Qt.rgba(1, 1, 1, 0.45)
+                }
 
                 HoverHandler { id: sobre; onHoveredChanged: avisos.encima(hovered) }
                 TapHandler { onTapped: if (!tarjeta.escribiendo) avisos.accion(tarjeta.a.id, "default") }
@@ -267,7 +289,18 @@ Item {
     function actualizarZona() {
         if (pila.height > 0)
             avisos.zonaRaton(pila.x - 4, pila.y - 4, pila.width + 8, pila.height + 8)
+        // zona que KWin difumina: cada tarjeta con sus esquinas redondas
+        var zonas = []
+        for (var i = 0; i < pila.children.length; i++) {
+            var t = pila.children[i]
+            if (!t.visible || t.height <= 0 || t.width <= 0 || t.escribiendo === undefined) continue
+            var p = t.mapToItem(raiz, 0, 0)
+            zonas.push([Math.round(p.x), Math.round(p.y), Math.round(t.width), Math.round(t.height)])
+        }
+        avisos.zonaCristal(zonas, 18)
     }
+    // la tarjeta entra deslizándose y cambia de alto al escribir: la zona difuminada la sigue
+    Timer { interval: 60; repeat: true; running: avisos.hayTarjetas; onTriggered: raiz.actualizarZona() }
     onWidthChanged: actualizarZona()
     Connections { target: avisos; function onCambio() { Qt.callLater(raiz.actualizarZona) } }
 }

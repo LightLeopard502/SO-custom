@@ -174,6 +174,8 @@ class Servidor(QObject):
         self.encima_raton = False
         self.escribiendo = False
         self.zona = QRect()
+        self.cristal = None              # última zona difuminada (para no repetir)
+        self._desenfoque = False         # KWin difumina detrás de las tarjetas
         self.llegado.connect(self._nuevo)
         self.cerrar_pedido.connect(self._cerrar)
         self.orden_pedida.connect(self.orden)
@@ -192,7 +194,13 @@ class Servidor(QObject):
 
     @pyqtProperty(bool, notify=cambio)
     def hayTarjetas(self):
+        if not self.visibles:
+            self.cristal = None      # la ventana se esconde: al volver hay que pedir el desenfoque otra vez
         return bool(self.visibles)
+
+    @pyqtProperty(bool, notify=cambio)
+    def desenfoque(self):
+        return self._desenfoque
 
     @pyqtProperty(int, notify=cambio)
     def arribaBarra(self):
@@ -375,6 +383,21 @@ class Servidor(QObject):
         """Solo las tarjetas reciben el ratón; el resto de la ventana deja pasar los clics."""
         if self.win is not None:
             self.win.setMask(QRegion(QRect(x, y, max(w, 1), max(h, 1))))
+
+    @pyqtSlot("QVariantList", int)
+    def zonaCristal(self, zonas, radio):
+        """KWin difumina lo que hay detrás de cada tarjeta (con sus esquinas redondas)."""
+        clave = (tuple(tuple(int(v) for v in z) for z in zonas), int(radio))
+        if self.win is None or clave == self.cristal or _difuminar is None:
+            return
+        self.cristal = clave
+        region = QRegion()
+        for x, y, w, h in clave[0]:
+            region = region.united(_redondo(x, y, w, h, min(clave[1], w // 2, h // 2)))
+        try:
+            _difuminar(self.win, region)
+        except Exception as e:      # nunca tirar la isla por esto
+            print("Avisos de Aurora: sin desenfoque:", e, file=sys.stderr)
 
     @pyqtSlot(bool)
     def encima(self, si):
@@ -563,6 +586,46 @@ class Servidor(QObject):
                     pass
 
 
+def _redondo(x, y, w, h, r):
+    """Rectángulo con esquinas redondas como QRegion (KWin solo entiende regiones)."""
+    if r <= 0:
+        return QRegion(x, y, w, h)
+    z = QRegion(x + r, y, w - 2 * r, h).united(QRegion(x, y + r, w, h - 2 * r))
+    d = 2 * r
+    for cx, cy in ((x, y), (x + w - d, y), (x, y + h - d), (x + w - d, y + h - d)):
+        z = z.united(QRegion(cx, cy, d, d, QRegion.RegionType.Ellipse))
+    return z
+
+
+def _preparar_desenfoque():
+    """KWindowEffects::enableBlurBehind de KDE (libKF6WindowSystem) por ctypes: PyQt no lo trae.
+    Devuelve una función (ventana, región) o None si no se puede (sin KDE o sin el efecto «blur»)."""
+    try:
+        import ctypes
+        import ctypes.util
+        from PyQt6 import sip
+        from PyQt6.QtDBus import QDBusConnection, QDBusInterface
+        kwin = QDBusInterface("org.kde.KWin", "/Effects", "org.kde.kwin.Effects", QDBusConnection.sessionBus())
+        r = kwin.call("isEffectLoaded", "blur")
+        if not r.arguments() or not r.arguments()[0]:
+            return None
+        nombre = ctypes.util.find_library("KF6WindowSystem") or "libKF6WindowSystem.so.6"
+        lib = ctypes.CDLL(nombre)
+        f = lib._ZN14KWindowEffects16enableBlurBehindEP7QWindowbRK7QRegion
+        f.argtypes = [ctypes.c_void_p, ctypes.c_bool, ctypes.c_void_p]
+        f.restype = None
+
+        def difuminar(ventana, region):
+            f(sip.unwrapinstance(ventana), True, sip.unwrapinstance(region))
+        return difuminar
+    except Exception as e:
+        print("Avisos de Aurora: sin desenfoque de KWin:", e, file=sys.stderr)
+        return None
+
+
+_difuminar = None
+
+
 def arrancar(app, motor, isla, wayland, directorio, oscuro_fn, activo):
     try:
         from jeepney.bus_messages import message_bus
@@ -582,6 +645,9 @@ def arrancar(app, motor, isla, wayland, directorio, oscuro_fn, activo):
     conn.send_and_get_reply(message_bus.RequestName("org.aurora.Avisos", 4))
     srv = Servidor(isla, oscuro_fn, activo)
     srv.setParent(app)
+    global _difuminar
+    _difuminar = _preparar_desenfoque()
+    srv._desenfoque = _difuminar is not None
     motor.rootContext().setContextProperty("avisos", srv)
     antes = len(motor.rootObjects())
     motor.load(QUrl.fromLocalFile(str(directorio / ("AvisosWayland.qml" if wayland else "AvisosX11.qml"))))
