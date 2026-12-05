@@ -28,6 +28,8 @@ Item {
     readonly property color tinteClaro: Qt.lighter(tinte, 1.45)
     readonly property string vista: menuAbierto ? "menu" : vistaBase
     readonly property string vistaBase: (isla.estado === "musica" && abierta) ? "musicaGrande"
+                                  : (isla.estado === "descarga" && abierta) ? "descargaGrande"
+                                  : (isla.estado === "progreso" && abierta) ? "progresoGrande"
                                   : (isla.estado === "reposo" && encima && isla.mostrarEnReposo) ? "reposoEncima"
                                   : isla.estado
     // el contenido nuevo aparece cuando la pastilla ya ha empezado a cambiar de forma
@@ -36,7 +38,8 @@ Item {
     Timer { id: capaTimer; interval: 190; onTriggered: raiz.capa = raiz.vista }
 
     onEncimaChanged: {
-        if (encima) { cierre.stop(); cierreMenu.stop(); if (isla.estado === "musica" && !menuAbierto) abierta = true }
+        if (encima) { cierre.stop(); cierreMenu.stop()
+                      if (["musica", "descarga", "progreso"].indexOf(isla.estado) >= 0 && !menuAbierto) abierta = true }
         else { cierre.restart(); if (menuAbierto) cierreMenu.restart() }   // sin el ratón, el menú se cierra solo
     }
     Timer { id: cierre; interval: 450; onTriggered: raiz.abierta = false }
@@ -53,6 +56,9 @@ Item {
         "volumen":       [310, 30, 15],
         "descarga":      [340, 30, 15],
         "descargaLista": [280, 30, 15],
+        // al pasar el ratón por una descarga o una tarea larga: tarjeta con la barra viva grande
+        "descargaGrande": [520, 128, 30],
+        "progresoGrande": [520, 128, 30],
         "ia":            [310, 30, 15],
         "iaLista":       [460, 80, 30],
         "avisoBotones":  [470, 124, 32],
@@ -75,6 +81,13 @@ Item {
         "subtitulos":    [310, 30, 15],
         "oculta":        [50, 10, 5]
     })
+    // barras de progreso con textura viva (Ajustes › Isla): estilo, movimiento, números que ruedan
+    // y «quieta» (modo juego, cine o poca batería: la textura no se mueve)
+    readonly property string estiloBarra: isla.barra.estilo || "aurora"
+    readonly property bool barraViva: isla.barra.mover !== false && !isla.barra.quieta
+    readonly property bool barraRueda: isla.barra.rodar !== false
+    readonly property real pctDescarga: isla.descarga.porcentaje >= 0 ? isla.descarga.porcentaje : -1
+    readonly property real pctProgreso: isla.progreso.porcentaje >= 0 ? isla.progreso.porcentaje : -1
     // con el ratón encima en reposo: Auraxia + tiempo y hora de otras ciudades (si están)
     readonly property bool hayEntorno: !!(isla.entorno.temp || (isla.entorno.ciudades && isla.entorno.ciudades.length))
     // puntitos de privacidad (micro, cámara, pantalla), como en el Mac
@@ -939,23 +952,11 @@ Item {
                               : Math.floor(seg / 60) + ":" + ("0" + (seg % 60)).slice(-2)
                         Timer { interval: 1000; repeat: true; triggeredOnStart: true; running: raiz.vista === "progreso"
                             onTriggered: tiempoP.seg = Math.max(0, Math.floor(Date.now() / 1000 - (isla.progreso.desde || 0))) } }
-                    Rectangle {
-                        visible: isla.progreso.porcentaje >= 0
-                        width: 44; height: 5; radius: 2.5; color: Qt.rgba(1, 1, 1, 0.18); anchors.verticalCenter: parent.verticalCenter
-                        Rectangle { height: parent.height; radius: 2.5; color: "#76e39b"
-                            width: parent.width * Math.min(1, Math.max(0, isla.progreso.porcentaje || 0) / 100)
-                            Behavior on width { NumberAnimation { duration: 600 } } }
-                    }
-                    Shape {
-                        visible: !(isla.progreso.porcentaje >= 0)
-                        width: 16; height: 16; anchors.verticalCenter: parent.verticalCenter
-                        preferredRendererType: Shape.CurveRenderer
-                        RotationAnimation on rotation { running: raiz.vista === "progreso"; from: 0; to: 360; duration: 1100; loops: Animation.Infinite }
-                        ShapePath { strokeColor: Qt.rgba(1, 1, 1, 0.2); strokeWidth: 2.4; fillColor: "transparent"
-                            PathAngleArc { centerX: 8; centerY: 8; radiusX: 6.5; radiusY: 6.5; startAngle: 0; sweepAngle: 360 } }
-                        ShapePath { strokeColor: "#7dd3fc"; strokeWidth: 2.4; fillColor: "transparent"; capStyle: ShapePath.RoundCap
-                            PathAngleArc { centerX: 8; centerY: 8; radiusX: 6.5; radiusY: 6.5; startAngle: -90; sweepAngle: 110 } }
-                    }
+                    // barra viva: con porcentaje se llena; sin él, un trozo va y viene
+                    A.BarraViva { width: 64; height: 5; anchors.verticalCenter: parent.verticalCenter
+                        visible: raiz.capa === "progreso"
+                        estilo: raiz.estiloBarra; vivo: raiz.barraViva
+                        valor: raiz.pctProgreso >= 0 ? raiz.pctProgreso / 100 : -1 }
                 }
             }
         }
@@ -1321,20 +1322,97 @@ Item {
             Row {
                 anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 9
                 Icono { que: "bajar"; lado: 14; tinta: "#7dd3fc"; anchors.verticalCenter: parent.verticalCenter }
-                Texto { width: parent.width - 14 - 18 - 18 - tamD.width - 9
+                Texto { width: parent.width - 14 - 9 - 64 - 9 - tamD.width - 9
                     anchors.verticalCenter: parent.verticalCenter
                     text: "Descargando " + (isla.descarga.nombre || "") }
-                Texto { id: tamD; text: isla.descarga.tam || ""; color: "#8c8cab"; anchors.verticalCenter: parent.verticalCenter }
-                // anillo que gira (los navegadores no dicen cuánto falta)
-                Shape {
-                    width: 18; height: 18; anchors.verticalCenter: parent.verticalCenter
-                    preferredRendererType: Shape.CurveRenderer
-                    RotationAnimation on rotation { running: raiz.vista === "descarga"; from: 0; to: 360; duration: 1100; loops: Animation.Infinite }
-                    ShapePath { strokeColor: Qt.rgba(1, 1, 1, 0.2); strokeWidth: 2.6; fillColor: "transparent"
-                        PathAngleArc { centerX: 9; centerY: 9; radiusX: 7.5; radiusY: 7.5; startAngle: 0; sweepAngle: 360 } }
-                    ShapePath { strokeColor: "#7dd3fc"; strokeWidth: 2.6; fillColor: "transparent"; capStyle: ShapePath.RoundCap
-                        PathAngleArc { centerX: 9; centerY: 9; radiusX: 7.5; radiusY: 7.5; startAngle: -90; sweepAngle: 110 } }
+                // barra viva (con el % si el navegador lo dice; si no, un trozo que va y viene)
+                A.BarraViva { width: 64; height: 5; anchors.verticalCenter: parent.verticalCenter
+                    visible: raiz.capa === "descarga"
+                    estilo: raiz.estiloBarra; vivo: raiz.barraViva
+                    valor: raiz.pctDescarga >= 0 ? raiz.pctDescarga / 100 : -1 }
+                Item { id: tamD; width: raiz.pctDescarga >= 0 ? pctD.implicitWidth : tamDT.implicitWidth; height: parent.height
+                    Texto { id: tamDT; visible: raiz.pctDescarga < 0; text: isla.descarga.tam || ""; color: "#8c8cab"; anchors.verticalCenter: parent.verticalCenter }
+                    A.Rodillo { id: pctD; visible: raiz.pctDescarga >= 0; anchors.verticalCenter: parent.verticalCenter
+                        valor: Math.max(0, raiz.pctDescarga); rueda: raiz.barraRueda
+                        familia: "Inter"; tam: 13; opacidadPc: 0.55 } }
+            }
+        }
+
+        // tarjeta grande al pasar el ratón: icono, nombre, tamaño o tiempo, % que rueda y la barra
+        // viva; debajo, la otra tarea si hay dos a la vez (una descarga y una tarea larga)
+        component TarjetaProgreso: Item {
+            id: tp
+            property string icono: "bajar"
+            property color tinta: "#7dd3fc"
+            property string titulo
+            property string detalle
+            property real pct: -1
+            property bool hayOtra: false
+            property string otraTitulo
+            property real otraPct: -1
+            property string boton
+            property string accionBoton
+            property string nombreCapa
+            anchors.fill: parent; anchors.leftMargin: 22; anchors.rightMargin: 22
+            Row {
+                id: cabP; y: 16; width: parent.width; spacing: 12
+                Rectangle { width: 34; height: 34; radius: 10; color: Qt.rgba(1, 1, 1, 0.1); anchors.verticalCenter: parent.verticalCenter
+                    Icono { anchors.centerIn: parent; que: tp.icono; lado: 18; grosor: 2; tinta: tp.tinta } }
+                Column {
+                    width: parent.width - 34 - 24 - pctG.width; anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                    Texto { width: parent.width; text: tp.titulo; font.pixelSize: 15; font.weight: Font.DemiBold }
+                    Texto { width: parent.width; text: tp.detalle; font.pixelSize: 13; color: "#8c8cab" }
                 }
+                Item { width: pctG.implicitWidth; height: 30; anchors.verticalCenter: parent.verticalCenter
+                    A.Rodillo { id: pctG; visible: tp.pct >= 0; anchors.verticalCenter: parent.verticalCenter
+                        valor: Math.max(0, tp.pct); rueda: raiz.barraRueda; tam: 24 } }
+            }
+            A.BarraViva {
+                id: barraG; anchors.top: cabP.bottom; anchors.topMargin: 13; width: parent.width; height: 12
+                visible: raiz.capa === tp.nombreCapa
+                estilo: raiz.estiloBarra; vivo: raiz.barraViva
+                valor: tp.pct >= 0 ? tp.pct / 100 : -1
+            }
+            Row {
+                anchors.top: barraG.bottom; anchors.topMargin: 13; width: parent.width; spacing: 10
+                // la otra tarea, en pequeño
+                Row {
+                    visible: tp.hayOtra; spacing: 8; anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width - botonP.width - 10
+                    Texto { width: Math.min(implicitWidth, parent.width - 110); text: tp.otraTitulo; font.pixelSize: 13; color: "#c9c9de"
+                        anchors.verticalCenter: parent.verticalCenter }
+                    A.BarraViva { width: 60; height: 5; anchors.verticalCenter: parent.verticalCenter
+                        visible: tp.hayOtra && raiz.capa === tp.nombreCapa
+                        estilo: raiz.estiloBarra; vivo: raiz.barraViva; valor: tp.otraPct >= 0 ? tp.otraPct / 100 : -1 }
+                }
+                Item { visible: !tp.hayOtra; width: parent.width - botonP.width - 10; height: 1 }
+                BotonPastilla { id: botonP; texto: tp.boton; onPulsado: isla.accion(tp.accionBoton) }
+            }
+        }
+
+        Capa { nombre: "descargaGrande"
+            TarjetaProgreso {
+                nombreCapa: "descargaGrande"; icono: "bajar"
+                titulo: "Descargando " + (isla.descarga.nombre || "")
+                detalle: (isla.descarga.tam || "") + ((isla.descarga.cuantas || 0) > 1 ? " · " + isla.descarga.cuantas + " descargas" : "")
+                pct: raiz.pctDescarga
+                hayOtra: !!isla.progreso.activo; otraTitulo: isla.progreso.texto || ""; otraPct: raiz.pctProgreso
+                boton: "Abrir Descargas"; accionBoton: "carpeta-descargas"
+            }
+        }
+
+        Capa { nombre: "progresoGrande"
+            TarjetaProgreso {
+                id: tarjP
+                nombreCapa: "progresoGrande"
+                icono: isla.progreso.icono || "rayo"; tinta: isla.progreso.icono === "gpu" ? "#76e39b" : "#7dd3fc"
+                titulo: isla.progreso.texto || ""
+                property int seg: 0
+                Timer { interval: 1000; repeat: true; triggeredOnStart: true; running: raiz.vista === "progresoGrande"
+                    onTriggered: tarjP.seg = Math.max(0, Math.floor(Date.now() / 1000 - (isla.progreso.desde || 0))) }
+                detalle: "Lleva " + Math.floor(seg / 60) + ":" + ("0" + (seg % 60)).slice(-2)
+                pct: raiz.pctProgreso
+                boton: "Ocultar"; accionBoton: "quitar-progreso"
             }
         }
 
