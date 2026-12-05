@@ -71,6 +71,30 @@ def carpeta(nombre):
     return p
 
 
+def resolver_carpeta(donde):
+    """«Descargas» → la de verdad; «Clientes» → la carpeta Clientes que ya exista (p. ej. Documentos/Clientes);
+    «Documentos/Clientes» → esa ruta; una ruta absoluta o con ~ → tal cual."""
+    if isinstance(donde, Path):
+        return donde
+    d = (donde or "").strip()
+    if not d:
+        return HOME / "Escritorio"
+    c = carpeta(d)
+    if c is not None:
+        return c
+    p = Path(os.path.expanduser(d))
+    if p.is_absolute():
+        return p
+    primera, _, resto = d.replace("\\", "/").partition("/")
+    c = carpeta(primera)
+    if c is not None and resto:
+        return c / resto
+    if (HOME / d).is_dir():
+        return HOME / d
+    hallados = [h for h in buscar_archivos(d, maximo=3, carpetas=True) if h.is_dir()]
+    return hallados[0] if hallados else HOME / d
+
+
 def bonito(ruta):
     """/home/jose/Descargas/x.txt → «Descargas»; /home/jose → «tu carpeta personal»"""
     ruta = Path(ruta)
@@ -137,9 +161,7 @@ def _ofimatica(ruta, ext):
 
 def crear_archivo(donde, nombre, contenido="", abrir_luego=False):
     """Crea un archivo nuevo (nunca pisa uno que ya exista). Devuelve (texto para la isla, ruta)."""
-    base = donde if isinstance(donde, Path) else (carpeta(donde or "escritorio") or Path(os.path.expanduser(str(donde))))
-    if not base.is_absolute():
-        base = HOME / base
+    base = resolver_carpeta(donde)
     base.mkdir(parents=True, exist_ok=True)
     nombre = nombre_dicho(nombre) or "Sin título.txt"
     ruta = libre(base / nombre)
@@ -155,9 +177,7 @@ def crear_archivo(donde, nombre, contenido="", abrir_luego=False):
 
 
 def crear_carpeta(donde, nombre, abrir_luego=False):
-    base = donde if isinstance(donde, Path) else (carpeta(donde or "escritorio") or Path(os.path.expanduser(str(donde))))
-    if not base.is_absolute():
-        base = HOME / base
+    base = resolver_carpeta(donde)
     nombre = nombre_dicho(nombre) or "Carpeta nueva"
     ruta = base / nombre
     if ruta.is_dir():
@@ -177,11 +197,17 @@ OCULTAS = {".cache", ".local", ".config", ".var", ".mozilla", "node_modules", "_
 
 def buscar_archivos(nombre, donde=None, maximo=8, carpetas=False):
     """Archivos cuyo nombre se parece a lo dicho, los más nuevos primero. Mira hasta 5 niveles."""
-    base = donde if isinstance(donde, Path) else (carpeta(donde) if donde else None) or HOME
+    base = donde if isinstance(donde, Path) else (resolver_carpeta(donde) if donde else None) or HOME
     buscado = sin_acentos(nombre_dicho(nombre) or "")
-    if not buscado:
-        return []
-    sin_ext = re.sub(r"\.[a-z0-9]{1,5}$", "", buscado)
+    if not buscado:                    # sin nombre: lo que hay en esa carpeta, lo más nuevo primero
+        try:
+            todo = [p for p in base.iterdir() if not p.name.startswith(".")]
+        except OSError:
+            return []
+        return sorted(todo, key=lambda p: -p.stat().st_mtime)[:max(maximo, 30)]
+    sep = lambda x: re.sub(r"[\s_.\-]+", " ", x).strip()
+    sin_ext = sep(re.sub(r"\.[a-z0-9]{1,5}$", "", buscado))
+    palabras = sin_ext.split()
     hallados = []
     limite = time.time() + 3
     for raiz, dirs, archivos in os.walk(base):
@@ -189,10 +215,10 @@ def buscar_archivos(nombre, donde=None, maximo=8, carpetas=False):
         dirs[:] = [d for d in dirs if not d.startswith(".") and d not in OCULTAS] if prof < 5 else []
         for n in (dirs if carpetas else []) + archivos:
             s = sin_acentos(n)
-            s_sin = re.sub(r"\.[a-z0-9]{1,5}$", "", s)
+            s_sin = sep(re.sub(r"\.[a-z0-9]{1,5}$", "", s))
             if s == buscado or s_sin == sin_ext:
                 nota = 3
-            elif sin_ext in s_sin:
+            elif sin_ext in s_sin or (len(palabras) > 1 and all(p in s_sin for p in palabras)):
                 nota = 2
             elif difflib.SequenceMatcher(None, s_sin, sin_ext).ratio() >= 0.8:
                 nota = 1

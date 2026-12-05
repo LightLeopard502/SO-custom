@@ -49,6 +49,9 @@ Reglas:
 Ejemplos:
 - «crea un archivo en descargas que se llame x» → crear_archivo(carpeta="Descargas", nombre="x")
 - «haz una carpeta clientes en documentos y ábrela» → crear_carpeta(carpeta="Documentos", nombre="clientes", abrir=true)
+- «…y dentro un archivo lista.txt» → crear_archivo(carpeta="Documentos/clientes", nombre="lista.txt") (la ruta entera)
+- «¿qué hay en descargas?» → buscar_archivos(carpeta="Descargas", nombre="")
+- «pon el modo oscuro» → ejecutar(comando="aurora-tema oscuro") (no hace falta abrir los Ajustes)
 - «cierra spotify» → ventana(accion="cerrar", app="Spotify")
 - «abre el pdf del presupuesto» → buscar_archivos(nombre="presupuesto") y luego abrir(que=RUTA)
 - «escribe en un archivo notas.txt del escritorio: comprar pan» → crear_archivo(carpeta="Escritorio", nombre="notas.txt", contenido="comprar pan")
@@ -465,12 +468,7 @@ class Agente:
             self.avisar({"tipo": "paso", "id": n, "texto": que_hace or nombre, "detalle": "", "estado": "hecho" if ok else "error"})
             return "Hecho." if ok else "No se ha podido (falta el teclado virtual)."
         if nombre in ("crear_archivo", "crear_carpeta"):
-            donde = (args.get("carpeta") or "Escritorio").strip()
-            base = acciones.carpeta(donde)
-            if base is None:
-                base = Path(os.path.expanduser(donde))
-                if not base.is_absolute():
-                    base = Path.home() / base
+            base = acciones.resolver_carpeta((args.get("carpeta") or "Escritorio").strip())
             self.avisar({"tipo": "paso", "id": n, "texto": f"Creando {args.get('nombre', '')}", "detalle": str(base), "estado": "marcha"})
             if nombre == "crear_archivo":
                 r, ruta = acciones.crear_archivo(base, args.get("nombre") or "", args.get("contenido") or "",
