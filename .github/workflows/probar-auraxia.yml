@@ -1,0 +1,47 @@
+# Prueba Auraxia de verdad en los servidores de GitHub (que pueden descargar Whisper, voces y la IA):
+#  - «Oye Auraxia» con voces sintetizadas: detector + Whisper confirma + qué orden haría
+#  - la IA local (Qwen 3.5 9B en Ollama, en procesador) con órdenes variadas en una carpeta de mentira
+# Se lanza al cambiar las pruebas, o a mano: Actions → «Probar Auraxia» → Run workflow.
+name: Probar Auraxia
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ["interfaz/auraxia/pruebas/**", ".github/workflows/probar-auraxia.yml"]
+
+jobs:
+  voz:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Herramientas
+        run: pip install -q faster-whisper "piper-tts>=1.3" onnxruntime numpy scipy
+      - name: Voces
+        run: |
+          mkdir -p voces && cd voces
+          for v in es_ES/davefx/medium/es_ES-davefx-medium es_ES/sharvard/medium/es_ES-sharvard-medium \
+                   es_ES/carlfm/x_low/es_ES-carlfm-x_low es_MX/ald/medium/es_MX-ald-medium; do
+            curl -fsSL -O "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/$v.onnx"
+            curl -fsSL -O "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/$v.onnx.json"
+          done
+          ls
+      - name: Probar
+        run: python3 interfaz/auraxia/pruebas/probar_voz.py voces 2>&1 | grep -v -i warning
+
+  ia:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ollama
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          sudo systemctl start ollama || (ollama serve >/tmp/ollama.log 2>&1 &)
+          sleep 5
+          ollama pull qwen3.5:9b
+      - name: Probar
+        run: python3 interfaz/auraxia/pruebas/probar_ia.py qwen3.5:9b
