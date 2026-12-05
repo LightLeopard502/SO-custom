@@ -529,37 +529,76 @@ PlasmoidItem {
         }
     }
 
-    // Menú del clic derecho
-    PlasmaExtras.Menu {
+    // Menú del clic derecho: cristal de Aurora pegado encima del icono, con piquito hacia él
+    // (antes era el menú genérico de Plasma y en Wayland salía lejos, arriba a la derecha).
+    PlasmaCore.Dialog {
         id: menu
         property int i: -1
         property int orig: -1
-        placement: PlasmaExtras.Menu.TopPosedLeftAlignedPopup
+        property Item ancla: null
+        property var opciones: []
         function abrir(i, item) {
+            if (ventana.visible) ventana.cerrar()
+            if (visible) visible = false
             menu.orig = i
             menu.i = root.real(i)
             var A = TaskManager.AbstractTasksModel
             var lanzador = root.dato(menu.i, A.IsLauncher) === true
             var fijada = root.dato(i, A.IsLauncher) === true || root.dato(i, A.HasLauncher) === true
-            nueva.visible = !lanzador
-            cerrar.visible = !lanzador
-            fijar.text = fijada ? "Quitar del Dock" : "Mantener en el Dock"
-            visualParent = item
-            openRelative()
+            var o = []
+            if (!lanzador) o.push(["Nueva ventana", "nueva", "nueva"])
+            o.push(fijada ? ["Quitar del Dock", "fijar", "quitar"] : ["Mantener en el Dock", "fijar", "fijar"])
+            if (!lanzador) { o.push("-"); o.push(["Salir", "salir", "cerrarapp"]) }
+            menu.opciones = o
+            menu.ancla = item
+            menu.visualParent = item
+            cristalM.ajustar()
+            menu.visible = true
+            menu.requestActivate()
+            cristalM.aparecer()
         }
-        PlasmaExtras.MenuItem { id: nueva; text: "Nueva ventana"; icon: "window-new"
-            onClicked: modeloTareas.requestNewInstance(root.indice(menu.i)) }
-        PlasmaExtras.MenuItem { id: fijar; text: "Mantener en el Dock"; icon: "window-pin"
-            onClicked: {
-                var A = TaskManager.AbstractTasksModel
+        function elegir(que) {
+            menu.visible = false
+            var A = TaskManager.AbstractTasksModel
+            if (que === "nueva") modeloTareas.requestNewInstance(root.indice(menu.i))
+            else if (que === "salir") modeloTareas.requestClose(root.indice(menu.i))
+            else if (que === "fijar") {
                 var o = menu.orig
                 if (root.dato(o, A.IsLauncher) === true || root.dato(o, A.HasLauncher) === true)
                     modeloTareas.requestRemoveLauncher(root.dato(o, A.LauncherUrlWithoutIcon))
                 else
                     modeloTareas.requestAddLauncher(root.dato(o, A.LauncherUrl))
-            } }
-        PlasmaExtras.MenuItem { separator: true }
-        PlasmaExtras.MenuItem { id: cerrar; text: "Salir"; icon: "application-exit"
-            onClicked: modeloTareas.requestClose(root.indice(menu.i)) }
+            }
+        }
+        location: PlasmaCore.Types.BottomEdge
+        type: PlasmaCore.Dialog.PopupMenu
+        flags: Qt.WindowStaysOnTopHint
+        backgroundHints: PlasmaCore.Dialog.NoBackground
+        hideOnWindowDeactivate: true
+        mainItem: VentanaCristal {
+            id: cristalM
+            radio: 14
+            oscuro: root.oscuro
+            fondo: StandardPaths.writableLocation(StandardPaths.GenericCacheLocation) + "/aurora/fondo.jpg"
+            anchoContenido: opcionesM.implicitWidth
+            altoContenido: opcionesM.implicitHeight
+            picoX: {
+                menu.x; menu.width; menu.visible
+                if (!menu.ancla || !menu.ancla.Window.window) return width / 2
+                var g = menu.ancla.mapToGlobal(menu.ancla.width / 2, 0)
+                return g.x - menu.x - 6
+            }
+            focus: true
+            Keys.onEscapePressed: menu.visible = false
+            MenuAurora {
+                id: opcionesM
+                anchors.fill: parent
+                ancho: 206
+                opciones: menu.opciones
+                oscuro: root.oscuro
+                acento: Kirigami.Theme.highlightColor
+                onElegido: (id) => menu.elegir(id)
+            }
+        }
     }
 }

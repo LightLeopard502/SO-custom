@@ -113,13 +113,27 @@ PlasmoidItem {
 
     // Menú compacto con el estilo de Aurora (MenuAurora.qml): mide lo que ocupan sus opciones,
     // así Plasma ya no lo estira (antes salían huecos enormes entre «Aplicaciones» y «Preferencias»)
+    // Ojo: el menú cambia de largo (app abierta o escritorio) y la ventanita de Plasma se quedaba
+    // con el tamaño de la vez anterior (salía cortado). Al abrirlo se le vuelve a decir el tamaño.
     fullRepresentation: Item {
-        Layout.preferredWidth: menu.implicitWidth
-        Layout.preferredHeight: menu.implicitHeight
-        Layout.minimumWidth: menu.implicitWidth
-        Layout.minimumHeight: menu.implicitHeight
-        Layout.maximumWidth: menu.implicitWidth
-        Layout.maximumHeight: menu.implicitHeight
+        id: caja
+        property int extra: 0
+        readonly property int anchoMenu: menu.implicitWidth
+        readonly property int altoMenu: menu.implicitHeight + extra
+        implicitWidth: anchoMenu; implicitHeight: altoMenu
+        Layout.preferredWidth: anchoMenu
+        Layout.preferredHeight: altoMenu
+        Layout.minimumWidth: anchoMenu
+        Layout.minimumHeight: altoMenu
+        Layout.maximumWidth: anchoMenu
+        Layout.maximumHeight: altoMenu
+        function reajustar() { extra = 1; vuelta.restart() }
+        Timer { id: vuelta; interval: 40; onTriggered: caja.extra = 0 }
+        Connections {
+            target: root
+            function onExpandedChanged() { if (root.expanded) caja.reajustar() }
+            function onOpcionesChanged() { caja.reajustar() }
+        }
         MenuAurora {
             id: menu
             anchors.fill: parent

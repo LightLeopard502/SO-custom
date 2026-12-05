@@ -68,13 +68,25 @@ PlasmoidItem {
         }
     }
 
+    // La ventanita de Plasma guarda el tamaño de la vez anterior: al abrir se le vuelve a decir
+    // el tamaño de ahora (si no, sale cortada cuando el contenido ha crecido).
     fullRepresentation: Item {
-        Layout.preferredWidth: menu.implicitWidth
-        Layout.preferredHeight: menu.implicitHeight
-        Layout.minimumWidth: menu.implicitWidth
-        Layout.minimumHeight: menu.implicitHeight
-        Layout.maximumWidth: menu.implicitWidth
-        Layout.maximumHeight: menu.implicitHeight
+        id: caja
+        property int extra: 0
+        readonly property int anchoP: menu.implicitWidth
+        readonly property int altoP: menu.implicitHeight + extra
+        implicitWidth: anchoP; implicitHeight: altoP
+        Layout.preferredWidth: anchoP
+        Layout.preferredHeight: altoP
+        Layout.minimumWidth: anchoP
+        Layout.minimumHeight: altoP
+        Layout.maximumWidth: anchoP
+        Layout.maximumHeight: altoP
+        Timer { id: vuelta; interval: 40; onTriggered: caja.extra = 0 }
+        Connections {
+            target: root
+            function onExpandedChanged() { if (root.expanded) { caja.extra = 1; vuelta.restart() } }
+        }
         MenuAurora {
             id: menu
             anchors.fill: parent
