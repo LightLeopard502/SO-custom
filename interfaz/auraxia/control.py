@@ -36,7 +36,7 @@ corta de lo que has hecho (o de lo que no has podido hacer y por qué).
 Reglas:
 - Haz exactamente lo que se pide; no hagas cosas de más. Si algo es ambiguo, haz lo más razonable sin preguntar.
 - Usa primero las herramientas específicas: «abrir» (apps, archivos, carpetas, webs), «crear_archivo»,
-  «crear_carpeta», «buscar_archivos», «ventana» (cerrar/minimizar/maximizar apps), «recordatorio» y
+  «crear_carpeta», «buscar_archivos», «mover» (mover o cambiar el nombre), «ventana» (cerrar/minimizar/maximizar apps), «recordatorio» y
   «abrir_ajustes». Usa «ejecutar» (bash) solo para lo demás.
 - Lo dicho por voz llega a veces mal escrito («espotifai» = Spotify, «guasap» = WhatsApp, «bs code» = VS Code):
   interprétalo como lo diría una persona.
@@ -53,6 +53,8 @@ Ejemplos:
 - «¿qué hay en descargas?» → buscar_archivos(carpeta="Descargas", nombre="")
 - «pon el modo oscuro» → ejecutar(comando="aurora-tema oscuro") (no hace falta abrir los Ajustes)
 - «cierra spotify» → ventana(accion="cerrar", app="Spotify")
+- «cambia el nombre de notas.txt del escritorio a ideas.txt» → mover(ruta="{home}/Escritorio/notas.txt", nuevo_nombre="ideas.txt")
+- «mueve el presupuesto de descargas a documentos» → buscar_archivos(nombre="presupuesto", carpeta="Descargas") y mover(ruta=RUTA, carpeta_destino="Documentos")
 - «abre el pdf del presupuesto» → buscar_archivos(nombre="presupuesto") y luego abrir(que=RUTA)
 - «escribe en un archivo notas.txt del escritorio: comprar pan» → crear_archivo(carpeta="Escritorio", nombre="notas.txt", contenido="comprar pan")
 - «avísame en 20 minutos de sacar la pizza» → recordatorio(minutos=20, texto="Sacar la pizza")
@@ -73,6 +75,14 @@ Datos útiles del sistema:
 Hoy es {fecha}."""
 
 HERRAMIENTAS = [
+    {"type": "function", "function": {
+        "name": "mover",
+        "description": "Mueve un archivo o carpeta a otra carpeta y/o le cambia el nombre (nunca pisa ni borra nada). Para renombrar: ruta + nuevo_nombre.",
+        "parameters": {"type": "object", "properties": {
+            "ruta": {"type": "string", "description": "Ruta del archivo (o su nombre)"},
+            "carpeta_destino": {"type": "string", "description": "Opcional: Documentos, Documentos/Clientes, una ruta..."},
+            "nuevo_nombre": {"type": "string", "description": "Opcional: el nombre nuevo"}},
+            "required": ["ruta"]}}},
     {"type": "function", "function": {
         "name": "crear_archivo",
         "description": "Crea un archivo nuevo (nunca pisa uno que exista). Para documentos de Word usa extensión .docx y de Excel .xlsx.",
@@ -477,6 +487,11 @@ class Agente:
                 r, ruta = acciones.crear_carpeta(base, args.get("nombre") or "", bool(args.get("abrir")))
             self.avisar({"tipo": "paso", "id": n, "texto": r, "detalle": str(ruta), "estado": "hecho"})
             return f"{r}. Ruta: {ruta}"
+        if nombre == "mover":
+            r, final = acciones.mover(args.get("ruta") or "", (args.get("carpeta_destino") or "").strip() or None,
+                                      (args.get("nuevo_nombre") or "").strip() or None)
+            self.avisar({"tipo": "paso", "id": n, "texto": r, "detalle": str(final), "estado": "hecho"})
+            return f"{r}. Ruta nueva: {final}"
         if nombre == "buscar_archivos":
             hallados = acciones.buscar_archivos(args.get("nombre") or "", args.get("carpeta") or None, carpetas=True)
             self.avisar({"tipo": "paso", "id": n, "texto": f"Buscando «{args.get('nombre', '')}»",
