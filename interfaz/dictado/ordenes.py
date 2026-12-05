@@ -585,6 +585,25 @@ def interpretar(texto):
             return Accion(f"«{ruta.name}» a la papelera", lambda: ac.a_papelera(ruta), "papelera",
                           f"¿Mando «{ruta.name}» a la papelera?", "Borrar")
         return Accion(f"Abierto «{ruta.name}»", lambda: lanzar("xdg-open", str(ruta)), "carpeta")
+    # --- mover y cambiar el nombre («renombra notas a ideas», «mueve el presupuesto a documentos»)
+    al = _alineado(texto)
+    m = re.match(r"^\s*(?:renombra|cambia(?:le)? el nombre (?:de|a)|ponle de nombre)\s+(?:el |la |al |a la )?(?:archivo |fichero |carpeta |documento )?"
+                 r"(.+?)\s+(?:a|por|como)\s+(.+?)\s*$", al)
+    if m:
+        origen, nuevo = texto[m.start(1):m.end(1)].strip(), texto[m.start(2):m.end(2)].strip()
+        return Accion("Nombre cambiado", lambda: _acciones().mover(origen, None, nuevo)[0], "ok")
+    m = re.match(r"^\s*(?:mueve|mueveme|lleva|pasa)\s+(?:el |la |los |las |mi |mis )?(?:archivo |fichero |carpeta |documento )?(.+?)"
+                 r"(?:\s+(?:de|desde)\s+" + _LUGARES + r")?\s+(?:a|al|a la)\s+(?:la carpeta (?:de )?|mis )?(.+?)\s*$", al)
+    if m and not re.search(r"\b(cancion|volumen|musica|ventana)\b", al):
+        origen = texto[m.start(1):m.end(1)].strip()
+        lugar = m.group(2)
+        destino = texto[m.start(3):m.end(3)].strip()
+        ac = _acciones()
+        hallados = ac.buscar_archivos(origen, lugar, maximo=1, carpetas=True)
+        if hallados:
+            ruta = hallados[0]
+            return Accion(f"Movido a {destino}", lambda: ac.mover(ruta, destino)[0], "carpeta")
+
     if re.search(r"\bvacia(r)? (la )?papelera\b", t):
         return Accion("Papelera vacía", lambda: sh("gio", "trash", "--empty"), "papelera", "¿Vacío la papelera?", "Vaciar")
 

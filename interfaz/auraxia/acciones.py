@@ -245,6 +245,27 @@ def ultimo_de(donde="descargas"):
     return max(archivos, key=lambda p: p.stat().st_mtime) if archivos else None
 
 
+def mover(origen, destino=None, nuevo_nombre=None):
+    """Mueve y/o cambia el nombre de un archivo o carpeta. Nunca pisa nada (si existe, «x (2)»).
+    destino: carpeta («Documentos», «Documentos/Clientes», ruta) o None para dejarlo donde está."""
+    o = Path(os.path.expanduser(str(origen)))
+    if not o.exists():
+        hallados = buscar_archivos(str(origen), maximo=1, carpetas=True)
+        if not hallados:
+            raise RuntimeError(f"No encuentro «{origen}»")
+        o = hallados[0]
+    base = resolver_carpeta(destino) if destino else o.parent
+    base.mkdir(parents=True, exist_ok=True)
+    nombre = nombre_dicho(nuevo_nombre) if nuevo_nombre else o.name
+    if nuevo_nombre and o.suffix and not Path(nombre).suffix:
+        nombre += o.suffix                       # «renombra notas.txt a ideas» → ideas.txt
+    final = libre(base / nombre)
+    shutil.move(str(o), str(final))
+    if nuevo_nombre and not destino:
+        return f"«{o.name}» ahora se llama «{final.name}»", final
+    return f"«{final.name}» movido a {bonito(base)}", final
+
+
 def a_papelera(ruta):
     r = subprocess.run(["gio", "trash", str(ruta)], capture_output=True, text=True)
     if r.returncode != 0:
