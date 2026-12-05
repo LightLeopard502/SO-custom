@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Shapes
 import QtQuick.Window
 
 // Dock de Aurora: lupa suave al pasar el ratón (como el del Mac), etiqueta de cristal con el nombre,
@@ -15,6 +16,7 @@ Item {
     // apps abiertas que Plasma no sabe unir a su icono fijado (Claude, Spotify...): la ventana se
     // esconde y su icono fijado hace de ella. oculto[fila] = true; gemelo[fila del fijado] = fila de la ventana
     property var oculto: []
+    property var bloqueado: []             // modo examen: apps con candado (apagadas)
     property var gemelo: ({})
     function vis(i) { return i >= n || !oculto[i] }                // tras la raya: [{ nombre, fuente, id }]
     property bool oscuro: false
@@ -217,6 +219,7 @@ Item {
                 property real salto: 0
                 readonly property bool abierta: model.IsWindow === true || dock.gemelo[index] !== undefined
                 readonly property bool lanzando: model.IsStartup === true
+                readonly property bool bloq: dock.bloqueado[index] === true
                 property bool apretado: false
 
                 // dónde está el icono en pantalla (la animación de minimizar va hacia él). Se vuelve a
@@ -252,8 +255,28 @@ Item {
                     anchors.bottomMargin: dock.abajo + dock.relleno - elem.salto
                     sourceComponent: dock.icono
                     property var fuente: model.decoration
-                    opacity: elem.apretado ? 0.7 : 1
+                    opacity: (elem.apretado ? 0.7 : 1) * (elem.bloq ? 0.38 : 1)
+                    layer.enabled: elem.bloq
+                    layer.effect: MultiEffect { saturation: -1 }
                     Behavior on opacity { NumberAnimation { duration: 90 } }
+                }
+                // candado del modo examen (abajo a la derecha del icono)
+                Rectangle {
+                    visible: elem.bloq
+                    width: Math.round(dibujo.width * 0.38); height: width; radius: width / 2
+                    x: dibujo.x + dibujo.width - width * 0.8; y: dibujo.y + dibujo.height - width * 0.8
+                    color: "#16152b"; border.width: 1.5; border.color: Qt.rgba(1, 1, 1, 0.8)
+                    Shape {
+                        id: candado
+                        anchors.centerIn: parent; width: parent.width * 0.6; height: width
+                        preferredRendererType: Shape.CurveRenderer
+                        ShapePath {
+                            strokeColor: "white"; strokeWidth: 2.2; fillColor: "transparent"
+                            capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin
+                            scale: Qt.size(candado.width / 20, candado.width / 20)
+                            PathSvg { path: "M6.5 9h7a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2z M7 9V6.5a3 3 0 0 1 6 0V9" }
+                        }
+                    }
                 }
                 // punto de app abierta
                 Rectangle {
@@ -261,7 +284,7 @@ Item {
                     anchors.bottom: parent.bottom; anchors.bottomMargin: dock.abajo + 2.5
                     width: 4.5; height: 4.5; radius: 2.25
                     color: dock.cPunto
-                    opacity: elem.abierta ? 1 : 0
+                    opacity: elem.abierta && !elem.bloq ? 1 : 0
                     scale: elem.abierta ? 1 : 0.2
                     Behavior on opacity { NumberAnimation { duration: 200 } }
                     Behavior on scale { NumberAnimation { duration: 260; easing.type: Easing.OutBack } }

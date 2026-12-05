@@ -343,6 +343,27 @@ def interpretar(texto):
         if re.search(r"\b(baja|menos|reduce|oscura)\b", t):
             return Accion("Brillo −15", lambda: lanzar("aurora-control", "brillo", str(max(1, brillo_actual() - 15))), "brillo")
 
+    # --- modos de Aurora: examen, cine, concentración («modo examen una hora», «quita el modo cine»...)
+    m = re.search(r"\b(modo )?(examen|cine|concentracion|concentrarme)\b", t)
+    if m and re.search(r"\bmodo\b|\bconcentrarme\b", t):
+        modo = {"concentrarme": "concentracion"}.get(m.group(2), m.group(2))
+        nombre = {"examen": "examen", "cine": "cine", "concentracion": "concentración"}[modo]
+        if re.search(r"\b(quita|quitar|termina|terminar|sal|salir|apaga|desactiva|acaba|fin)\b", t):
+            return Accion(f"Fin del modo {nombre}", lambda: lanzar("aurora-modo", "fin"), "ok")
+        minutos = None
+        d = re.search(r"\b(\d+|un|una|media|dos|tres|cuarto de)\s*(hora|horas|h|minutos|min)\b", t)
+        if d:
+            n = {"un": 1, "una": 1, "dos": 2, "tres": 3, "media": 0.5, "cuarto de": 0.25}.get(d.group(1))
+            n = float(d.group(1)) if n is None else n
+            minutos = int(n * 60) if d.group(2).startswith("h") else int(n)
+            if "y media" in t and d.group(2).startswith("h"):
+                minutos += 30
+        if minutos is None and re.search(r"\bhora y media\b", t):
+            minutos = 90
+        extra = [str(minutos)] if minutos and modo != "cine" else []
+        return Accion(f"Modo {nombre}" + (f" · {minutos} min" if extra else ""),
+                      lambda: lanzar("aurora-modo", modo, *extra), "ok")
+
     # --- modo claro / oscuro
     if re.search(r"\b(modo|tema) (oscuro|noche|nocturno)\b|\bpon(lo)? oscuro\b", t):
         return Accion("Modo oscuro", lambda: lanzar("aurora-tema", "oscuro"), "oscuro")

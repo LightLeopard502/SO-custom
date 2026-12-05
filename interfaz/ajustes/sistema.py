@@ -897,10 +897,21 @@ def general():
             "version": version}
 
 
+# ------------------------------------------------------------------ Modos (examen, cine, concentración)
+def modos():
+    am = orden_aurora("aurora-modo")
+    try:
+        d = json.loads(sh(am, "estado", t=6) or "{}")
+        d["todas"] = json.loads(sh(am, "apps", t=10) or "[]")
+    except ValueError:
+        d = {"error": "No se pudo leer aurora-modo"}
+    return d
+
+
 # ------------------------------------------------------------------ entrada única
 LECTORES = {
     "wifi": wifi, "bluetooth": bluetooth, "red": red, "servidores": servidores,
-    "notificaciones": notificaciones, "sonido": sonido, "pantalla": pantalla, "aspecto": aspecto,
+    "notificaciones": notificaciones, "modos": modos, "sonido": sonido, "pantalla": pantalla, "aspecto": aspecto,
     "fondo": fondo, "dock": dock, "isla": isla, "auraxia": auraxia, "teclado": teclado, "raton": raton,
     "movil": movil, "impresoras": impresoras, "energia": energia, "privacidad": privacidad,
     "usuarios": usuarios, "hora": hora, "actualizaciones": actualizaciones, "general": general,
@@ -935,6 +946,7 @@ def hacer(accion, args):
         "vpn": lambda: corre("nmcli", "connection", "up" if a[1] else "down", "id", a[0], t=40),
         "servidores-editar": lambda: lanzar("xdg-open", a[0]),
         "no-molestar": lambda: corre(ctl, "no-molestar"),
+        "modo-poner": lambda: corre(orden_aurora("aurora-modo"), "poner", a[0], str(a[1])),
         "notif-criticas": lambda: kescribir("plasmanotifyrc", ["Notifications"], "CriticalInFullscreen", "true" if a[0] else "false", "bool"),
         "notif-posicion": lambda: kescribir("plasmanotifyrc", ["Notifications"], "PopupPosition", a[0]),
         "volumen": lambda: corre(ctl, "volumen", str(int(a[0]))),

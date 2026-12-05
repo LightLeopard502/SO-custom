@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Modos de Aurora: dejar todo como estaba
+Comment=Si el PC se apagó en medio de un modo (examen, cine, concentración), lo deshace al entrar
+Exec=aurora-modo restaurar
+Icon=aurora-logo
+NoDisplay=true
+X-KDE-autostart-phase=2
+OnlyShowIn=KDE;
