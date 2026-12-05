@@ -80,10 +80,22 @@ Item {
         id: bi
         property bool activo: false
         property string icono
+        property bool auraxia: false      // encendido con el degradado de Auraxia (cian → violeta → magenta)
         signal pulsado()
         width: 34; height: 34; radius: 17
         color: activo ? panel.acento : panel.cApagado
         Behavior on color { ColorAnimation { duration: 180 } }
+        Rectangle {
+            anchors.fill: parent; radius: parent.radius
+            visible: bi.auraxia; opacity: bi.activo ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 180 } }
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: "#3FE0FF" }
+                GradientStop { position: 0.55; color: "#8B5CFF" }
+                GradientStop { position: 1; color: "#E040FB" }
+            }
+        }
         Icono { anchors.centerIn: parent; nombre: bi.icono; blanco: bi.activo || panel.oscuro }
         // al cambiar, un pequeño rebote (como el «Switch» del vídeo de referencia)
         property real rebote: 1
@@ -376,6 +388,26 @@ Item {
             Atajo { ident: "tema"; icono: "contraste"; tema: true; nombre: panel.d.oscuro ? "Oscuro" : "Claro"; activo: panel.d.oscuro === true
                 onPulsado: panel.accion("tema", "") }
             Atajo { ident: "captura"; icono: "camara"; nombre: "Captura"; onPulsado: panel.accion("captura", "") }
+        }
+
+        // «Oye Auraxia»: un toque para que deje de escuchar su nombre (o vuelva a hacerlo)
+        Teja {
+            id: tejaOy
+            ident: "oyente"; columnas: 4; height: 62
+            visible: panel.visible_("oyente") && (panel.editando || panel.d.oyente !== undefined)
+            readonly property var o: panel.d.oyente || ({})
+            Row {
+                anchors.verticalCenter: parent.verticalCenter; x: 14; spacing: 10
+                Interruptor { icono: "micro"; auraxia: true; activo: tejaOy.o.activo === true
+                    onPulsado: panel.accion("oyente", "") }
+                Column {
+                    anchors.verticalCenter: parent.verticalCenter
+                    Text { text: "Oye Auraxia"; color: panel.cTexto; font.family: "Inter"; font.pixelSize: 12; font.weight: Font.DemiBold }
+                    Text { color: panel.cSuave; font.family: "Inter"; font.pixelSize: 11
+                        readonly property var o: tejaOy.o
+                        text: !o.activo ? "Apagado · no escucha el micro" : (o.motivo ? "En pausa · " + o.motivo : "Escuchando su nombre") }
+                }
+            }
         }
 
         Teja {

@@ -254,6 +254,7 @@ def main_isla():
             self._dictado = {}            # dictado por voz (aurora-dictado): escuchando / escribiendo
             self._control = {}            # Auraxia usando el PC (modo «Control del PC»)
             self._orden = {}              # órdenes por voz (Super+Mayús+D): escuchando / pensando / trabajando
+            self._oyente = {}             # «Oye Auraxia»: activo (puntito cian) / pausa / apagado
             self._nivel = {}              # volumen o brillo cambiado desde el Centro de control
             self.nivel_hasta = 0          # mientras tanto, el indicador de arriba a la derecha no sale
             self._confirmar = {}          # «¿Apago el ordenador?» de una orden por voz (hasta que respondas)
@@ -334,6 +335,10 @@ def main_isla():
         @pyqtProperty("QVariantMap", notify=cambio)
         def orden(self):
             return self._orden
+
+        @pyqtProperty("QVariantMap", notify=cambio)
+        def oyente(self):
+            return self._oyente
 
         @pyqtProperty("QVariantMap", notify=cambio)
         def nivel(self):
@@ -704,8 +709,10 @@ def main_isla():
                     self._orden = {}
                 elif est in ("escuchando", "pensando", "trabajando"):
                     self._confirmar = {}
+                    if self.temporal == "ordenHecha":     # «¿Algo más?» tras responder: deja de enseñar el «hecho»
+                        self.temporal = None
                     self._orden = {"estado": est, "niveles": m.get("niveles") or [], "seg": int(m.get("seg", 0)),
-                                   "texto": m.get("texto") or ""}
+                                   "texto": m.get("texto") or "", "titulo": m.get("titulo") or ""}
                 elif est in ("hecho", "error"):
                     self._confirmar = {}
                     self._orden = {"estado": est, "texto": m.get("texto") or ("Hecho" if est == "hecho" else "No he podido"),
@@ -721,6 +728,12 @@ def main_isla():
                     self._confirmar = {}
                 self.cambio.emit()
                 self._decidir()
+            elif tipo == "oyente":
+                # «Oye Auraxia» (aurora-oyente): mientras escucha su nombre, puntito cian en la isla
+                nuevo = {"estado": m.get("estado") or "apagado", "motivo": m.get("motivo") or ""}
+                if nuevo != self._oyente:
+                    self._oyente = nuevo
+                    self.cambio.emit()
             elif tipo == "control":
                 # Auraxia usando el PC: la isla lo avisa con «Parar» mientras dure
                 if m.get("estado") == "marcha":
@@ -970,6 +983,9 @@ def main_isla():
         for linea in bytes(c.readAll()).decode(errors="replace").splitlines():
             if linea.strip() == "salir":
                 app.quit()
+            if linea.startswith("captura-prueba ") and os.environ.get("AURORA_ISLA_PRUEBAS") == "1":
+                ventana.grabWindow().save(linea.split(" ", 1)[1].strip())     # capturas para enseñar cambios
+                continue
             try:
                 isla.mensaje(json.loads(linea))
             except Exception:

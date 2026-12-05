@@ -106,6 +106,8 @@ def arrancar(app, isla, conf, activo):
                     nombre = (props.get("media.name") or "").lower()
                     if props.get("stream.monitor") or "peak" in nombre or props.get("application.id") == "org.PulseAudio.pavucontrol":
                         continue
+                    if "aurora-oyente" in (nombre, props.get("application.name"), props.get("node.name")):
+                        continue        # «Oye Auraxia»: tiene su propio puntito (cian), no el naranja
                     micro_apps.append(props.get("application.process.id")
                                       or pid_cliente.get(props.get("client.id")) or 0)
                 elif clase == "Video/Source" and corriendo:

@@ -73,6 +73,24 @@ def normal(t):
     return re.sub(r"\s+", " ", t).strip()
 
 
+# «Auraxia» en cualquier sitio de la frase (con «Oye Auraxia» el audio trae lo de antes): «vale, Auraxia, abre…»
+CLAVE_EN_MEDIO = re.compile(r"\b[ao]u?r[aá]\s*-?\s*(?:x|cs|ks|k?s|sh|ch|j)\s*h?[ií]a\b[\s,.:;!?-]*", re.I)
+# lo que se dice para terminar una conversación («no, nada», «gracias», «eso es todo»)
+DESPEDIDA = re.compile(r"^(?:(?:no|nada|gracias|muchas|muchisimas|vale|ok|ya|esta|eso|es|todo|mas|listo|perfecto|genial)\s*)+$")
+
+
+def tras_palabra_clave(texto):
+    """«Vale, Auraxia, abre Spotify» → (True, «abre Spotify»); sin «Auraxia» → (False, texto)."""
+    ultimo = None
+    for m in CLAVE_EN_MEDIO.finditer(texto or ""):
+        ultimo = m
+    return (True, texto[ultimo.end():].strip()) if ultimo else (False, (texto or "").strip())
+
+
+def es_despedida(texto):
+    return bool(DESPEDIDA.match(normal(texto)))
+
+
 def quitar_palabra_clave(texto):
     """«Auraxia, abre Spotify» → (True, «abre Spotify»)."""
     m = PALABRA_CLAVE.match(texto or "")

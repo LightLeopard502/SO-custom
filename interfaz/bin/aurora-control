@@ -9,6 +9,7 @@
   aurora-control wifi            -> enciende / apaga el Wi-Fi
   aurora-control bluetooth       -> enciende / apaga el Bluetooth
   aurora-control no-molestar     -> activa / quita «No molestar»
+  aurora-control oyente          -> enciende / apaga «Oye Auraxia» (que responda al decir su nombre)
   aurora-control tema            -> cambia entre modo claro y oscuro
   aurora-control musica play|siguiente|anterior|abrir
 """
@@ -226,10 +227,24 @@ def musica():
     return m
 
 
+def oyente():
+    """«Oye Auraxia»: encendido o no, y si está en pausa (lo sabe aurora-oyente)"""
+    if not shutil.which("aurora-oyente"):
+        return None
+    r = sh("aurora-oyente", "estado", t=3)
+    activo = "encendido" in r
+    motivo = r.rsplit(" · ", 1)[-1].strip() if activo and " · " in r and "sin pausas" not in r else ""
+    return {"activo": activo, "motivo": motivo}
+
+
 def estado():
     v, m = volumen()
-    return {"vol": v, "mudo": m, "salidas": salidas(), "brillo": brillo(), "red": red(), "bt": bluetooth(),
-            "nm": no_molestar(), "oscuro": oscuro(), "musica": musica()}
+    d = {"vol": v, "mudo": m, "salidas": salidas(), "brillo": brillo(), "red": red(), "bt": bluetooth(),
+         "nm": no_molestar(), "oscuro": oscuro(), "musica": musica()}
+    o = oyente()
+    if o is not None:
+        d["oyente"] = o
+    return d
 
 
 def main():
@@ -265,6 +280,8 @@ def main():
             print("«No molestar» necesita la isla de Aurora en marcha (aurora-isla &)", file=sys.stderr)
     elif orden == "tema":
         lanzar("aurora-tema", "alternar")
+    elif orden == "oyente":
+        sh("aurora-oyente", "alternar", t=3)
     elif orden == "musica" and len(a) > 1:
         que = {"play": "play-pause", "siguiente": "next", "anterior": "previous"}.get(a[1])
         if que:
