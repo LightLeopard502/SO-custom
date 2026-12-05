@@ -11,7 +11,7 @@ PlasmoidItem {
     id: root
     preferredRepresentation: compactRepresentation
     toolTipMainText: "Centro de control"
-    toolTipSubText: "Sonido, brillo, red, No molestar y más"
+    toolTipSubText: "Sonido, brillo, red, No molestar, modos y más"
     Plasmoid.icon: "preferences-system"
     property var datos: ({})
     readonly property bool oscuro: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
@@ -64,6 +64,8 @@ PlasmoidItem {
                     root.ejecutar("sh -c 'sleep 0.4; spectacle -r'")
                     return
                 }
+                // al empezar o terminar un modo se cierra el panel (el cine se ve mejor sin nada delante)
+                if (que === "modo" && String(valor).indexOf("poner") !== 0) root.expanded = false
                 root.ejecutar("aurora-control " + que + (valor !== "" && valor !== undefined ? " " + valor : ""))
                 if (que !== "volumen" && que !== "brillo") tras.restart()
             }

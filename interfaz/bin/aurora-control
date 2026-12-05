@@ -12,6 +12,7 @@
   aurora-control oyente          -> enciende / apaga «Oye Auraxia» (que responda al decir su nombre)
   aurora-control tema            -> cambia entre modo claro y oscuro
   aurora-control musica play|siguiente|anterior|abrir
+  aurora-control modo examen|cine|concentracion|fin|poner ...   -> modos de Aurora (ver aurora-modo)
 """
 import json
 import os
@@ -237,6 +238,16 @@ def oyente():
     return {"activo": activo, "motivo": motivo}
 
 
+def modo():
+    """Modos examen, cine y concentración (aurora-modo): cuál está en marcha y sus ajustes"""
+    if not shutil.which("aurora-modo"):
+        return None
+    try:
+        return json.loads(sh("aurora-modo", "estado", t=3))
+    except ValueError:
+        return None
+
+
 def estado():
     v, m = volumen()
     d = {"vol": v, "mudo": m, "salidas": salidas(), "brillo": brillo(), "red": red(), "bt": bluetooth(),
@@ -244,6 +255,9 @@ def estado():
     o = oyente()
     if o is not None:
         d["oyente"] = o
+    mo = modo()
+    if mo is not None:
+        d["modos"] = mo
     return d
 
 
@@ -280,6 +294,9 @@ def main():
             print("«No molestar» necesita la isla de Aurora en marcha (aurora-isla &)", file=sys.stderr)
     elif orden == "tema":
         lanzar("aurora-tema", "alternar")
+    elif orden == "modo" and len(a) > 1:
+        # en segundo plano: el examen «sin salida» puede pedir la contraseña (y no hay que esperar)
+        lanzar("aurora-modo", *a[1:])
     elif orden == "oyente":
         sh("aurora-oyente", "alternar", t=3)
     elif orden == "musica" and len(a) > 1:

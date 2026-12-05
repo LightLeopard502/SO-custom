@@ -59,7 +59,7 @@ Item {
         "copiado":       [330, 30, 15],
         "llamada":       [250, 30, 15],
         "progreso":      [350, 30, 15],
-        "foco":          [220, 30, 15],
+        "foco":          [240, 30, 15],
         "dictado":       [400, 36, 18],
         "dictadoHecho":  [300, 30, 15],
         "control":       [400, 30, 15],
@@ -1052,21 +1052,26 @@ Item {
                 id: filaFoco
                 anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 8
                 property int quedan: 0
+                // el Foco es naranja; los modos de Aurora traen su nombre y su color (examen, concentración)
+                readonly property color color: isla.foco.color || "#ff9f0a"
                 Timer { interval: 500; repeat: true; triggeredOnStart: true; running: raiz.vista === "foco"
                     onTriggered: parent.quedan = Math.max(0, Math.round((isla.foco.fin || 0) - Date.now() / 1000)) }
                 Shape {
                     width: 16; height: 16; anchors.verticalCenter: parent.verticalCenter
                     preferredRendererType: Shape.CurveRenderer
-                    ShapePath { strokeColor: Qt.rgba(1, 0.62, 0.04, 0.25); strokeWidth: 2.6; fillColor: "transparent"
+                    ShapePath { strokeColor: Qt.rgba(filaFoco.color.r, filaFoco.color.g, filaFoco.color.b, 0.25); strokeWidth: 2.6; fillColor: "transparent"
                         PathAngleArc { centerX: 8; centerY: 8; radiusX: 6.5; radiusY: 6.5; startAngle: 0; sweepAngle: 360 } }
-                    ShapePath { strokeColor: "#ff9f0a"; strokeWidth: 2.6; fillColor: "transparent"; capStyle: ShapePath.RoundCap
+                    ShapePath { strokeColor: filaFoco.color; strokeWidth: 2.6; fillColor: "transparent"; capStyle: ShapePath.RoundCap
                         PathAngleArc { centerX: 8; centerY: 8; radiusX: 6.5; radiusY: 6.5; startAngle: -90
                             sweepAngle: -360 * filaFoco.quedan / Math.max(1, isla.foco.total || 1500) } }
                 }
-                Texto { id: focoT; text: "Foco"; color: "#ffc46b"; anchors.verticalCenter: parent.verticalCenter }
+                Texto { id: focoT; text: isla.foco.nombre || "Foco"; color: Qt.lighter(filaFoco.color, 1.35); anchors.verticalCenter: parent.verticalCenter }
                 Item { width: parent.width - 16 - focoT.implicitWidth - focoR.width - 26; height: 1 }
                 Texto { id: focoR; anchors.verticalCenter: parent.verticalCenter; font.features: { "tnum": 1 }
-                    text: Math.floor(parent.quedan / 60) + ":" + ("0" + (parent.quedan % 60)).slice(-2) }
+                    text: {
+                        var s = parent.quedan, h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60)
+                        return (h > 0 ? h + ":" + ("0" + m).slice(-2) : m) + ":" + ("0" + (s % 60)).slice(-2)
+                    } }
             }
         }
 

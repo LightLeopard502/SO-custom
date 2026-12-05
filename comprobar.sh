@@ -108,6 +108,7 @@ revisar "Auraxia: control del PC"       test -f /usr/local/share/aurora/auraxia/
 revisar "Modelo de IA de Auraxia (Qwen 3.5)" sh -c "ollama list 2>/dev/null | grep -q '^qwen3.5'"
 revisar "Vigilante de memoria (no se congela)" systemctl is-active --quiet earlyoom
 revisar "Modo juego (GameMode + MangoHud)" sh -c "command -v gamemoderun && command -v mangohud && test -x /usr/local/bin/aurora-juego"
+revisar "Modos examen, cine y concentración" sh -c "test -x /usr/local/bin/aurora-modo && test -f /usr/local/share/aurora/modos/Velo.qml && sudo -n -l /usr/local/bin/aurora-modo-webs >/dev/null 2>&1"
 revisar "OBS Studio (graba con la gráfica)" sh -c "flatpak info com.obsproject.Studio >/dev/null 2>&1"
 revisar "Abrir .exe con doble clic"     sh -c "xdg-mime query default application/x-ms-dos-executable | grep -q aurora-exe"
 

@@ -102,6 +102,8 @@ aplicar() {
     # Super+W: el dock cambia a widgets. La «Vista general» de Plasma pasa a Super+Ctrl+W.
     accion kwin KWin "Overview" "Alternar vista general" $((META | CTRL | K_W)) || fallo=1
     dock_widgets || fallo=1
+    # Super+M: abre el Centro de control (fila «Modos»: examen, cine, concentración)
+    centro_control || fallo=1
     return $fallo
 }
 # El atajo es el de «activar» el dock (Plasma lo guarda en la configuración del widget)
@@ -112,6 +114,16 @@ dock_widgets() {
         for (var i = 0; i < p.length; i++) {
             var w = p[i].widgets("org.aurora.dock");
             for (var j = 0; j < w.length; j++) w[j].globalShortcut = "Meta+W";
+        }' >/dev/null 2>&1
+}
+
+centro_control() {
+    local qd; qd="$(command -v qdbus6 || command -v qdbus)" || return 1
+    "$qd" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript '
+        var p = panels();
+        for (var i = 0; i < p.length; i++) {
+            var w = p[i].widgets("org.aurora.control");
+            for (var j = 0; j < w.length; j++) w[j].globalShortcut = "Meta+M";
         }' >/dev/null 2>&1
 }
 

@@ -1,0 +1,808 @@
+#!/usr/bin/env python3
+"""aurora-modo — modos examen, cine y concentración de Aurora
+
+  aurora-modo examen [MINUTOS]        silencia los avisos y bloquea apps y webs que distraen
+  aurora-modo cine                    oscurece alrededor, esconde barra y dock, pantalla cálida, no molestar
+  aurora-modo concentracion [MINUTOS] solo tus apps en el dock, fondo sin color, avisos al final
+  aurora-modo fin                     termina el modo que haya (el examen «sin salida» pide tu contraseña)
+  aurora-modo estado                  cómo está todo (JSON: lo usan el Centro de control, la barra y el dock)
+  aurora-modo poner CLAVE VALOR       cambia un ajuste (p. ej. examen.minutos 90, examen.apps a,b,c)
+  aurora-modo apps                    todas las apps instaladas (JSON, para elegir en Ajustes)
+  aurora-modo aviso-bloqueo NOMBRE    la isla avisa de que esa app está bloqueada (lo usa el dock)
+  aurora-modo restaurar               deshace lo que quedara de un modo (si se apagó el PC en medio)
+
+Ajustes: ~/.config/aurora/modos.json
+"""
+import json
+import os
+import re
+import shlex
+import shutil
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HOME = Path.home()
+CONF = Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config")) / "aurora" / "modos.json"
+DOCK_CONF = Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config")) / "aurora" / "dock.conf"
+CACHE = Path(os.environ.get("XDG_CACHE_HOME", HOME / ".cache")) / "aurora"
+DESHACER = CACHE / "modo-deshacer.json"          # lo que hay que devolver como estaba (sobrevive a un apagón)
+RUN = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/tmp/aurora-{os.getuid()}")
+ESTADO = RUN / "aurora-modo.json"                 # el modo de ahora (lo leen la barra, el dock y el Centro de control)
+QML = [Path("/usr/local/share/aurora/modos"), Path(__file__).resolve().parent.parent / "modos"]
+QDBUS = shutil.which("qdbus6") or shutil.which("qdbus") or "qdbus6"
+KWRITE = shutil.which("kwriteconfig6") or "kwriteconfig6"
+KREAD = shutil.which("kreadconfig6") or "kreadconfig6"
+WEBS = "/usr/local/bin/aurora-modo-webs"
+
+COLOR = {"examen": "#ff9f0a", "cine": "#ff453a", "concentracion": "#30b0ff"}
+NOMBRE = {"examen": "Examen", "cine": "Cine", "concentracion": "Concentración"}
+
+# apps de serie (la primera que esté instalada de cada grupo)
+BLOQUEAR = [["aurora-whatsapp"], ["steam", "com.valvesoftware.Steam"], ["com.spotify.Client", "spotify"],
+            ["com.discordapp.Discord", "discord"], ["org.telegram.desktop", "telegram-desktop"]]
+PERMITIR = [["org.kde.dolphin"], ["google-chrome", "firefox", "org.mozilla.firefox", "firefox_firefox"],
+            ["code", "com.visualstudio.code", "com.microsoft.VSCode", "code_code", "code-oss"],
+            ["org.kde.konsole"], ["auraxia"]]
+
+
+# ------------------------------------------------------------------ utilidades
+def sh(*orden, t=3):
+    try:
+        return subprocess.run(orden, capture_output=True, text=True, timeout=t).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def leer_json(ruta, defecto=None):
+    try:
+        return json.loads(Path(ruta).read_text())
+    except (OSError, ValueError):
+        return defecto
+
+
+def escribir_json(ruta, datos):
+    ruta = Path(ruta)
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    tmp = ruta.with_suffix(".tmp")
+    tmp.write_text(json.dumps(datos, ensure_ascii=False))
+    tmp.replace(ruta)
+
+
+def isla(m):
+    """Mensaje a la isla (aviso, cuenta atrás). Sin isla en marcha no pasa nada."""
+    import socket
+    import tempfile
+    ruta = os.path.join(tempfile.gettempdir(), f"aurora-isla-{os.getuid()}")
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+            s.settimeout(0.3)
+            s.connect(ruta)
+            s.sendall((json.dumps(m, ensure_ascii=False) + "\n").encode())
+    except OSError:
+        pass
+
+
+def hora(ts):
+    return time.strftime("%H:%M", time.localtime(ts))
+
+
+# ------------------------------------------------------------------ apps instaladas
+def carpetas_apps():
+    datos = os.environ.get("XDG_DATA_DIRS", "/usr/local/share:/usr/share").split(":")
+    l = [Path(os.environ.get("XDG_DATA_HOME", HOME / ".local/share")) / "applications"]
+    l += [Path(d) / "applications" for d in datos if d]
+    l += [Path("/var/lib/flatpak/exports/share/applications"), HOME / ".local/share/flatpak/exports/share/applications",
+          Path("/var/lib/snapd/desktop/applications")]
+    vistas, res = set(), []
+    for c in l:
+        if c.is_dir() and str(c) not in vistas:
+            vistas.add(str(c))
+            res.append(c)
+    return res
+
+
+def leer_desktop(ruta):
+    d, dentro = {}, False
+    try:
+        for linea in ruta.read_text(errors="replace").splitlines():
+            linea = linea.strip()
+            if linea.startswith("["):
+                dentro = linea == "[Desktop Entry]"
+                continue
+            if dentro and "=" in linea:
+                k, v = linea.split("=", 1)
+                d.setdefault(k.strip(), v.strip())
+    except OSError:
+        pass
+    return d
+
+
+def buscar_desktop(ident):
+    for c in carpetas_apps():
+        f = c / f"{ident}.desktop"
+        if f.exists():
+            return f
+    return None
+
+
+@__import__('functools').lru_cache(None)
+def tema_iconos():
+    t = sh(KREAD, "--file", "kdeglobals", "--group", "Icons", "--key", "Theme") or "Aurora"
+    return [t, "Aurora", "breeze", "hicolor"]
+
+
+def ruta_icono(nombre):
+    """Archivo del icono (para enseñarlo en el Centro de control y en Ajustes)."""
+    if not nombre:
+        return ""
+    if nombre.startswith("/"):
+        return nombre if os.path.exists(nombre) else ""
+    bases = [Path(os.environ.get("XDG_DATA_HOME", HOME / ".local/share")) / "icons", HOME / ".icons",
+             Path("/usr/local/share/icons"), Path("/usr/share/icons"),
+             Path("/var/lib/flatpak/exports/share/icons"), HOME / ".local/share/flatpak/exports/share/icons"]
+    for tema in tema_iconos():
+        for b in bases:
+            for sub in ("scalable/apps", "256x256/apps", "128x128/apps", "96x96/apps", "64x64/apps", "48x48/apps",
+                        "apps/scalable", "apps/64", "apps/48"):
+                for ext in (".svg", ".png"):
+                    f = b / tema / sub / (nombre + ext)
+                    if f.exists():
+                        return str(f)
+    for ext in (".svg", ".png", ".xpm"):
+        f = Path("/usr/share/pixmaps") / (nombre + ext)
+        if f.exists():
+            return str(f)
+    return ""
+
+
+def info_app(ident):
+    f = buscar_desktop(ident)
+    if not f:
+        return None
+    d = leer_desktop(f)
+    nombre = d.get("Name[es]") or d.get("Name") or ident
+    return {"id": ident, "nombre": nombre, "icono": ruta_icono(d.get("Icon", "")), "exec": d.get("Exec", "")}
+
+
+def todas_las_apps():
+    vistas, res = set(), []
+    for c in carpetas_apps():
+        for f in sorted(c.glob("*.desktop")):
+            ident = f.name[:-8]
+            if ident in vistas:
+                continue
+            vistas.add(ident)
+            d = leer_desktop(f)
+            if d.get("NoDisplay") == "true" or d.get("Hidden") == "true" or d.get("Type", "Application") != "Application":
+                continue
+            res.append({"id": ident, "nombre": d.get("Name[es]") or d.get("Name") or ident,
+                        "icono": ruta_icono(d.get("Icon", ""))})
+    return sorted(res, key=lambda a: a["nombre"].lower())
+
+
+def primeras_instaladas(grupos):
+    l = []
+    for g in grupos:
+        for ident in g:
+            if buscar_desktop(ident):
+                l.append(ident)
+                break
+    return l
+
+
+# ------------------------------------------------------------------ ajustes
+def config():
+    c = leer_json(CONF, {}) or {}
+    cambiado = False
+    defecto = {
+        "examen": {"minutos": 90, "webs": ["youtube.com", "instagram.com", "tiktok.com"], "aviso5": True,
+                   "sinSalida": False},
+        "cine": {"oscuro": 80, "calidez": 65, "esconder": True},
+        "concentracion": {"minutos": 60, "fondo": True},
+    }
+    for modo, vals in defecto.items():
+        c.setdefault(modo, {})
+        for k, v in vals.items():
+            if k not in c[modo]:
+                c[modo][k] = v
+                cambiado = True
+    if "apps" not in c["examen"]:
+        c["examen"]["apps"] = primeras_instaladas(BLOQUEAR)
+        cambiado = True
+    if "apps" not in c["concentracion"]:
+        c["concentracion"]["apps"] = primeras_instaladas(PERMITIR)
+        cambiado = True
+    if cambiado:
+        escribir_json(CONF, c)
+    return c
+
+
+def poner(clave, valor):
+    c = config()
+    modo, _, k = clave.partition(".")
+    if modo not in c or not k:
+        return f"No conozco «{clave}»"
+    viejo = c[modo].get(k)
+    if isinstance(viejo, bool):
+        v = str(valor).lower() in ("1", "true", "si", "sí", "on")
+    elif isinstance(viejo, int):
+        v = max(1, min(600, int(float(valor))))
+    elif isinstance(viejo, list) or k in ("apps", "webs"):
+        v = [x.strip() for x in re.split(r"[,\s]+", str(valor)) if x.strip()]
+        if k == "webs":
+            v = [limpiar_web(x) for x in v if limpiar_web(x)]
+    else:
+        v = valor
+    c[modo][k] = v
+    escribir_json(CONF, c)
+    return ""
+
+
+def limpiar_web(x):
+    x = re.sub(r"^[a-z]+://", "", x.strip().lower()).split("/")[0]
+    x = re.sub(r"^www\.", "", x)
+    return x if re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)+", x) else ""
+
+
+# ------------------------------------------------------------------ estado
+def estado_ahora():
+    e = leer_json(ESTADO)
+    if not e:
+        return None
+    try:
+        os.kill(int(e.get("pid", 0)), 0)
+    except (OSError, ValueError):
+        return None
+    return e
+
+
+def estado_json():
+    c = config()
+    e = estado_ahora()
+    res = {"modo": "", "config": c}
+    if e:
+        res.update({k: e[k] for k in ("modo", "inicio", "fin", "total", "sinSalida", "avisos") if k in e})
+        res["quedan"] = max(0, int(e.get("fin", 0) - time.time())) if e.get("fin") else -1
+        res["bloqueadas"] = e.get("bloqueadas", [])
+        res["permitidas"] = e.get("permitidas", [])
+    # iconos y nombres de las apps elegidas (Centro de control y Ajustes)
+    for modo in ("examen", "concentracion"):
+        res[modo + "Apps"] = [a for a in (info_app(i) for i in c[modo].get("apps", [])) if a]
+        for a in res[modo + "Apps"]:
+            a.pop("exec", None)
+    return res
+
+
+# ------------------------------------------------------------------ piezas del sistema
+def no_molestar_dbus():
+    """Pide «No molestar» por D-Bus. Plasma lo quita solo si este proceso se cierra."""
+    from PyQt6.QtDBus import QDBusConnection, QDBusInterface
+    i = QDBusInterface("org.freedesktop.Notifications", "/org/freedesktop/Notifications",
+                       "org.freedesktop.Notifications", QDBusConnection.sessionBus())
+    r = i.call("Inhibit", "aurora-modo", "Modo de Aurora", {})
+    args = r.arguments()
+    return (i, args[0]) if args else (i, None)
+
+
+def brillo_pantallas():
+    s = sh(QDBUS, "org.kde.ScreenBrightness", "/org/kde/ScreenBrightness",
+           "org.kde.ScreenBrightness.DisplaysDBusNames")
+    res = {}
+    for p in s.split():
+        ruta = f"/org/kde/ScreenBrightness/{p}"
+        b = sh(QDBUS, "org.kde.ScreenBrightness", ruta, "org.kde.ScreenBrightness.Display.Brightness")
+        if b.isdigit():
+            res[p] = int(b)
+    return res
+
+
+def poner_brillo(valores):
+    for p, v in valores.items():
+        sh(QDBUS, "org.kde.ScreenBrightness", f"/org/kde/ScreenBrightness/{p}",
+           "org.kde.ScreenBrightness.Display.SetBrightness", str(int(v)), "1")
+
+
+def kleer(archivo, grupo, clave):
+    """None si la clave no está (para poder borrarla al devolverlo como estaba)."""
+    v = sh(KREAD, "--file", archivo, "--group", grupo, "--key", clave, "--default", "\x01nada")
+    return None if v == "\x01nada" else v
+
+
+def kescribir(archivo, grupo, clave, valor):
+    if valor is None:
+        sh(KWRITE, "--file", archivo, "--group", grupo, "--key", clave, "--delete")
+    else:
+        sh(KWRITE, "--file", archivo, "--group", grupo, "--key", clave, str(valor))
+
+
+def luz_calida(temp):
+    """Pantalla más cálida (luz nocturna de KWin fija). Devuelve lo que había para deshacerlo."""
+    antes = {k: kleer("kwinrc", "NightColor", k) for k in ("Active", "Mode", "NightTemperature")}
+    kescribir("kwinrc", "NightColor", "Active", "true")
+    kescribir("kwinrc", "NightColor", "Mode", "Constant")
+    kescribir("kwinrc", "NightColor", "NightTemperature", int(temp))
+    sh(QDBUS, "org.kde.KWin", "/KWin", "reconfigure")
+    return antes
+
+
+def efecto_atenuar(fuerza):
+    """Efecto «atenuar las ventanas de detrás» de KWin (las que no usas se oscurecen)."""
+    cargado = sh(QDBUS, "org.kde.KWin", "/Effects", "org.kde.kwin.Effects.isEffectLoaded", "diminactive") == "true"
+    antes = {"cargado": cargado, "Strength": kleer("kwinrc", "Effect-diminactive", "Strength")}
+    kescribir("kwinrc", "Effect-diminactive", "Strength", int(fuerza))
+    if cargado:
+        sh(QDBUS, "org.kde.KWin", "/Effects", "org.kde.kwin.Effects.reconfigureEffect", "diminactive")
+    else:
+        sh(QDBUS, "org.kde.KWin", "/Effects", "org.kde.kwin.Effects.loadEffect", "diminactive")
+    return antes
+
+
+def paneles(esconder):
+    if esconder:
+        js = "var p = panels(); for (var i = 0; i < p.length; i++) p[i].hiding = 'autohide';"
+    else:
+        modo = "inteligente"
+        try:
+            for l in DOCK_CONF.read_text().splitlines():
+                if l.startswith("MODO="):
+                    modo = l[5:].strip()
+                if l.startswith("ESTILO=") and l[7:].strip() == "clasico" and modo == "fijo":
+                    modo = "fijo-clasico"
+        except OSError:
+            pass
+        dock = {"ocultar": "autohide", "fijo": "windowscover", "fijo-clasico": "none"}.get(modo, "dodgewindows")
+        js = ("var p = panels(); for (var i = 0; i < p.length; i++) "
+              f"p[i].hiding = (p[i].location == 'bottom') ? '{dock}' : 'none';")
+    sh(QDBUS, "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.evaluateScript", js, t=6)
+
+
+def webs(bloquear, lista=()):
+    if not os.path.exists(WEBS):
+        return False
+    orden = ["sudo", "-n", WEBS, "on", *lista] if bloquear else ["sudo", "-n", WEBS, "off"]
+    try:
+        return subprocess.run(orden, capture_output=True, timeout=15).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def deshacer():
+    """Devuelve todo como estaba (al acabar el modo, o al entrar si el PC se apagó en medio)."""
+    d = leer_json(DESHACER)
+    if not d:
+        return
+    if d.get("webs"):
+        webs(False)
+    if "luz" in d:
+        for k, v in d["luz"].items():
+            kescribir("kwinrc", "NightColor", k, v)
+        sh(QDBUS, "org.kde.KWin", "/KWin", "reconfigure")
+    if "atenuar" in d:
+        kescribir("kwinrc", "Effect-diminactive", "Strength", d["atenuar"].get("Strength"))
+        if not d["atenuar"].get("cargado"):
+            sh(QDBUS, "org.kde.KWin", "/Effects", "org.kde.kwin.Effects.unloadEffect", "diminactive")
+        else:
+            sh(QDBUS, "org.kde.KWin", "/Effects", "org.kde.kwin.Effects.reconfigureEffect", "diminactive")
+    if d.get("paneles"):
+        paneles(False)
+    if d.get("brillo"):
+        poner_brillo(d["brillo"])
+    DESHACER.unlink(missing_ok=True)
+
+
+# ------------------------------------------------------------------ bloqueo de apps (examen)
+GENERICOS = {"sh", "bash", "env", "python3", "python", "gtk-launch", "xdg-open", "flatpak", "snap", "kioclient5",
+             "kioclient", "dbus-launch"}
+
+
+def reglas_bloqueo(ids):
+    """Para cada app: nombres de proceso y textos de su línea de órdenes que la delatan."""
+    reglas = []
+    for ident in ids:
+        a = info_app(ident) or {"id": ident, "nombre": ident, "exec": ident}
+        procesos, textos = set(), set()
+        if "." in ident or "-" in ident:
+            textos.add(ident.lower())        # flatpak (com.spotify.Client) o perfil propio (aurora-whatsapp)
+        try:
+            partes = [p for p in shlex.split(a.get("exec", "")) if not p.startswith("%")]
+        except ValueError:
+            partes = a.get("exec", "").split()
+        while partes and (partes[0] == "env" or re.match(r"^[A-Z_]+=", partes[0])):
+            partes.pop(0)
+        for p in partes:
+            if p.startswith("--command="):
+                procesos.add(p.split("=", 1)[1].lower()[:15])
+        if partes:
+            base = os.path.basename(partes[0]).lower()
+            if base not in GENERICOS:
+                procesos.add(base[:15])
+        if ident.lower() in ("steam", "com.valvesoftware.steam"):
+            procesos |= {"steam", "steamwebhelper"}
+        if "discord" in ident.lower():
+            procesos |= {"discord"}
+        if "spotify" in ident.lower():
+            procesos |= {"spotify"}
+        procesos.discard("aurora-whatsapp")
+        reglas.append({"id": ident, "nombre": a["nombre"], "procesos": procesos, "textos": textos})
+    return reglas
+
+
+def cazar(reglas):
+    """Cierra las apps bloqueadas que se hayan abierto. Devuelve los nombres de las que cerró."""
+    uid, yo, cerradas = os.getuid(), os.getpid(), set()
+    for d in os.listdir("/proc"):
+        if not d.isdigit() or int(d) == yo:
+            continue
+        try:
+            if os.stat(f"/proc/{d}").st_uid != uid:
+                continue
+            with open(f"/proc/{d}/comm") as f:
+                comm = f.read().strip().lower()
+            with open(f"/proc/{d}/cmdline", "rb") as f:
+                cmd = f.read().replace(b"\0", b" ").decode(errors="replace").lower()
+        except OSError:
+            continue
+        if "aurora-modo" in cmd:
+            continue
+        for r in reglas:
+            if comm in r["procesos"] or any(t in cmd for t in r["textos"]):
+                try:
+                    os.kill(int(d), signal.SIGTERM)
+                    cerradas.add(r["nombre"])
+                except OSError:
+                    pass
+                break
+    return cerradas
+
+
+# ------------------------------------------------------------------ el modo en marcha
+def en_marcha(modo, minutos):
+    """Proceso que dura lo que dura el modo: mantiene «No molestar», vigila las apps y lo deshace al final."""
+    c = config()
+    cm = c[modo]
+    visual = modo in ("cine", "concentracion")
+    if visual and os.environ.get("WAYLAND_DISPLAY"):
+        os.environ["QT_WAYLAND_SHELL_INTEGRATION"] = "layer-shell"
+    from PyQt6.QtCore import QCoreApplication, QObject, QTimer, pyqtProperty, pyqtSignal, pyqtSlot, QUrl
+    if visual:
+        from PyQt6.QtGui import QGuiApplication
+        app = QGuiApplication(sys.argv)
+    else:
+        app = QCoreApplication(sys.argv)
+    app.setApplicationName("aurora-modo")
+
+    ahora = time.time()
+    total = int(minutos) * 60 if minutos else 0
+    fin = ahora + total if total else 0
+    e = {"modo": modo, "pid": os.getpid(), "inicio": ahora, "fin": fin, "total": total,
+         "sinSalida": bool(modo == "examen" and cm.get("sinSalida")), "avisos": 0,
+         "bloqueadas": cm.get("apps", []) if modo == "examen" else [],
+         "permitidas": cm.get("apps", []) if modo == "concentracion" else []}
+    escribir_json(ESTADO, e)
+
+    # lo que hay que devolver como estaba (se guarda ANTES de cambiarlo)
+    d = {}
+    escribir_json(DESHACER, d)
+    nm = no_molestar_dbus()   # se mantiene mientras este proceso viva
+    if modo == "examen" and cm.get("webs"):
+        d["webs"] = True
+        escribir_json(DESHACER, d)
+        if not webs(True, cm["webs"]):
+            print("aurora-modo: no se pudieron bloquear las webs (falta aurora-modo-webs)", file=sys.stderr)
+    if modo == "cine":
+        d["brillo"] = brillo_pantallas()
+        d["paneles"] = bool(cm.get("esconder", True))
+        escribir_json(DESHACER, d)
+        d["luz"] = luz_calida(6500 - int(cm.get("calidez", 65)) * 40)
+        escribir_json(DESHACER, d)
+        d["atenuar"] = efecto_atenuar(min(90, 20 + int(cm.get("oscuro", 80)) * 0.6))
+        escribir_json(DESHACER, d)
+        if d["paneles"]:
+            paneles(True)
+        poner_brillo({p: max(1, round(v * 0.72)) for p, v in d["brillo"].items()})
+    if modo == "concentracion":
+        d["luz"] = luz_calida(5600)
+        escribir_json(DESHACER, d)
+
+    # avisos que llegan mientras tanto (para decir cuántos esperan en la campana)
+    espia = None
+    if shutil.which("dbus-monitor"):
+        try:
+            espia = subprocess.Popen(["dbus-monitor", "--session",
+                                      "interface='org.freedesktop.Notifications',member='Notify'"],
+                                     stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+            os.set_blocking(espia.stdout.fileno(), False)
+        except OSError:
+            espia = None
+
+    def contar_avisos():
+        if not espia:
+            return
+        try:
+            trozo = espia.stdout.read() or ""
+        except (OSError, TypeError):
+            trozo = ""
+        n = trozo.count("member=Notify")
+        if n:
+            e["avisos"] += n
+            escribir_json(ESTADO, e)
+
+    def cuenta_isla():
+        if total:
+            isla({"tipo": "foco", "estado": "marcha", "quedan": max(0, fin - time.time()), "total": total,
+                  "nombre": NOMBRE[modo], "color": COLOR[modo]})
+
+    # aviso de entrada
+    if modo == "examen":
+        isla({"tipo": "aviso", "titulo": "Modo examen", "texto": f"Hasta las {hora(fin)} · sin avisos ni distracciones",
+              "icono": "candado", "color": COLOR[modo], "segundos": 3.5})
+    elif modo == "cine":
+        isla({"tipo": "aviso", "titulo": "Modo cine", "texto": "No molestar hasta que salgas",
+              "icono": "luna", "color": COLOR[modo], "segundos": 2.5})
+    else:
+        isla({"tipo": "aviso", "titulo": "Modo concentración", "texto": f"Hasta las {hora(fin)} · los avisos esperan",
+              "icono": "reloj", "color": COLOR[modo], "segundos": 3})
+    QTimer.singleShot(3800, cuenta_isla)
+
+    # ventanas: telón del cine y fondo + tarjeta de la concentración
+    vistas = []
+    if visual:
+        class Puente(QObject):
+            cambio = pyqtSignal()
+
+            def __init__(self):
+                super().__init__(app)
+                self._oscuro = "Ahora: oscuro" in sh("aurora-tema", "estado")
+
+            @pyqtProperty(str, constant=True)
+            def modo(self):
+                return modo
+
+            @pyqtProperty(bool, notify=cambio)
+            def oscuro(self):
+                return self._oscuro
+
+            @pyqtProperty(float, constant=True)
+            def fin(self):
+                return fin
+
+            @pyqtProperty(int, constant=True)
+            def total(self):
+                return total
+
+            @pyqtProperty(float, constant=True)
+            def oscurecer(self):
+                return max(0.3, min(0.95, int(cm.get("oscuro", 80)) / 100))
+
+            @pyqtProperty(str, constant=True)
+            def fondo(self):
+                f = CACHE / "fondo.jpg"
+                if modo == "concentracion" and cm.get("fondo") is False:
+                    return ""
+                return QUrl.fromLocalFile(str(f.resolve())).toString() if f.exists() else ""
+
+            @pyqtProperty(str, constant=True)
+            def apps(self):
+                n = [a["nombre"] for a in (info_app(i) for i in cm.get("apps", [])) if a]
+                if not n:
+                    return ""
+                return "Solo " + (", ".join(n[:-1]) + " y " + n[-1] if len(n) > 1 else n[0])
+
+            @pyqtSlot()
+            def terminar(self):
+                acabar()
+
+            @pyqtSlot(int, int, int, int)
+            def zona(self, x, y, w, h):
+                """Solo la tarjeta recibe el ratón; el resto deja pasar los clics al escritorio."""
+                from PyQt6.QtCore import QRect
+                from PyQt6.QtGui import QRegion
+                for v in vistas:
+                    if v.property("principal"):
+                        v.setMask(QRegion(QRect(x, y, max(w, 1), max(h, 1))) if w > 0 else QRegion(QRect(0, 0, 1, 1)))
+
+            def revisar_tema(self):
+                o = "Ahora: oscuro" in sh("aurora-tema", "estado")
+                if o != self._oscuro:
+                    self._oscuro = o
+                    self.cambio.emit()
+
+        from PyQt6.QtQml import QQmlApplicationEngine
+        puente = Puente()
+        motor = QQmlApplicationEngine()
+        motor.rootContext().setContextProperty("modoAurora", puente)
+        carpeta = next((c for c in QML if (c / "Velo.qml").exists()), QML[-1])
+        wayland = bool(os.environ.get("WAYLAND_DISPLAY"))
+        envoltorio = "VeloWayland.qml" if wayland else "VeloX11.qml"
+        pantallas = QGuiApplication.screens()
+        primaria = QGuiApplication.primaryScreen()
+        for n, p in enumerate(pantallas):
+            motor.setInitialProperties({"indice": n, "principal": p == primaria})
+            motor.load(QUrl.fromLocalFile(str(carpeta / envoltorio)))
+        vistas = list(motor.rootObjects())
+        if not wayland:
+            vistas.clear()          # en X11 la máscara recorta también el dibujo: allí no se usa
+        for v in vistas:
+            if not v.property("principal") or modo == "cine":
+                from PyQt6.QtCore import QRect
+                from PyQt6.QtGui import QRegion
+                v.setMask(QRegion(QRect(0, 0, 1, 1)))      # el telón no se toca: los clics pasan
+        tema = QTimer()
+        tema.timeout.connect(puente.revisar_tema)
+        tema.start(60000)
+
+    reglas = reglas_bloqueo(e["bloqueadas"]) if modo == "examen" else []
+    avisado = {}
+    aviso5 = {"hecho": not (modo == "examen" and cm.get("aviso5") and total > 600)}
+    acabado = {"ya": False}
+
+    def acabar(natural=False):
+        if acabado["ya"]:
+            return
+        acabado["ya"] = True
+        contar_avisos()
+        if espia:
+            espia.terminate()
+        try:
+            deshacer()
+        finally:
+            if total:
+                isla({"tipo": "foco", "estado": "fin"})
+            n = e.get("avisos", 0)
+            espera = (f"{n} aviso{'s' if n != 1 else ''} te espera{'n' if n != 1 else ''} en la campana"
+                      if n else "No te ha llegado ningún aviso")
+            if modo == "examen":
+                isla({"tipo": "aviso", "titulo": "Examen terminado", "texto": espera, "icono": "ok",
+                      "color": "#22c55e", "segundos": 5})
+            elif modo == "concentracion":
+                isla({"tipo": "aviso", "titulo": "Concentración terminada" if natural else "Concentración",
+                      "texto": espera if natural else "Has salido del modo · " + espera.lower(),
+                      "icono": "ok", "color": "#22c55e", "segundos": 4.5})
+            ESTADO.unlink(missing_ok=True)
+            app.quit()
+
+    def vigilar():
+        contar_avisos()
+        ahora = time.time()
+        if fin and ahora >= fin:
+            acabar(natural=True)
+            return
+        if not aviso5["hecho"] and fin - ahora <= 300:
+            aviso5["hecho"] = True
+            isla({"tipo": "aviso", "titulo": "Quedan 5 minutos", "texto": "Repasa antes de entregar",
+                  "icono": "reloj", "color": COLOR[modo], "segundos": 4})
+        if reglas:
+            for nombre in cazar(reglas):
+                if ahora - avisado.get(nombre, 0) > 8:
+                    avisado[nombre] = ahora
+                    isla({"tipo": "aviso", "titulo": f"{nombre} está bloqueado",
+                          "texto": f"Modo examen · podrás abrirlo a las {hora(fin)}",
+                          "icono": "candado", "color": COLOR[modo], "segundos": 3.5})
+
+    reloj = QTimer()
+    reloj.timeout.connect(vigilar)
+    reloj.start(1200)
+    repetir = QTimer()
+    repetir.timeout.connect(cuenta_isla)        # por si la isla se reinicia en medio
+    repetir.start(30000)
+
+    # «aurora-modo fin» manda SIGTERM; Ctrl+C también lo deshace todo
+    def senal(*_):
+        acabar()
+    signal.signal(signal.SIGTERM, senal)
+    signal.signal(signal.SIGINT, senal)
+    senales = QTimer()                 # deja que Python atienda las señales mientras Qt espera
+    senales.timeout.connect(lambda: None)
+    senales.start(400)
+    try:
+        app.exec()
+    finally:
+        if not acabado["ya"]:
+            deshacer()
+            ESTADO.unlink(missing_ok=True)
+        del nm
+    return 0
+
+
+def empezar(modo, minutos=None):
+    e = estado_ahora()
+    if e:
+        if e["modo"] == modo:
+            print(f"El modo {NOMBRE[modo].lower()} ya está en marcha.")
+            return 0
+        if terminar() != 0:
+            return 1
+        time.sleep(0.8)
+    deshacer()                       # por si quedó algo de una vez anterior
+    c = config()
+    if modo != "cine":
+        minutos = int(float(minutos)) if minutos else int(c[modo].get("minutos", 60))
+    subprocess.Popen([sys.executable, os.path.abspath(__file__), "_marcha", modo, str(minutos or 0)],
+                     start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for _ in range(30):
+        if estado_ahora():
+            break
+        time.sleep(0.1)
+    return 0
+
+
+def terminar():
+    e = estado_ahora()
+    if not e:
+        deshacer()
+        ESTADO.unlink(missing_ok=True)
+        return 0
+    if e.get("sinSalida") and e.get("fin", 0) > time.time():
+        # examen «sin salida»: solo con tu contraseña
+        ok = False
+        if shutil.which("pkexec"):
+            try:
+                ok = subprocess.run(["pkexec", "/bin/true"], timeout=120).returncode == 0
+            except (OSError, subprocess.SubprocessError):
+                ok = False
+        if not ok:
+            isla({"tipo": "aviso", "titulo": "El examen sigue", "texto": f"Termina a las {hora(e['fin'])}",
+                  "icono": "candado", "color": COLOR["examen"], "segundos": 3})
+            print("El examen no se puede quitar antes de tiempo sin tu contraseña.", file=sys.stderr)
+            return 1
+    try:
+        os.kill(int(e["pid"]), signal.SIGTERM)
+    except OSError:
+        pass
+    for _ in range(40):
+        if not estado_ahora():
+            break
+        time.sleep(0.1)
+    return 0
+
+
+def main():
+    a = sys.argv[1:]
+    orden = a[0] if a else "estado"
+    if orden in ("-h", "--help", "ayuda"):
+        print(__doc__.strip())
+        return 0
+    if orden in ("examen", "cine", "concentracion", "concentración"):
+        modo = "concentracion" if orden.startswith("concentr") else orden
+        return empezar(modo, a[1] if len(a) > 1 else None)
+    if orden == "alternar" and len(a) > 1:
+        modo = "concentracion" if a[1].startswith("concentr") else a[1]
+        e = estado_ahora()
+        return terminar() if e and e["modo"] == modo else empezar(modo, a[2] if len(a) > 2 else None)
+    if orden in ("fin", "terminar", "salir"):
+        return terminar()
+    if orden == "_marcha" and len(a) > 2:
+        return en_marcha(a[1], int(a[2]))
+    if orden == "estado":
+        print(json.dumps(estado_json(), ensure_ascii=False))
+        return 0
+    if orden == "poner" and len(a) > 2:
+        err = poner(a[1], " ".join(a[2:]))
+        if err:
+            print(err, file=sys.stderr)
+        return 1 if err else 0
+    if orden == "apps":
+        print(json.dumps(todas_las_apps(), ensure_ascii=False))
+        return 0
+    if orden == "aviso-bloqueo":
+        # lo usa el dock al pulsar una app con candado
+        e = estado_ahora()
+        if e and e["modo"] == "examen":
+            isla({"tipo": "aviso", "titulo": f"{' '.join(a[1:]) or 'Esta app'} está bloqueado",
+                  "texto": f"Modo examen · podrás abrirlo a las {hora(e['fin'])}",
+                  "icono": "candado", "color": COLOR["examen"], "segundos": 3.5})
+        return 0
+    if orden == "restaurar":
+        if not estado_ahora():
+            deshacer()
+            ESTADO.unlink(missing_ok=True)
+        return 0
+    print(__doc__.strip())
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
