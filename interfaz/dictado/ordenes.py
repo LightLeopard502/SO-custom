@@ -370,7 +370,7 @@ _ABRIR_LUEGO = re.compile(r"\s+y\s+(?:abrelo|abrela|abrirlo|abrirla|lo abres|la 
 _CONTENIDO = re.compile(r"\s+(?:que ponga|que diga|que dice|que pone|con el texto|con texto|y escribe(?: dentro)?|y pon dentro|con)\s*:?\s+(.+)$")
 _NOMBRE = re.compile(r"^(?:que se llame|que se llama|llamad[oa]|con (?:el )?nombre(?: de)?|de nombre|con (?:el )?titulo|nombre)\s+")
 _CREAR = re.compile(r"^\s*(?:crea|creame|crear|haz|hazme|genera|generame|anade|nuevo|nueva)\s+(?:un\s+|una\s+)?(?:nuevo\s+|nueva\s+)?"
-                    r"(archivo|fichero|documento|carpeta|directorio|nota|hoja de calculo|excel|word|presentacion|powerpoint|txt)"
+                    r"(archivo|arquivo|fichero|documento|carpeta|directorio|nota|hoja de calculo|excel|word|presentacion|powerpoint|txt)"
                     r"(?:\s+(?:de|en)\s+(texto|word|excel|calculo|python|html|markdown))?\b")
 
 
@@ -410,6 +410,8 @@ def frase_crear(texto):
     ext = {"texto": "txt", "txt": "txt", "nota": "txt", "word": "docx", "excel": "xlsx", "calculo": "xlsx",
            "hoja de calculo": "xlsx", "python": "py", "html": "html", "markdown": "md",
            "presentacion": "pptx", "powerpoint": "pptx"}.get(clase or tipo)
+    if tipo == "arquivo":
+        tipo = "archivo"
     if tipo == "documento" and not clase:
         ext = "docx" if not contenido else "txt"
     return {"tipo": "carpeta" if tipo in ("carpeta", "directorio") else "archivo", "carpeta": lugar or "escritorio",
@@ -660,7 +662,7 @@ def interpretar(texto):
 
     # --- ajustes por página («abre los ajustes del wifi»)
     m = re.match(r"^(?:abre|abreme|ve a|ensename|muestrame)\s+(?:los |las )?(?:ajustes|configuracion|preferencias|opciones)"
-                 r"(?:\s+(?:de(?:l)?|de la|de los)\s+(.+))?$", t)
+                 r"(?:\s+(?:de(?:l)?|de la|de los|el|la|para)\s+(.+))?$", t)
     if m:
         que = re.sub(r"^(la |el |los |las )+", "", (m.group(1) or "").strip())
         return Accion("Ajustes abiertos" + (f" · {que}" if que else ""), lambda: _acciones().abrir_ajustes(que) and None, "ajustes")

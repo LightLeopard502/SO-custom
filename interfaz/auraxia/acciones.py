@@ -481,7 +481,7 @@ PAGINAS = {"wifi": "wifi", "wi fi": "wifi", "internet": "red", "red": "red", "bl
 
 
 def abrir_ajustes(que=""):
-    q = re.sub(r"^(de |del |de la |de los |la |el |los |las )+", "", sin_acentos(que).strip())
+    q = re.sub(r"^(de |del |de la |de los |la |el |los |las )+", "", sin_acentos(que).replace("-", "").strip())
     pagina = PAGINAS.get(q, "") or next((v for k, v in PAGINAS.items() if re.search(rf"\b{k}\b", q)), "")
     return lanzar("aurora-ajustes", *([pagina] if pagina else [])), pagina
 
