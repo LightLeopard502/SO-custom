@@ -31,6 +31,8 @@ jobs:
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost || true
           sudo mkdir -p /mnt/oyente && sudo chown "$USER" /mnt/oyente
+          # más memoria de reserva: si se queda sin RAM, que vaya lento en vez de matar la máquina
+          sudo fallocate -l 12G /mnt/swap-oyente && sudo chmod 600 /mnt/swap-oyente && sudo mkswap -q /mnt/swap-oyente && sudo swapon /mnt/swap-oyente || true
           df -h / /mnt; nproc; free -g
 
       - uses: actions/setup-python@v5
@@ -45,7 +47,8 @@ jobs:
 
       - name: Entrenar
         run: |
-          python3 interfaz/oyente/entrenar/entrenar.py --trabajo /mnt/oyente --salida interfaz/oyente/modelos 2>&1 \
+          ( while sleep 120; do echo "[memoria] $(free -m | awk '/Mem/{print $3" MB usados de "$2}; /Swap/{print "swap " $3" MB"}' | tr '\n' ' ')"; done ) &
+          nice -n 10 python3 interfaz/oyente/entrenar/entrenar.py --hilos $(( $(nproc) - 1 )) --trabajo /mnt/oyente --salida interfaz/oyente/modelos 2>&1 \
             | grep -v -i "warning" | tee entrenamiento.log
           exit ${PIPESTATUS[0]}
 

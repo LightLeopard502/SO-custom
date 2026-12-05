@@ -491,6 +491,10 @@ def juntar(partes):
     return np.concatenate(partes) if partes else np.zeros((0, rasgos.VENTANA, 96), np.float16)
 
 
+def apilar(lista):
+    return np.stack(lista) if lista else np.zeros((0, rasgos.VENTANA, 96), np.float16)
+
+
 def en_paralelo(fn, tareas, hilos):
     import multiprocessing as mp
     with ProcessPoolExecutor(hilos, mp_context=mp.get_context("fork")) as p:
@@ -666,10 +670,10 @@ def main():
                 t.append((variar(x, rng) if rng.random() < 0.8 else x, antes, 0, next(semilla), sucio))
         return t
 
-    P = np.stack(en_paralelo(_colocar, tareas_colocar(pos, 4), a.hilos))
+    P = apilar(en_paralelo(_colocar, tareas_colocar(pos, 4), a.hilos))
     log(f"  positivos: {len(P)}")
-    N_parec = np.stack(en_paralelo(_colocar, tareas_colocar(parec, 3), a.hilos))
-    N_cort = np.stack(en_paralelo(_colocar, tareas_colocar(cortas, 3), a.hilos))
+    N_parec = apilar(en_paralelo(_colocar, tareas_colocar(parec, 3), a.hilos))
+    N_cort = apilar(en_paralelo(_colocar, tareas_colocar(cortas, 3), a.hilos))
     N_tts = juntar(en_paralelo(_todas, [(x, next(semilla), 2, 0.7) for x, _, _ in neg], a.hilos))
     N_real = juntar(en_paralelo(_todas, [(x, next(semilla), 3, 0.5) for x in habla], a.hilos))
     N_ruido = juntar(en_paralelo(_todas, [(Ensuciar(rirs, fondos, rng).fondo(LARGO * 3) * 3000, next(semilla), 4, None) for _ in range(int(1500 * k) + 20)], a.hilos))
@@ -680,6 +684,12 @@ def main():
     grupos = {g: v for g, v in grupos.items() if len(v[0])}
     for g, (A, _) in grupos.items():
         log(f"  negativos «{g}»: {len(A)}")
+
+    # el audio en bruto ya no hace falta: se libera antes de entrenar (menos memoria)
+    import gc
+    antes_pool = [antes_pool[i] for i in rng.choice(len(antes_pool), min(3000, len(antes_pool)), replace=False)]
+    del pos, neg, parec, cortas, habla
+    gc.collect()
 
     log("4/6 Entrenando…")
     m = entrenar_red(P, grupos, int(40000 * (0.05 if a.rapido else 1)), rng, log)
