@@ -425,12 +425,9 @@ def acav(trabajo, n_entreno, rng):
     X = V = None
     if entreno and n_entreno:
         ruta = descargar(repo, entreno, trabajo / "acav", "dataset")
-        m = np.load(ruta, mmap_mode="r")
-        print(f"  ACAV: {m.shape} {m.dtype}", flush=True)
-        idx = np.sort(rng.choice(m.shape[0], min(n_entreno, m.shape[0]), replace=False))
-        X = np.concatenate([np.asarray(m[idx[i:i + 20000]], dtype=np.float16) for i in range(0, len(idx), 20000)])
-        del m
-        os.remove(ruta)              # 17 GB: se borra en cuanto se ha sacado la muestra
+        # las 2000 h enteras (17 GB) se leen del disco a trozos: muchísimos más «no» distintos que una muestra
+        X = np.load(ruta, mmap_mode="r")
+        print(f"  ACAV: {X.shape} {X.dtype}", flush=True)
     if valid:
         V = np.load(descargar(repo, valid, trabajo / "acav", "dataset")).astype(np.float32)
         print(f"  ACAV validación: {V.shape}", flush=True)
@@ -504,22 +501,23 @@ def en_paralelo(fn, tareas, hilos):
 # ----------------------------------------------------------------------------- modelo
 def red():
     import torch.nn as nn
-    return nn.Sequential(nn.Flatten(), nn.Linear(rasgos.VENTANA * 96, 128), nn.LayerNorm(128), nn.ReLU(),
-                         nn.Linear(128, 128), nn.LayerNorm(128), nn.ReLU(), nn.Linear(128, 1))
+    return nn.Sequential(nn.Flatten(), nn.Dropout(0.1), nn.Linear(rasgos.VENTANA * 96, 128), nn.LayerNorm(128), nn.ReLU(),
+                         nn.Dropout(0.3), nn.Linear(128, 128), nn.LayerNorm(128), nn.ReLU(), nn.Dropout(0.3), nn.Linear(128, 1))
 
 
-def entrenar_red(P, grupos, pasos, rng, log):
+def entrenar_red(P, grupos, pasos, rng, log, validar=None):
     """P: positivos (n,16,96). grupos: {nombre: (array, peso_en_el_lote)}"""
     import torch
     torch.manual_seed(SEMILLA)
     m = red()
-    opt = torch.optim.AdamW(m.parameters(), lr=1e-3, weight_decay=1e-4)
+    opt = torch.optim.AdamW(m.parameters(), lr=1e-3, weight_decay=1e-2)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=2e-3, total_steps=pasos)
     lote_p, lote_n = 192, 832
     nombres = list(grupos)
     pesos = np.array([grupos[k][1] for k in nombres], float)
     pesos /= pesos.sum()
-    duros = {k: None for k in nombres}           # índices que más se equivocan (se repasan más)
+    duros = {k: None for k in nombres}
+    mejor = None           # índices que más se equivocan (se repasan más)
     bce = torch.nn.BCEWithLogitsLoss(reduction="none")
     for paso in range(pasos):
         ip = rng.integers(0, len(P), lote_p)
@@ -534,7 +532,7 @@ def entrenar_red(P, grupos, pasos, rng, log):
                 idx = np.concatenate([rng.choice(duros[k], mitad), rng.integers(0, len(A), c - mitad)])
             else:
                 idx = rng.integers(0, len(A), c)
-            xs.append(A[idx])
+            xs.append(np.asarray(A[np.sort(idx)], np.float16))
             ys.append(np.zeros(c))
             # saltar sin querer molesta más que no oírla una vez: los negativos pesan más al final
             ws.append(np.full(c, 1.0 + 99.0 * min(1.0, paso / (pasos * 0.7)) ** 2))
@@ -552,9 +550,19 @@ def entrenar_red(P, grupos, pasos, rng, log):
             m.eval()
             for k in nombres:
                 A = grupos[k][0]
-                s = notas(m, A)
-                duros[k] = np.argsort(-s)[:max(200, len(A) // 50)]
+                sub = np.sort(rng.choice(len(A), 300_000, replace=False)) if len(A) > 600_000 else np.arange(len(A))
+                s = notas(m, A[sub] if len(sub) < len(A) else A)
+                duros[k] = sub[np.argsort(-s)[:max(200, len(sub) // 50)]]
+            # se guarda la mejor versión: la que menos salta con audio que no ha visto (validación)
+            if validar is not None and paso >= pasos * 0.4:
+                fp, oye = validar(m)
+                log(f"    validación: {fp:.1f} saltos/h, oye {oye:.1%}")
+                if oye >= 0.85 and (mejor is None or fp < mejor[0]):
+                    mejor = (fp, {n: t.detach().clone() for n, t in m.state_dict().items()})
             m.train()
+    if mejor is not None:
+        log(f"  mejor versión: {mejor[0]:.1f} saltos/h en validación")
+        m.load_state_dict(mejor[1])
     m.eval()
     return m
 
@@ -680,7 +688,7 @@ def main():
     grupos = {"parecidas": (N_parec, 0.17), "cortadas": (N_cort, 0.05), "frases": (N_tts, 0.22),
               "gente real": (N_real, 0.2), "ruido y música": (N_ruido, 0.08)}
     if X_acav is not None:
-        grupos["2000 h de audio"] = (X_acav, 0.28)
+        grupos["2000 h de audio"] = (X_acav, 0.4)
     grupos = {g: v for g, v in grupos.items() if len(v[0])}
     for g, (A, _) in grupos.items():
         log(f"  negativos «{g}»: {len(A)}")
@@ -691,8 +699,17 @@ def main():
     del pos, neg, parec, cortas, habla
     gc.collect()
 
+    validar = None
+    if V_acav is not None:
+        Vv = V_acav if V_acav.ndim == 3 else np.lib.stride_tricks.sliding_window_view(V_acav, (rasgos.VENTANA, 96))[:, 0]
+        horas_v = len(Vv) * 0.08 / 3600
+        P_val = P[rng.choice(len(P), min(4000, len(P)), replace=False)]
+
+        def validar(mod):
+            return saltos_por_hora(notas(mod, Vv), 0.5, horas_v), float((notas(mod, P_val) >= 0.5).mean())
+
     log("4/6 Entrenando…")
-    m = entrenar_red(P, grupos, int(40000 * (0.05 if a.rapido else 1)), rng, log)
+    m = entrenar_red(P, grupos, int(50000 * (0.05 if a.rapido else 1)), rng, log, validar)
 
     log("5/6 Examen…")
     E_lim = np.stack(en_paralelo(_colocar, [(x, None, 0, next(semilla), 0.0) for x, _, _ in examen_pos], a.hilos))
