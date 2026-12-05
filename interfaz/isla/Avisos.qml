@@ -171,7 +171,7 @@ Item {
                 Cristal {
                     id: fondo; popup: true; anchors.fill: parent; radius: 18
                     color: avisos.desenfoque
-                           ? (avisos.oscuro ? Qt.rgba(0.094, 0.086, 0.165, 0.55) : Qt.rgba(1, 1, 1, 0.34))
+                           ? (avisos.oscuro ? Qt.rgba(0.094, 0.086, 0.165, 0.62) : Qt.rgba(0.98, 0.98, 1, 0.58))
                            : (avisos.oscuro ? Qt.rgba(0.11, 0.10, 0.19, 0.84) : Qt.rgba(0.98, 0.98, 1, 0.86))
                     border.color: avisos.oscuro ? Qt.rgba(1, 1, 1, 0.11) : Qt.rgba(1, 1, 1, 0.45)
                 }

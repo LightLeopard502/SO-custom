@@ -31,13 +31,25 @@ PlasmoidItem {
     Timer { interval: root.expanded ? 2500 : 60000; repeat: true; running: true; triggeredOnStart: true; onTriggered: root.pedir() }
     Timer { id: tras; interval: 600; onTriggered: root.pedir() }
 
+    // La ventanita de Plasma guarda el tamaño de la vez anterior: al abrir se le vuelve a decir
+    // el tamaño de ahora (si no, sale cortada cuando el contenido ha crecido).
     fullRepresentation: Item {
-        Layout.preferredWidth: panel.implicitWidth
-        Layout.preferredHeight: panel.implicitHeight
-        Layout.minimumWidth: panel.implicitWidth
-        Layout.minimumHeight: panel.implicitHeight
-        Layout.maximumWidth: panel.implicitWidth
-        Layout.maximumHeight: panel.implicitHeight
+        id: caja
+        property int extra: 0
+        readonly property int anchoP: panel.implicitWidth
+        readonly property int altoP: panel.implicitHeight + extra
+        implicitWidth: anchoP; implicitHeight: altoP
+        Layout.preferredWidth: anchoP
+        Layout.preferredHeight: altoP
+        Layout.minimumWidth: anchoP
+        Layout.minimumHeight: altoP
+        Layout.maximumWidth: anchoP
+        Layout.maximumHeight: altoP
+        Timer { id: vuelta; interval: 40; onTriggered: caja.extra = 0 }
+        Connections {
+            target: root
+            function onExpandedChanged() { if (root.expanded) { caja.extra = 1; vuelta.restart() } }
+        }
         Panel {
             id: panel
             anchors.fill: parent
