@@ -82,7 +82,9 @@ def leer_conf_defecto():
             "SERVIDORES": "1", "IA": "1", "WHATSAPP": "1", "LLAMADAS": "1", "PRIVACIDAD": "1",
             "TAREAS": "1", "GPU": "1", "FOCO": "1", "BATERIA": "1", "BLUETOOTH": "1",
             "CAPTURAS": "1", "PORTAPAPELES": "1", "SMS": "1", "CLIMA": "1", "RESUMEN": "1", "RESUMEN_NOCHE": "0", "RESUMEN_FRASE": "1", "ONDAS": "1", "CIUDAD": "", "REPRODUCTORES": "spotify",
-            "CIUDADES": "Nueva York=America/New_York,Tokio=Asia/Tokyo", "CALENDARIO_URL": ""}
+            "CIUDADES": "Nueva York=America/New_York,Tokio=Asia/Tokyo", "CALENDARIO_URL": "",
+            # barras de progreso con textura viva (Ajustes › Isla)
+            "BARRA_ESTILO": "aurora", "BARRA_MOVER": "1", "BARRA_RODAR": "1", "BARRA_QUIETA": "1"}
 
 
 FIN_MENU = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/tmp/aurora-{os.getuid()}", "aurora-fin-menu")
@@ -252,6 +254,9 @@ def main_isla():
             self._descarga = {}
             self._ia = {}
             self._progreso = {}           # tareas largas: git, instalaciones, GPU...
+            import barra_progreso
+            self._barra = barra_progreso.ajustes(conf)   # estilo de las barras de progreso
+            self.lanzador = {}            # % que anuncian las apps por D-Bus (barra_progreso.py)
             self._llamada = {}            # llamada de WhatsApp en curso
             self._foco = {}               # temporizador Foco
             self._privacidad = {"micro": False, "camara": False, "pantalla": False}
@@ -319,6 +324,20 @@ def main_isla():
         @pyqtProperty("QVariantMap", notify=cambio)
         def progreso(self):
             return self._progreso
+
+        @pyqtProperty("QVariantMap", notify=cambio)
+        def barra(self):
+            return self._barra
+
+        def _pct_navegador(self):
+            """% de la descarga si el navegador lo anuncia (Chrome, Firefox...); si no, -1."""
+            import barra_progreso
+            ahora = time.time()
+            for u, e in self.lanzador.items():
+                if (e["visible"] and e["pct"] >= 0 and ahora - e["hora"] < 30
+                        and any(n in u.lower() for n in barra_progreso.NAVEGADORES)):
+                    return round(e["pct"], 1)
+            return -1
 
         @pyqtProperty("QVariantMap", notify=cambio)
         def llamada(self):
@@ -997,7 +1016,8 @@ def main_isla():
                 if nombre.lower().startswith(("unconfirmed", "sin confirmar")):
                     nombre = "archivo"
                 self._descarga = {"nombre": nombre, "tam": tam_legible(tam),
-                                  "cuantas": len(temporales), "ruta": ""}
+                                  "cuantas": len(temporales), "ruta": "",
+                                  "porcentaje": self._pct_navegador()}
                 self.descargando = True
                 self.cambio.emit()
             elif self.descargando:
@@ -1182,6 +1202,13 @@ def main_isla():
     isla.dir_desc = carpeta_descargas() if activo("DESCARGAS") else None
     if isla.dir_desc:
         QTimer(app, interval=1000, timeout=isla.revisar_descargas).start()
+
+    # barras de progreso: % de las apps por D-Bus y textura quieta en modo juego/cine/batería
+    try:
+        import barra_progreso
+        barra_progreso.arrancar(app, isla, conf)
+    except Exception as e:  # sin D-Bus la isla sigue igual (barras sin porcentaje)
+        print("barra_progreso:", e, file=sys.stderr)
 
     # servidores
     isla.servidores = {}

@@ -575,7 +575,10 @@ def isla():
         return {"opciones": [], "falta": "la isla"}
     conf = m.leer()
     ops = [{"clave": k, "texto": t, "activa": conf.get(k, "0" if k == "RESUMEN_NOCHE" else "1") == "1"} for k, t in m.OPCIONES]
-    return {"opciones": ops, "ciudad": conf.get("CIUDAD", ""), "calendario": bool(conf.get("CALENDARIO_URL"))}
+    barra = {"estilo": conf.get("BARRA_ESTILO", "aurora"), "mover": conf.get("BARRA_MOVER", "1") != "0",
+             "rodar": conf.get("BARRA_RODAR", "1") != "0", "quieta": conf.get("BARRA_QUIETA", "1") != "0"}
+    return {"opciones": ops, "ciudad": conf.get("CIUDAD", ""), "calendario": bool(conf.get("CALENDARIO_URL")),
+            "barra": barra}
 
 
 def isla_poner(clave, valor):
@@ -971,6 +974,7 @@ def hacer(accion, args):
         "fondo-propio": lambda: fondo_propio(a[0]),
         "dock": lambda: lanzar(orden_aurora("aurora-dock"), a[0]),
         "isla": lambda: isla_poner(a[0], "1" if a[1] else "0"),
+        "isla-valor": lambda: isla_poner(a[0], str(a[1])),
         "isla-calendario": lambda: lanzar(orden_aurora("aurora-isla"), "calendario"),
         "auraxia-modelo": lambda: auraxia_poner("modelo_local", a[0]),
         "auraxia-control": lambda: auraxia_poner("control", bool(a[0])),

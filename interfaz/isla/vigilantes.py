@@ -219,7 +219,7 @@ def arrancar(app, isla, conf, activo):
     tarea = {"clave": None, "desde": 0, "texto": ""}
 
     def revisar_tareas():
-        if isla._progreso.get("origen") in ("orden", "gpu"):
+        if isla._progreso.get("origen") in ("orden", "gpu", "lanzador"):
             return
         try:
             salida = subprocess.run(["ps", "-eo", "pid=,etimes=,args="], capture_output=True, text=True, timeout=2).stdout
@@ -267,7 +267,7 @@ def arrancar(app, isla, conf, activo):
     gpu = {"desde": 0, "nombre": ""}
 
     def revisar_gpu():
-        if isla._progreso.get("origen") in ("orden", "tarea"):
+        if isla._progreso.get("origen") in ("orden", "tarea", "lanzador"):
             return
         try:
             uso = subprocess.run(["nvidia-smi", "--query-gpu=utilization.gpu,memory.used,memory.total",
