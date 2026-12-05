@@ -977,7 +977,7 @@ _aurora_voz_y_teclado() {
         fi
     fi
     if [[ "${MODO_SIMULAR:-0}" == "0" ]]; then
-        pkill -f "/usr/local/share/aurora/oyente/oyente.py" 2>/dev/null; sleep 0.5
+        pkill -f "/usr/local/share/aurora/oyente/oyente.py" 2>/dev/null || true; sleep 0.5
         if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
             (setsid aurora-oyente >/dev/null 2>&1 &) ; ok "Oye Auraxia escuchando su nombre (puntito cian en la isla)"
         fi
@@ -1018,7 +1018,7 @@ _aurora_traductor_y_tutora() {
     fi
     ejecutar sudo install -d -m 0755 "$dir"
     local indice par url tmp
-    indice="$(curl -fsSL https://raw.githubusercontent.com/argosopentech/argospm-index/main/index.json 2>/dev/null)"
+    indice="$(curl -fsSL https://raw.githubusercontent.com/argosopentech/argospm-index/main/index.json 2>/dev/null || true)"
     for par in en_es es_en fr_en de_en it_en pt_en pt_es; do
         if ls "$dir/$par"/*/model/model.bin >/dev/null 2>&1; then
             continue
@@ -1027,7 +1027,7 @@ _aurora_traductor_y_tutora() {
 o,d='$par'.split('_')
 for p in json.load(sys.stdin):
     if p.get('from_code')==o and p.get('to_code')==d:
-        print(next(l for l in p['links'] if l.startswith('http'))); break" 2>/dev/null)"
+        print(next(l for l in p['links'] if l.startswith('http'))); break" 2>/dev/null || true)"
         [[ -z "$url" ]] && { aviso "Traductor: no encuentro el idioma $par (se puede repetir luego)."; continue; }
         info "Traductor: descargando ${par/_/ → } (~100 MB)..."
         tmp="$(mktemp --suffix=.zip)"
