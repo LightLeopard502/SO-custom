@@ -1167,7 +1167,7 @@ Item {
                                 "luna": "luna", "carpeta": "carpeta", "captura": "foto", "web": "web", "app": "abrir",
                                 "wifi": "wifi", "bluetooth": "bluetooth", "candado": "candado", "escribir": "escribir",
                                 "reloj": "reloj", "apagar": "apagar", "reiniciar": "reiniciar", "salir": "apagar",
-                                "no": "cerrar"})[parent.parent.ico] || "ok"
+                                "no": "cerrar", "papelera": "borrar", "ajustes": "ajustes", "cerrar": "cerrar"})[parent.parent.ico] || "ok"
                         que: q
                         lado: (q === "sig" || q === "ant" || q === "play" || q === "pausa") ? 10 : 12 }
                 }

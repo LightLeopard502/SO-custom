@@ -93,6 +93,31 @@ class Detector:
         return mejor
 
 
-# Cómo puede escribir Whisper «Auraxia»: «Auraxia», «Aura Xia», «Aurasia», «Oraxia», «Auraksia»...
+# Cómo puede escribir Whisper «Auraxia»: «Auraxia», «Aura Xia», «Aurasia», «Auracia», «Oraxia», «Auraksia»...
 import re  # noqa: E402
-CLAVE = re.compile(r"\b[ao]u?r[aá]\s*-?\s*(?:x|cs|ks|k?s|sh|ch|j)\s*h?[ií]a\b", re.I)
+import difflib  # noqa: E402
+import unicodedata  # noqa: E402
+CLAVE = re.compile(r"\b[aáoóe]u?r[aá]\s*-?\s*(?:x|cs|ks|k?s|sh|ch|j|c|z)\s*h?[ií]a\b", re.I)
+
+
+def _fonetica(p):
+    p = "".join(c for c in unicodedata.normalize("NFD", p.lower()) if unicodedata.category(c) != "Mn")
+    p = re.sub(r"[^a-z]", "", p)
+    p = re.sub(r"(cs|ks|x|z|c(?=[ie])|sh|ch|j)", "s", p)
+    p = re.sub(r"^(ou|o|eu|e)(?=r)", "au", p)
+    return re.sub(r"(.)\1+", r"\1", p)
+
+
+def dice_auraxia(texto):
+    """True si en lo que ha escrito Whisper aparece «Auraxia» (aunque la escriba rara)."""
+    if CLAVE.search(texto or ""):
+        return True
+    palabras = re.findall(r"[^\W\d_]+", texto or "")
+    for i in range(len(palabras)):
+        for n in (1, 2, 3):
+            if i + n > len(palabras):
+                break
+            f = _fonetica("".join(palabras[i:i + n]))
+            if 5 <= len(f) <= 9 and f[0] == "a" and difflib.SequenceMatcher(None, f, "aurasia").ratio() >= 0.76:
+                return True
+    return False
