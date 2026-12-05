@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Id": "org.aurora.modo",
+        "Name": "Modo de Aurora",
+        "Description": "Cuenta atrás del modo examen y avisos que esperan en concentración (solo se ve con un modo en marcha)",
+        "Icon": "chronometer",
+        "Category": "Utilities",
+        "Authors": [{ "Name": "Aurora" }],
+        "License": "GPL-2.0-or-later",
+        "Version": "1.0",
+        "Website": ""
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

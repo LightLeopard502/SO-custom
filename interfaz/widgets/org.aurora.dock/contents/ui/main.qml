@@ -97,8 +97,40 @@ PlasmoidItem {
             var f = fijados[normal(dato(j, A.AppName) || dato(j, Qt.DisplayRole))]
             if (f !== undefined && ge[f] === undefined) { oc[j] = true; ge[f] = j }
         }
-        oculto = oc; gemelo = ge
+        // modos de Aurora (aurora-modo): en concentración solo las apps permitidas; en examen, candados
+        var bl = []
+        var permitidas = (modoAurora.modo === "concentracion" ? (modoAurora.permitidas || []) : []).map(function (x) { return x.toLowerCase() })
+        var bloqueadas = (modoAurora.modo === "examen" ? (modoAurora.bloqueadas || []) : []).map(function (x) { return x.toLowerCase() })
+        for (var k = 0; k < n; ++k) {
+            var ids = idsApp(k)
+            var esta = function (l) { return l.indexOf(ids[0]) >= 0 || (ids[1] !== "" && l.indexOf(ids[1]) >= 0) }
+            if (permitidas.length && !esta(permitidas)) oc[k] = true
+            bl.push(bloqueadas.length > 0 && esta(bloqueadas))
+        }
+        oculto = oc; gemelo = ge; bloqueado = bl
     }
+    function idsApp(i) {
+        var A = TaskManager.AbstractTasksModel
+        var a = String(dato(i, A.AppId) || "").toLowerCase().replace(/\.desktop$/, "")
+        var u = String(dato(i, A.LauncherUrlWithoutIcon) || "").toLowerCase().replace(/^.*[\/:]/, "").replace(/\.desktop$/, "")
+        return [a, u]
+    }
+    // modo de Aurora en marcha (lo escribe aurora-modo): se mira cada 3 s, es un archivo pequeño
+    property var modoAurora: ({})
+    property var bloqueado: []
+    onModoAuroraChanged: rehacerGemelos.restart()
+    P5Support.DataSource { id: lectorModo; engine: "executable"; connectedSources: []
+        onNewData: (f, d) => {
+            var t = (d["stdout"] || "").trim(), nuevo = ({})
+            try { nuevo = t ? JSON.parse(t) : ({}) } catch (e) {}
+            if (JSON.stringify(nuevo.permitidas || []) + (nuevo.modo || "") + JSON.stringify(nuevo.bloqueadas || [])
+                    !== JSON.stringify(root.modoAurora.permitidas || []) + (root.modoAurora.modo || "") + JSON.stringify(root.modoAurora.bloqueadas || []))
+                root.modoAurora = nuevo
+            disconnectSource(f)
+        }
+    }
+    Timer { interval: 3000; running: true; repeat: true; triggeredOnStart: true
+        onTriggered: lectorModo.connectSource("sh -c 'f=\"${XDG_RUNTIME_DIR:-/tmp}/aurora-modo.json\"; [ -f \"$f\" ] && cat \"$f\"; true' # aurora-modo-dock") }
     Timer { id: rehacerGemelos; interval: 120; onTriggered: root.calcularGemelos() }
     Connections {
         target: modeloTareas
@@ -125,6 +157,10 @@ PlasmoidItem {
     function dato(i, rol) { return modeloTareas.data(indice(i), rol) }
 
     function activar(i, item) {
+        if (bloqueado[i]) {            // modo examen: no se abre, la isla dice hasta cuándo
+            exe.connectSource("aurora-modo aviso-bloqueo '" + String(dato(i, Qt.DisplayRole) || "").replace(/'/g, "") + "'")
+            return
+        }
         i = real(i)
         var idx = indice(i)
         var A = TaskManager.AbstractTasksModel
@@ -170,7 +206,8 @@ PlasmoidItem {
             base: Plasmoid.configuration.tamano
             aumento: Plasmoid.configuration.lupa ? Plasmoid.configuration.aumento : 1.0
             nombres: Plasmoid.configuration.nombres
-            extras: [{ nombre: "Widgets", fuente: Qt.resolvedUrl("../iconos/widgets.svg"), id: "widgets" }].concat(
+            bloqueado: root.bloqueado
+            extras: root.modoAurora.modo === "concentracion" ? [] : [{ nombre: "Widgets", fuente: Qt.resolvedUrl("../iconos/widgets.svg"), id: "widgets" }].concat(
                 Plasmoid.configuration.finales ? [
                 { nombre: "Descargas", fuente: "aurora-down", id: "descargas" },
                 { nombre: "Papelera", fuente: root.papeleraLlena ? "aurora-trash-full" : "aurora-trash", id: "papelera" }

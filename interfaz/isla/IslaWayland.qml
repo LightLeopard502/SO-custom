@@ -6,7 +6,7 @@ import org.kde.layershell 1.0 as LayerShell
 // «exclusionZone: -1», que la pega al borde de arriba de la pantalla: la isla queda dentro de la
 // barra de arriba, en el centro, como en el Mac.
 Window {
-    width: 560; height: 420   // alto de sobra para el menú del clic derecho (fuera de la pastilla no recibe el ratón)
+    width: 800; height: 420   // alto de sobra para el menú del clic derecho (fuera de la pastilla no recibe el ratón)
     color: "transparent"
     title: "Isla de Aurora"
     LayerShell.Window.scope: "aurora-isla"

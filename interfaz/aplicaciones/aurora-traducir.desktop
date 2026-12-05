@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Traducir lo seleccionado
+GenericName=Traductor
+Comment=Selecciona un texto en cualquier app y pulsa Super+T: la traducción sale al lado, sin internet
+Exec=aurora-traducir
+Icon=preferences-desktop-locale
+Terminal=false
+Categories=Utility;Office;
+Keywords=traducir;traductor;ingles;inglés;idioma;translate;
+NoDisplay=true
+X-KDE-Shortcuts=Meta+T

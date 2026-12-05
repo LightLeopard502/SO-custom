@@ -52,6 +52,7 @@ Datos útiles del sistema:
 - Recordatorio dentro de N minutos: systemd-run --user --on-active=Nm aurora-isla aviso "Recordatorio" "texto"
 - VS Code en una carpeta: code RUTA · Terminal: konsole --workdir RUTA
 - Modo juego / rendimiento: aurora-rendimiento estado · aurora-juego estado
+- Modos: aurora-modo examen [MINUTOS] | cine | concentracion [MINUTOS] | fin · cómo está: aurora-modo estado
 - Espacio en disco: df -h /  · Memoria: free -h · Lo que más gasta: ps aux --sort=-%mem | head
 Hoy es {fecha}."""
 

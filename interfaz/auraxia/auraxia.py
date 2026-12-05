@@ -30,6 +30,7 @@ from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 from PyQt6.QtWidgets import (
     QApplication, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
     QTextBrowser, QDialog, QFormLayout, QComboBox, QDialogButtonBox, QGraphicsOpacityEffect,
+    QSizePolicy,
 )
 
 NOMBRE_SOCKET = "auraxia-" + str(os.getuid())
@@ -45,6 +46,7 @@ CONF_DEFECTO = {
     "modo": "local",
     "modelo_local": "qwen3.5:9b",
     "control": False,
+    "tutora": False,
     "modelo_nube": "claude-opus-5-5",
 }
 
@@ -182,15 +184,16 @@ class Motor(QObject):
         super().__init__()
         self.cancelado = False
 
-    def preguntar(self, conf, historial):
+    def preguntar(self, conf, historial, sistema=None):
         self.cancelado = False
+        self.sistema = sistema or SISTEMA       # la tutora usa el suyo (tutora.SISTEMA_TUTORA)
         destino = self._nube if conf["modo"] == "nube" else self._local
         threading.Thread(target=destino, args=(conf, historial), daemon=True).start()
 
     def _local(self, conf, historial):
         cuerpo = {
             "model": conf["modelo_local"],
-            "messages": [{"role": "system", "content": SISTEMA}] + historial,
+            "messages": [{"role": "system", "content": getattr(self, "sistema", SISTEMA)}] + historial,
             "stream": True,
             "think": False,
         }
@@ -241,7 +244,7 @@ class Motor(QObject):
             with cliente.beta.messages.stream(
                 model=conf["modelo_nube"],
                 max_tokens=16000,
-                system=SISTEMA,
+                system=getattr(self, "sistema", SISTEMA),
                 messages=historial,
                 output_config={"effort": "low"},
                 betas=["server-side-fallback-2026-07-01"],
@@ -341,12 +344,27 @@ class Auraxia(QWidget):
             self._colocada = True
         self._construir()
         self._estilo()
+        if self.conf.get("tutora") and not self.conf.get("control") and self.width() < self.ANCHO + 200:
+            import tutora_ui
+            self.resize(self.ANCHO + tutora_ui.ANCHO_PANEL + 120, max(self.height(), 640))
         # modo claro/oscuro en directo (sin cerrar Auraxia)
         QGuiApplication.styleHints().colorSchemeChanged.connect(lambda *_: QTimer.singleShot(150, self._revisar_tema))
 
     # ----- interfaz
     def _construir(self):
-        v = QVBoxLayout(self)
+        # columna de apuntes (modo Tutora) a la izquierda; el chat de siempre a la derecha
+        import tutora_ui
+        tutora_ui.md_a_html, tutora_ui.avisar_isla = md_a_html, avisar_isla
+        raiz = QHBoxLayout(self)
+        raiz.setContentsMargins(0, 0, 0, 0)
+        raiz.setSpacing(0)
+        self.panel = tutora_ui.PanelApuntes(self)
+        self.panel.elegida.connect(lambda _: self._asignatura_cambiada())
+        raiz.addWidget(self.panel)
+        principal = QWidget(self)
+        raiz.addWidget(principal, 1)
+        self.tutora = tutora_ui.Tutora(self)
+        v = QVBoxLayout(principal)
         v.setContentsMargins(26, 22, 26, 22)
         v.setSpacing(14)
 
@@ -357,12 +375,21 @@ class Auraxia(QWidget):
         titulo.setObjectName("titulo")
         self.estado = QLabel("")
         self.estado.setObjectName("estado")
+        self.estado.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)   # cede sitio a los botones
         cab.addWidget(logo)
         cab.addSpacing(6)
         cab.addWidget(titulo)
         cab.addSpacing(10)
-        cab.addWidget(self.estado)
-        cab.addStretch(1)
+        cab.addWidget(self.estado, 1)
+        self.b_tutora = QPushButton("Tutora")
+        self.b_tutora.setObjectName("control")
+        self.b_tutora.setCheckable(True)
+        self.b_tutora.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.b_tutora.setToolTip("Auraxia contesta con tus apuntes de clase y te ayuda a estudiar.\n"
+                                 "Tus apuntes no salen del PC.")
+        self.b_tutora.clicked.connect(self._alternar_tutora)
+        cab.addWidget(self.b_tutora)
+        cab.addSpacing(8)
         self.b_control = QPushButton("  Control del PC")
         self.b_control.setObjectName("control")
         self.b_control.setCheckable(True)
@@ -371,6 +398,8 @@ class Auraxia(QWidget):
                                   "Lo que borra, instala o usa la contraseña siempre te lo pregunta antes.")
         self.b_control.clicked.connect(self._alternar_control)
         cab.addWidget(self.b_control)
+        for b in (self.b_tutora, self.b_control):
+            b.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)   # nunca se cortan
         cab.addSpacing(8)
         self.b_local = QPushButton("Local")
         self.b_nube = QPushButton("Nube")
@@ -389,6 +418,11 @@ class Auraxia(QWidget):
             b.clicked.connect(fn)
             cab.addWidget(b)
         v.addLayout(cab)
+        # «Preguntando sobre Redes locales» (solo en modo Tutora)
+        self.l_asig = QLabel("")
+        self.l_asig.setObjectName("estado")
+        self.l_asig.setTextFormat(Qt.TextFormat.RichText)
+        v.addWidget(self.l_asig)
 
         self.chat = QTextBrowser()
         self.chat.setOpenLinks(False)
@@ -411,6 +445,18 @@ class Auraxia(QWidget):
             b.clicked.connect(lambda _=False, p=prompt: self._sugerencia(p))
             sug.addWidget(b)
             self.b_sugerencias.append(b)
+        # botones para estudiar (modo Tutora)
+        self.b_estudio = []
+        for txt, modo, pedido in (("☑  Hazme un test", "test", "Hazme un test"),
+                                  ("💡  Más fácil, porfa", "facil", "Explícamelo más fácil"),
+                                  ("☰  Resumen del tema", "resumen", "Resumen del tema"),
+                                  ("❐  Tarjetas de repaso", "tarjetas", "Tarjetas de repaso")):
+            b = QPushButton(txt)
+            b.setObjectName("sugerencia")
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.clicked.connect(lambda _=False, m=modo, t=pedido: self.tutora.preguntar(t, m))
+            sug.addWidget(b)
+            self.b_estudio.append(b)
         sug.addStretch(1)
         v.addLayout(sug)
 
@@ -429,6 +475,7 @@ class Auraxia(QWidget):
 
         self._modo(self.conf["modo"], guardar=False)
         self.b_control.setChecked(bool(self.conf.get("control")))
+        self.b_tutora.setChecked(bool(self.conf.get("tutora")))
         self._bienvenida()
 
     def _estilo(self):
@@ -456,6 +503,8 @@ class Auraxia(QWidget):
             QPushButton#enviar {{ background:{acento}; color:white; border:none; border-radius:16px; min-width:48px; min-height:44px; font-size:17px; }}
             QPushButton#enviar:disabled {{ background:{borde}; }}
         """)
+        if hasattr(self, "panel"):
+            self.panel.estilo(o)
 
     def paintEvent(self, _):
         """Fondo de Aurora con un velo de color muy suave (cian → magenta) y una línea de luz arriba.
@@ -499,13 +548,24 @@ class Auraxia(QWidget):
         self.historial = []
         self.bloques = []
         self.respuesta = ""
+        self.tutora.nueva()
         self._bienvenida()
         self.entrada.setFocus()
 
     # ----- lógica
     def _bienvenida(self):
+        tut = bool(self.conf.get("tutora")) and not self.conf.get("control")
+        self.panel.setVisible(tut)
+        self.l_asig.setVisible(tut)
+        for b in getattr(self, "b_estudio", []):
+            b.setVisible(tut)
         for b in getattr(self, "b_sugerencias", []):
-            b.setVisible(not self.conf.get("control"))
+            b.setVisible(not self.conf.get("control") and not tut)
+        if tut:
+            self._asignatura_cambiada()
+            self.entrada.setPlaceholderText("Pregunta sobre tus apuntes…")
+            self.tutora.pintar()
+            return
         if self.conf.get("control"):
             self.chat.setMarkdown(
                 "### Control del PC 🦋\n\n"
@@ -564,6 +624,11 @@ class Auraxia(QWidget):
         if self.conf.get("control"):
             self._enviar_control(texto)
             return
+        if self.conf.get("tutora"):
+            self.entrada.clear()
+            modo = "test" if re.match(r"(?i)hazme un test\b", texto) else "pregunta"
+            self.tutora.preguntar(texto, modo)
+            return
         if not self.historial:
             self.chat.clear()
         self.entrada.clear()
@@ -577,6 +642,9 @@ class Auraxia(QWidget):
         self.motor.preguntar(dict(self.conf), list(self.historial))
 
     def _pintar(self, pensando=False):
+        if self.conf.get("tutora") and not self.conf.get("control"):
+            self.tutora.pintar()
+            return
         acento = "#a58bff" if self.oscuro else "#7b4dff"
         md = []
         for m in self.historial:
@@ -599,7 +667,10 @@ class Auraxia(QWidget):
             avisar_isla("escribiendo", re.sub(r"[*_#`>\[\]]", "", self.respuesta)[-200:])
 
     def _fin(self):
-        self.historial.append({"role": "assistant", "content": self.respuesta or "_(sin respuesta)_"})
+        if self.conf.get("tutora") and not self.conf.get("control"):
+            self.tutora.fin(self.respuesta or "_(sin respuesta)_")
+        else:
+            self.historial.append({"role": "assistant", "content": self.respuesta or "_(sin respuesta)_"})
         # en la isla: «lista» con el principio de la respuesta (solo si no la estás viendo ya)
         if self.isVisible() and self.isActiveWindow():
             avisar_isla("fin")
@@ -612,6 +683,13 @@ class Auraxia(QWidget):
         self.entrada.setFocus()
 
     def _fallo(self, msg):
+        if self.conf.get("tutora") and not self.conf.get("control"):
+            self.ocupado = False
+            avisar_isla("fin")
+            self.b_enviar.setEnabled(True)
+            self.tutora.fallo(msg)
+            self.tutora.pintar()
+            return
         # La pregunta que falló se enseña, pero se quita del historial para poder repetirla
         fallida = None
         if self.ocupado and self.historial and self.historial[-1]["role"] == "user":
@@ -627,8 +705,39 @@ class Auraxia(QWidget):
         self.chat.setMarkdown("\n\n---\n\n".join(partes))
         self.chat.verticalScrollBar().setValue(self.chat.verticalScrollBar().maximum())
 
+    # ----- tutora (tus apuntes)
+    def _alternar_tutora(self, activa=None):
+        tut = self.b_tutora.isChecked() if activa is None else activa
+        self.b_tutora.setChecked(tut)
+        antes = bool(self.conf.get("tutora")) and not self.conf.get("control")
+        self.conf["tutora"] = tut
+        if tut and self.conf.get("control"):
+            self.conf["control"] = False
+            self.b_control.setChecked(False)
+        guardar_conf(self.conf)
+        # la ventana crece lo que ocupa la columna de apuntes (y vuelve a su tamaño al quitarla)
+        import tutora_ui
+        if tut and not antes and not self.isMaximized():
+            self.resize(self.width() + tutora_ui.ANCHO_PANEL, self.height())
+        elif antes and not tut and not self.isMaximized():
+            self.resize(max(self.minimumWidth(), self.width() - tutora_ui.ANCHO_PANEL), self.height())
+        if tut:
+            self.panel.construir()
+            self.panel.leer_todo()
+        if not self.ocupado:
+            self.historial = []
+            self._bienvenida()
+        self.entrada.setFocus()
+
+    def _asignatura_cambiada(self):
+        nombre, color = self.panel.nombre_actual()
+        otra = "cambia de asignatura a la izquierda" + (" o pregunta sobre todas" if nombre != "todas tus asignaturas" else "")
+        self.l_asig.setText(f"<span style='color:{color}'>■</span>&nbsp; Preguntando sobre <b>{esc(nombre)}</b> · {otra}")
+
     # ----- control del PC
     def _alternar_control(self):
+        if self.b_control.isChecked() and self.conf.get("tutora"):
+            self._alternar_tutora(False)
         self.conf["control"] = self.b_control.isChecked()
         guardar_conf(self.conf)
         if not self.ocupado:
@@ -681,6 +790,8 @@ class Auraxia(QWidget):
 
     def _enlace(self, url):
         u = url.toString()
+        if self.tutora.enlace(u):
+            return
         if u.startswith("auraxia:permiso:"):
             _, _, ident, si = u.split(":")
             for b in self.bloques:
@@ -750,6 +861,8 @@ class Auraxia(QWidget):
     # ----- mostrar / esconder
     def mostrar(self):
         self._revisar_tema()
+        if self.conf.get("tutora") and not self.conf.get("control"):
+            self.panel.leer_todo()        # solo lee lo nuevo o cambiado de tus carpetas
         if not self._colocada:
             # la primera vez, centrada un poco por encima de la mitad (luego, donde la dejes)
             pantalla = QGuiApplication.primaryScreen()
@@ -825,9 +938,12 @@ def main():
             i = sys.argv.index(opcion)
             texto = sys.argv[i + 1] if i + 1 < len(sys.argv) else ""
             enviar_ya = opcion == "--preguntar"
+    tutora_ya = "--tutora" in sys.argv
     s = QLocalSocket()
     s.connectToServer(NOMBRE_SOCKET)
     if s.waitForConnected(300):
+        if tutora_ya:
+            s.write(b"tutora\n")
         if texto:
             s.write((b"preguntar:" if enviar_ya else b"escribir:") + texto.encode())
         else:
@@ -851,6 +967,13 @@ def main():
         c = servidor.nextPendingConnection()
         c.waitForReadyRead(300)
         orden = bytes(c.readAll())
+        if orden.startswith(b"tutora\n"):
+            # «auraxia --tutora --preguntar …»: abre en modo Tutora (lo usa el resumen del día)
+            orden = orden[7:]
+            if not w.conf.get("tutora"):
+                w._alternar_tutora(True)
+            if not orden:
+                w.mostrar()
         if orden.startswith((b"escribir:", b"preguntar:")):
             w.mostrar()
             w.entrada.setText(orden.split(b":", 1)[1].decode(errors="ignore"))
@@ -866,6 +989,8 @@ def main():
         c.disconnectFromServer()
 
     servidor.newConnection.connect(nueva_conexion)
+    if tutora_ya and not w.conf.get("tutora"):
+        w._alternar_tutora(True)
     w.mostrar()
     if texto:
         w.entrada.setText(texto)

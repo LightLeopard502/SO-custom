@@ -18,7 +18,7 @@ IFZ=org.kde.KGlobalAccel
 # OJO: por D-Bus cada atajo va SIEMPRE con 4 teclas (las que sobran, a 0). Con una sola, KWin
 # se cierra al leerlo (lee 4 y no las encuentra): eso pasaba al entrar en la sesión.
 META=$((0x10000000)); CTRL=$((0x04000000)); SHIFT=$((0x02000000))
-K_A=$((0x41)); K_D=$((0x44)); K_S=$((0x53)); K_V=$((0x56)); K_W=$((0x57)); K_PRINT=$((0x01000009))
+K_A=$((0x41)); K_D=$((0x44)); K_S=$((0x53)); K_T=$((0x54)); K_V=$((0x56)); K_W=$((0x57)); K_PRINT=$((0x01000009))
 
 # accion COMPONENTE NOMBRE_COMPONENTE ACCION NOMBRE_ACCION [CÓDIGO]   (sin código = sin atajo)
 accion() {
@@ -55,7 +55,7 @@ PY
 ver() {
     local comp acc
     for par in "kwin|Show Desktop" "aurora-dictado.desktop|_launch" "aurora-ordenes.desktop|_launch" \
-               "aurora-oyente-alternar.desktop|_launch" \
+               "aurora-oyente-alternar.desktop|_launch" "aurora-traducir.desktop|_launch" "aurora-subtitulos.desktop|_launch" \
                "aurora-captura.desktop|_launch" "kwin|Overview" "aurora-pegar-movil.desktop|_launch" \
                "org.kde.spectacle.desktop|RectangularRegionScreenShot"; do
         comp=${par%%|*}; acc=${par#*|}
@@ -94,12 +94,19 @@ aplicar() {
     liberar $((META | SHIFT | K_A)) aurora-oyente-alternar.desktop
     accion aurora-oyente-alternar.desktop "Oye Auraxia: encender o apagar" _launch "Oye Auraxia: encender o apagar" \
         $((META | SHIFT | K_A)) || fallo=1
+    # Super+T: traducir lo seleccionado · Super+Mayús+T: subtítulos en directo
+    liberar $((META | K_T)) aurora-traducir.desktop
+    accion aurora-traducir.desktop "Traducir lo seleccionado" _launch "Traducir lo seleccionado" $((META | K_T)) || fallo=1
+    liberar $((META | SHIFT | K_T)) aurora-subtitulos.desktop
+    accion aurora-subtitulos.desktop "Subtítulos en directo" _launch "Subtítulos en directo" $((META | SHIFT | K_T)) || fallo=1
     # Super+W: el dock cambia a widgets. La «Vista general» de Plasma pasa a Super+Ctrl+W.
     accion kwin KWin "Overview" "Alternar vista general" $((META | CTRL | K_W)) || fallo=1
     # Super+Mayús+V: pegar lo último que copiaste en el móvil (portapapeles compartido)
     liberar $((META | SHIFT | K_V)) aurora-pegar-movil.desktop
     accion aurora-pegar-movil.desktop "Pegar del móvil" _launch "Pegar del móvil" $((META | SHIFT | K_V)) || fallo=1
     dock_widgets || fallo=1
+    # Super+M: abre el Centro de control (fila «Modos»: examen, cine, concentración)
+    centro_control || fallo=1
     return $fallo
 }
 # El atajo es el de «activar» el dock (Plasma lo guarda en la configuración del widget)
@@ -110,6 +117,16 @@ dock_widgets() {
         for (var i = 0; i < p.length; i++) {
             var w = p[i].widgets("org.aurora.dock");
             for (var j = 0; j < w.length; j++) w[j].globalShortcut = "Meta+W";
+        }' >/dev/null 2>&1
+}
+
+centro_control() {
+    local qd; qd="$(command -v qdbus6 || command -v qdbus)" || return 1
+    "$qd" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript '
+        var p = panels();
+        for (var i = 0; i < p.length; i++) {
+            var w = p[i].widgets("org.aurora.control");
+            for (var j = 0; j < w.length; j++) w[j].globalShortcut = "Meta+M";
         }' >/dev/null 2>&1
 }
 

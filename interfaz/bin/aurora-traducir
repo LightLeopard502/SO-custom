@@ -1,0 +1,5 @@
+#!/bin/sh
+# Traducir lo seleccionado (Super+T). Ver: aurora-traducir ayuda
+PY=/usr/local/share/aurora/venv/bin/python3
+[ -x "$PY" ] || PY=/usr/bin/python3
+exec "$PY" /usr/local/share/aurora/traductor/burbuja.py "$@"
