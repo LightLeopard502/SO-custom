@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Id": "org.aurora.energia",
+        "Name": "Energía",
+        "Description": "Modos de energía (Ahorro, Equilibrado, Rendimiento) y no apagar la pantalla",
+        "Icon": "battery",
+        "Category": "System Information",
+        "Authors": [{ "Name": "Aurora" }],
+        "License": "GPL-2.0-or-later",
+        "Version": "1.0",
+        "Website": ""
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

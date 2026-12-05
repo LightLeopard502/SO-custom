@@ -446,6 +446,12 @@ class Servidor(QObject):
             self._guardar()
         elif que == "nm" and len(partes) > 1:
             self.nm_propio = partes[1] in ("on", "1", "true")
+            if not self.nm_propio:
+                # quitarlo desde la campana lo quita del todo (también el que puso la isla o un modo)
+                with self.cerrojo:
+                    self.inhibiciones.clear()
+                if getattr(self.isla, "no_molestar", None) is not None:
+                    self.isla.no_molestar = None
             self._senal_propiedad()
         elif que == "accion" and len(partes) > 2 and partes[1].isdigit():
             self.accion(int(partes[1]), partes[2])

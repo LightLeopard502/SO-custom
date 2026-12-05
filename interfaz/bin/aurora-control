@@ -13,6 +13,9 @@
   aurora-control tema            -> cambia entre modo claro y oscuro
   aurora-control musica play|siguiente|anterior|abrir
   aurora-control modo examen|cine|concentracion|fin|poner ...   -> modos de Aurora (ver aurora-modo)
+  aurora-control energia         -> JSON del panel de Energía (modo, pantalla siempre encendida, batería)
+  aurora-control perfil ahorro|equilibrado|rendimiento
+  aurora-control despierto on|off  -> no apagar la pantalla ni suspender hasta que lo quites
 """
 import json
 import os
@@ -248,6 +251,56 @@ def modo():
         return None
 
 
+# --- Energía (panel del cohete de la barra) -------------------------------------------------------
+PERFILES = {"ahorro": "power-saver", "equilibrado": "balanced", "rendimiento": "performance"}
+DESPIERTO = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/tmp/aurora-{os.getuid()}") / "aurora-despierto.pid"
+
+
+def despierto():
+    try:
+        pid = int(DESPIERTO.read_text().strip())
+        os.kill(pid, 0)
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def bateria():
+    for b in Path("/sys/class/power_supply").glob("BAT*"):
+        try:
+            nivel = int((b / "capacity").read_text().strip())
+            est = (b / "status").read_text().strip()
+            return {"hay": True, "nivel": nivel, "cargando": est in ("Charging", "Full")}
+        except (OSError, ValueError):
+            continue
+    return {"hay": False}
+
+
+def energia():
+    actual = sh("powerprofilesctl", "get")
+    disponibles = re.findall(r"^\*?\s*([a-z-]+):\s*$", sh("powerprofilesctl", "list"), re.M)
+    inverso = {v: k for k, v in PERFILES.items()}
+    return {"perfil": inverso.get(actual, "equilibrado" if not actual else actual),
+            "perfiles": [inverso[p] for p in disponibles if p in inverso] or ["ahorro", "equilibrado", "rendimiento"],
+            "hayPerfiles": bool(shutil.which("powerprofilesctl")) and bool(actual),
+            "despierto": despierto(), "bateria": bateria()}
+
+
+def mantener_despierto():
+    """Proceso que se queda en marcha: mientras viva, ni se apaga la pantalla ni se suspende."""
+    from PyQt6.QtCore import QCoreApplication
+    from PyQt6.QtDBus import QDBusConnection, QDBusInterface
+    app = QCoreApplication([])
+    bus = QDBusConnection.sessionBus()
+    for servicio, ruta, ifz, args in (
+            ("org.freedesktop.ScreenSaver", "/ScreenSaver", "org.freedesktop.ScreenSaver", ["Aurora", "No apagar la pantalla"]),
+            ("org.freedesktop.PowerManagement", "/org/freedesktop/PowerManagement/Inhibit",
+             "org.freedesktop.PowerManagement.Inhibit", ["Aurora", "No apagar la pantalla"])):
+        QDBusInterface(servicio, ruta, ifz, bus).call("Inhibit", *args)
+    DESPIERTO.write_text(str(os.getpid()))
+    app.exec()
+
+
 def estado():
     v, m = volumen()
     d = {"vol": v, "mudo": m, "salidas": salidas(), "brillo": brillo(), "red": red(), "bt": bluetooth(),
@@ -292,6 +345,26 @@ def main():
             ok = False
         if not ok:
             print("«No molestar» necesita la isla de Aurora en marcha (aurora-isla &)", file=sys.stderr)
+    elif orden == "energia":
+        print(json.dumps(energia(), ensure_ascii=False))
+    elif orden == "perfil" and len(a) > 1 and a[1] in PERFILES:
+        sh("powerprofilesctl", "set", PERFILES[a[1]], t=5)
+    elif orden == "despierto" and len(a) > 1:
+        if a[1] == "on" and not despierto():
+            # systemd-inhibit además impide suspender (por si la app de energía no hiciera caso)
+            pre = ["systemd-inhibit", "--what=idle:sleep", "--who=Aurora", "--why=No apagar la pantalla"] \
+                if shutil.which("systemd-inhibit") else []
+            lanzar(*pre, sys.executable, os.path.abspath(__file__), "_despierto")
+            avisar_isla({"tipo": "aviso", "titulo": "La pantalla no se apagará", "texto": "Hasta que lo quites en Energía",
+                         "icono": "sol", "color": "#ff9f0a", "segundos": 2.5})
+        elif a[1] == "off" and despierto():
+            try:
+                os.kill(int(DESPIERTO.read_text().strip()), 15)
+            except (OSError, ValueError):
+                pass
+            DESPIERTO.unlink(missing_ok=True)
+    elif orden == "_despierto":
+        mantener_despierto()
     elif orden == "tema":
         lanzar("aurora-tema", "alternar")
     elif orden == "modo" and len(a) > 1:
