@@ -2,106 +2,106 @@
  "palabra": "Auraxia",
  "umbrales": {
   "baja": 0.998,
-  "normal": 0.998,
-  "alta": 0.998
+  "normal": 0.9800000000000006,
+  "alta": 0.8400000000000005
  },
  "tabla": [
   {
    "umbral": 0.3,
-   "oye_limpio": 0.94,
-   "oye_con_ruido": 0.849,
-   "salta_con_parecidas": 0.03333333333333333,
-   "saltos_hora_gente": 253.1613101803165,
-   "saltos_hora_audio_variado": 241.01967465148647,
-   "saltos_hora_voz_robotica": 260.7615894039735
+   "oye_limpio": 0.836,
+   "oye_con_ruido": 0.695,
+   "salta_con_parecidas": 0.004166666666666667,
+   "saltos_hora_gente": 10.388078077307819,
+   "saltos_hora_audio_variado": 3.646147133982922,
+   "saltos_hora_voz_robotica": 0.0
   },
   {
    "umbral": 0.5,
-   "oye_limpio": 0.94,
-   "oye_con_ruido": 0.84,
-   "salta_con_parecidas": 0.029166666666666667,
-   "saltos_hora_gente": 235.46310308564392,
-   "saltos_hora_audio_variado": 224.2847942160264,
-   "saltos_hora_voz_robotica": 242.13576158940396
+   "oye_limpio": 0.804,
+   "oye_con_ruido": 0.67,
+   "salta_con_parecidas": 0.004166666666666667,
+   "saltos_hora_gente": 7.310129017364762,
+   "saltos_hora_audio_variado": 2.3372738038352066,
+   "saltos_hora_voz_robotica": 0.0
   },
   {
    "umbral": 0.7,
-   "oye_limpio": 0.94,
-   "oye_con_ruido": 0.833,
-   "salta_con_parecidas": 0.029166666666666667,
-   "saltos_hora_gente": 221.22758868340728,
-   "saltos_hora_audio_variado": 205.77358568965155,
-   "saltos_hora_voz_robotica": 242.13576158940396
+   "oye_limpio": 0.784,
+   "oye_con_ruido": 0.644,
+   "salta_con_parecidas": 0.0,
+   "saltos_hora_gente": 3.46269269243594,
+   "saltos_hora_audio_variado": 1.5893461866079404,
+   "saltos_hora_voz_robotica": 0.0
   },
   {
    "umbral": 0.8,
-   "oye_limpio": 0.94,
-   "oye_con_ruido": 0.831,
-   "salta_con_parecidas": 0.025,
-   "saltos_hora_gente": 209.3005360761279,
-   "saltos_hora_audio_variado": 195.9570357135437,
-   "saltos_hora_voz_robotica": 242.13576158940396
+   "oye_limpio": 0.77,
+   "oye_con_ruido": 0.628,
+   "salta_con_parecidas": 0.0,
+   "saltos_hora_gente": 2.6932054274501755,
+   "saltos_hora_audio_variado": 1.3088733301477156,
+   "saltos_hora_voz_robotica": 0.0
   },
   {
    "umbral": 0.9,
-   "oye_limpio": 0.938,
-   "oye_con_ruido": 0.826,
-   "salta_con_parecidas": 0.025,
-   "saltos_hora_gente": 195.83450893887704,
-   "saltos_hora_audio_variado": 183.80321193360064,
-   "saltos_hora_voz_robotica": 242.13576158940396
+   "oye_limpio": 0.736,
+   "oye_con_ruido": 0.594,
+   "salta_con_parecidas": 0.0,
+   "saltos_hora_gente": 1.923718162464411,
+   "saltos_hora_audio_variado": 0.7479276172272661,
+   "saltos_hora_voz_robotica": 0.0
   },
   {
    "umbral": 0.95,
-   "oye_limpio": 0.934,
-   "oye_con_ruido": 0.819,
-   "salta_con_parecidas": 0.020833333333333332,
-   "saltos_hora_gente": 183.52271269910483,
-   "saltos_hora_audio_variado": 171.46240624935075,
-   "saltos_hora_voz_robotica": 204.8841059602649
+   "oye_limpio": 0.7,
+   "oye_con_ruido": 0.577,
+   "salta_con_parecidas": 0.0,
+   "saltos_hora_gente": 1.1542308974786466,
+   "saltos_hora_audio_variado": 0.4674547607670413,
+   "saltos_hora_voz_robotica": 0.0
   },
   {
    "umbral": 0.98,
-   "oye_limpio": 0.928,
-   "oye_con_ruido": 0.814,
-   "salta_con_parecidas": 0.020833333333333332,
-   "saltos_hora_gente": 170.05668556185395,
-   "saltos_hora_audio_variado": 157.71923628279973,
-   "saltos_hora_voz_robotica": 204.8841059602649
+   "oye_limpio": 0.672,
+   "oye_con_ruido": 0.541,
+   "salta_con_parecidas": 0.0,
+   "saltos_hora_gente": 0.38474363249288224,
+   "saltos_hora_audio_variado": 0.37396380861363304,
+   "saltos_hora_voz_robotica": 0.0
   },
   {
    "umbral": 0.99,
-   "oye_limpio": 0.926,
-   "oye_con_ruido": 0.81,
-   "salta_con_parecidas": 0.020833333333333332,
-   "saltos_hora_gente": 160.053351117039,
-   "saltos_hora_audio_variado": 147.62221345023164,
-   "saltos_hora_voz_robotica": 186.25827814569536
+   "oye_limpio": 0.64,
+   "oye_con_ruido": 0.507,
+   "salta_con_parecidas": 0.0,
+   "saltos_hora_gente": 0.0,
+   "saltos_hora_audio_variado": 0.18698190430681652,
+   "saltos_hora_voz_robotica": 0.0
   },
   {
    "umbral": 0.995,
-   "oye_limpio": 0.924,
-   "oye_con_ruido": 0.805,
-   "salta_con_parecidas": 0.020833333333333332,
-   "saltos_hora_gente": 149.2805294072383,
-   "saltos_hora_audio_variado": 138.086136330584,
-   "saltos_hora_voz_robotica": 186.25827814569536
+   "oye_limpio": 0.598,
+   "oye_con_ruido": 0.468,
+   "salta_con_parecidas": 0.0,
+   "saltos_hora_gente": 0.0,
+   "saltos_hora_audio_variado": 0.18698190430681652,
+   "saltos_hora_voz_robotica": 0.0
   }
  ],
  "whisper": {
   "base": {
-   "confirma_positivos": 0.9047619047619048,
-   "rechaza_falsos": 0.825,
-   "segundos_por_clip": 0.46960751755723673,
+   "confirma_positivos": 0.9523809523809523,
+   "rechaza_falsos": 0.875,
+   "segundos_por_clip": 0.6149926579114303,
    "ejemplos_positivos": [
-    " El voláxio.",
+    " Eto Auraxia.",
     " Auraxia.",
     " Oye Auraxia.",
+    " Auraxia.",
+    " Auraxia.",
     " Oye Auraxia.",
     " Auraxia.",
-    " Polauraxia.",
-    " Auraxia.",
-    " Menna por Aaxia.",
+    " ¡Gasa que llente! ¡Xame le puedo!",
     " Auraxia.",
     " Auraxia.",
     " Auraxia.",
@@ -109,49 +109,49 @@
    ],
    "ejemplos_falsos": [
     " Auraxia.",
-    " Arancho.",
-    " Alas.",
-    " A toxa.",
-    " Auraxia.",
-    " Ok.",
-    " Maricia.",
-    " El Axia.",
-    " Dorora.",
-    " Y desagrado por costicio.",
-    "",
-    " Amnésia."
+    " Esperante.",
+    " Abbas.",
+    " Potop se.",
+    " Aldóxia.",
+    " Akele.",
+    " Salud.",
+    " Alaxia.",
+    " Aurora.",
+    " ¡Futicia!",
+    " Oye Auraxia.",
+    " Arrasia."
    ]
   },
   "small": {
-   "confirma_positivos": 0.8412698412698413,
-   "rechaza_falsos": 0.85,
-   "segundos_por_clip": 1.19980037328109,
+   "confirma_positivos": 0.8888888888888888,
+   "rechaza_falsos": 0.775,
+   "segundos_por_clip": 1.6172159343089871,
    "ejemplos_positivos": [
-    " El por Axia.",
+    " ¡Esto es Auraxia!",
     " Euraxia.",
     " Oye Auraxia.",
     " Oye Auraxia.",
     " Auraxia.",
-    " Y, por la Auraxia.",
+    " Olauraxia.",
     " Auraxia.",
-    " Mena por Axia.",
+    " Que sea que llente exame, le muerto dos armas.",
     " Auraxia.",
     " Auraxia.",
     " Auraxia.",
-    " Con Auraxia."
+    " ¡Ole Auraxia!"
    ],
    "ejemplos_falsos": [
-    " Aureio.",
+    " Paureio.",
     " Arancha.",
-    " ¡Adiós!",
-    " Patópse.",
+    " Aguas.",
+    " Potopsia.",
     " Auraxia.",
-    " Ok.",
-    " Naricia.",
+    " Acá.",
+    " Darice.",
     " Auraxia.",
-    " Dorara.",
-    " ¡Custicio!",
-    " Oye CD.",
+    " Aurora.",
+    " Cristicia.",
+    " Auraxia.",
     " Amnesia."
    ]
   }
@@ -160,10 +160,10 @@
   "positivos": 36160,
   "parecidas": 13050,
   "cortadas": 3150,
-  "frases": 76623,
+  "frases": 73182,
   "gente real": 100405,
   "ruido y música": 19760,
-  "2000 h de audio": 600000,
+  "2000 h de audio": 5625000,
   "horas_examen_gente": 2.5991333333333335,
   "horas_examen_audio_variado": 10.696222222222223,
   "voces_examen": [
@@ -171,7 +171,7 @@
    "es/es_MX/claude/high/es_MX-claude-high"
   ]
  },
- "minutos": 51.0,
+ "minutos": 98.3,
  "rapido": false,
- "creado": "2026-12-05 04:21"
+ "creado": "2026-12-05 06:38"
 }
