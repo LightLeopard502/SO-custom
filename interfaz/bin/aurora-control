@@ -17,6 +17,8 @@
   aurora-control perfil ahorro|equilibrado|rendimiento
   aurora-control despierto on|off  -> no apagar la pantalla ni suspender hasta que lo quites
   aurora-control movil           -> JSON del panel «Mi móvil» (batería, conexión y sus avisos)
+  aurora-control escritorio carpeta|documento|pegar|editar|mostrar  -> menú «Escritorio» de la barra
+  aurora-control equipo          -> JSON para el menú del logo (tu nombre, tu foto, procesador y gráfica)
   aurora-control movil sonar|enviar|pegar|pantalla|borrar ID|borrar-todo
 """
 import json
@@ -385,6 +387,83 @@ def movil_orden(a):
             llamar(f"{ruta}/notifications/{n}", "org.kde.kdeconnect.device.notifications.notification", "dismiss")
 
 
+# --- Menú del logo: quién eres y qué equipo tienes -------------------------------------------------
+def equipo():
+    import pwd
+    cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "aurora" / "equipo.json"
+    try:
+        d = json.loads(cache.read_text())
+    except (OSError, ValueError):
+        d = {}
+        cpu = ""
+        try:
+            m = re.search(r"model name\s*:\s*(.+)", Path("/proc/cpuinfo").read_text())
+            cpu = m.group(1) if m else ""
+        except OSError:
+            pass
+        cpu = re.sub(r"\(R\)|\(TM\)|CPU|Processor|with Radeon Graphics|\d+-Core|@.*", "", cpu)
+        cpu = re.sub(r"^(AMD|Intel)\s+", "", " ".join(cpu.split())).replace("Core ", "")
+        gpu = ""
+        for linea in sh("lspci", t=3).splitlines():
+            if re.search(r"VGA|3D controller", linea):
+                m = re.search(r"\[((?:GeForce |Radeon )?(?:RTX|GTX|RX|Arc)[^\]]*)\]", linea)
+                if m:
+                    gpu = m.group(1).replace("GeForce ", "").split("/")[0].strip()
+                    break
+        d = {"cpu": cpu.strip(), "gpu": gpu}
+        try:
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            cache.write_text(json.dumps(d, ensure_ascii=False))
+        except OSError:
+            pass
+    nombre = (pwd.getpwuid(os.getuid()).pw_gecos.split(",")[0] or pwd.getpwuid(os.getuid()).pw_name).strip()
+    foto = next((str(f) for f in (Path.home() / ".face.icon", Path.home() / ".face") if f.is_file()), "")
+    d.update(nombre=nombre, foto=foto)
+    return d
+
+
+# --- Menú «Escritorio» de la barra ------------------------------------------------------------------
+def carpeta_escritorio():
+    d = sh("xdg-user-dir", "DESKTOP")
+    return Path(d) if d and Path(d).is_dir() else Path.home() / "Escritorio"
+
+
+def nombre_libre(carpeta, base, ext=""):
+    n, i = f"{base}{ext}", 1
+    while (carpeta / n).exists():
+        i += 1
+        n = f"{base} {i}{ext}"
+    return carpeta / n
+
+
+def escritorio(que):
+    d = carpeta_escritorio()
+    if que == "carpeta":
+        nombre_libre(d, "Carpeta nueva").mkdir(parents=True)
+    elif que == "documento":
+        nombre_libre(d, "Documento nuevo", ".txt").touch()
+    elif que == "pegar":
+        # archivos copiados en Archivos (Ctrl+C) → al escritorio; texto → un .txt
+        lista = sh("wl-paste", "--no-newline", "--type", "text/uri-list", t=3) if shutil.which("wl-paste") else ""
+        rutas = [l.strip()[7:] for l in lista.splitlines() if l.strip().startswith("file://")]
+        if rutas:
+            from urllib.parse import unquote
+            for r in rutas:
+                r = Path(unquote(r))
+                if r.exists():
+                    destino = nombre_libre(d, r.stem, r.suffix) if (d / r.name).exists() else d / r.name
+                    (shutil.copytree if r.is_dir() else shutil.copy2)(r, destino)
+        else:
+            texto = sh("wl-paste", "--no-newline", t=3) if shutil.which("wl-paste") else ""
+            if texto:
+                nombre_libre(d, "Texto pegado", ".txt").write_text(texto)
+    elif que == "editar":
+        sh("gdbus", "call", "--session", "--dest", "org.kde.plasmashell", "--object-path", "/PlasmaShell",
+           "--method", "org.freedesktop.DBus.Properties.Set", "org.kde.PlasmaShell", "editMode", "<true>")
+    elif que == "mostrar":
+        sh(QDBUS, "org.kde.kglobalaccel", "/component/kwin", "invokeShortcut", "Show Desktop")
+
+
 def estado():
     v, m = volumen()
     d = {"vol": v, "mudo": m, "salidas": salidas(), "brillo": brillo(), "red": red(), "bt": bluetooth(),
@@ -447,6 +526,10 @@ def main():
             except (OSError, ValueError):
                 pass
             DESPIERTO.unlink(missing_ok=True)
+    elif orden == "escritorio" and len(a) > 1:
+        escritorio(a[1])
+    elif orden == "equipo":
+        print(json.dumps(equipo(), ensure_ascii=False))
     elif orden == "movil":
         if len(a) > 1:
             movil_orden(a[1:])
