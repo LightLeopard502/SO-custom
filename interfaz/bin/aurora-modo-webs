@@ -1,0 +1,56 @@
+#!/bin/bash
+# aurora-modo-webs — bloquea webs durante el modo examen (lo llama aurora-modo con sudo, sin contraseña).
+#
+#   aurora-modo-webs on youtube.com instagram.com ...   las bloquea (en /etc/hosts y en Chrome)
+#   aurora-modo-webs off                                las vuelve a dejar como estaban
+#
+# Solo acepta nombres de web normales (letras, números, puntos y guiones): nada más se escribe.
+set -u
+[[ $EUID -eq 0 ]] || { echo "aurora-modo-webs: hace falta sudo" >&2; exit 1; }
+HOSTS=/etc/hosts
+INICIO="# >>> aurora-modo (webs bloqueadas durante el examen)"
+FIN="# <<< aurora-modo"
+POLITICAS=(/etc/opt/chrome/policies/managed /etc/chromium/policies/managed /etc/chromium-browser/policies/managed)
+
+quitar() {
+    if grep -qF "$INICIO" "$HOSTS"; then
+        local tmp; tmp="$(mktemp)"
+        sed "/^$INICIO\$/,/^$FIN\$/d" "$HOSTS" >"$tmp" && cat "$tmp" >"$HOSTS"
+        rm -f "$tmp"
+    fi
+    local d
+    for d in "${POLITICAS[@]}"; do rm -f "$d/aurora-modo.json"; done
+    command -v resolvectl >/dev/null && resolvectl flush-caches >/dev/null 2>&1
+    return 0
+}
+
+case "${1:-}" in
+    off) quitar ;;
+    on)
+        shift
+        quitar
+        webs=()
+        for w in "$@"; do
+            w="${w,,}"
+            [[ "$w" =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+$ ]] && webs+=("$w")
+        done
+        [[ ${#webs[@]} -gt 0 ]] || exit 0
+        {
+            echo "$INICIO"
+            for w in "${webs[@]}"; do
+                for n in "$w" "www.$w" "m.$w"; do
+                    printf '0.0.0.0 %s\n::1 %s\n' "$n" "$n"
+                done
+            done
+            echo "$FIN"
+        } >>"$HOSTS"
+        # Chrome hace caso a esto al momento (también con la caché de DNS o el DNS seguro)
+        json="$(printf '"%s",' "${webs[@]}")"
+        for d in "${POLITICAS[@]}"; do
+            [[ -d "$(dirname "$d")" || "$d" == /etc/opt/chrome/* ]] || continue
+            mkdir -p "$d" && printf '{"URLBlocklist": [%s]}\n' "${json%,}" >"$d/aurora-modo.json"
+        done
+        command -v resolvectl >/dev/null && resolvectl flush-caches >/dev/null 2>&1
+        exit 0 ;;
+    *) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

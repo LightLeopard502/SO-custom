@@ -25,6 +25,7 @@ Window {
             { id: "servidores", titulo: "Servidores (VPS)", color: "#5B6CFF", claves: "n8n vps ssh servidor automatizaciones" }
         ], [
             { id: "notificaciones", titulo: "Notificaciones", color: "#FF453A", claves: "avisos no molestar foco" },
+            { id: "modos", titulo: "Modos", color: "#FF9F0A", claves: "examen cine concentracion foco bloquear webs distracciones estudiar" },
             { id: "sonido", titulo: "Sonido", color: "#FF2D78", claves: "volumen altavoces auriculares microfono salida entrada" }
         ], [
             { id: "pantalla", titulo: "Pantalla", color: "#2E8BFF", claves: "resolucion brillo luz nocturna hz frecuencia escala monitor" },

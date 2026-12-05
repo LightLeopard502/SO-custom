@@ -402,7 +402,10 @@ def main_isla():
             elif vista == "progreso":
                 op("quitar-progreso", "Ocultar esta tarea", "cerrar")
             elif vista == "foco":
-                op("quitar-foco", "Ocultar el Foco de la isla", "cerrar")
+                if self._foco.get("nombre", "Foco") != "Foco":      # un modo de Aurora (aurora-modo)
+                    op("terminar-modo", "Terminar el modo " + self._foco["nombre"].lower(), "cerrar")
+                else:
+                    op("quitar-foco", "Ocultar el Foco de la isla", "cerrar")
             else:
                 op("abrir-auraxia", "Preguntar a Auraxia", "auraxia")
                 op("captura", "Hacer una captura", "foto")
@@ -564,6 +567,8 @@ def main_isla():
             if que == "quitar-progreso":
                 self._progreso = {}
                 self.cambio.emit()
+            elif que == "terminar-modo":
+                subprocess.Popen(["aurora-modo", "fin"], start_new_session=True, **nulo)
             elif que == "quitar-foco":
                 self._foco = {}
                 self.cambio.emit()
@@ -659,8 +664,10 @@ def main_isla():
                     self._decidir()
             elif tipo == "foco" and activo("FOCO"):
                 if m.get("estado") == "marcha":
+                    # «nombre» y «color»: los modos examen y concentración (aurora-modo) usan esta misma cuenta atrás
                     self._foco = {"activo": True, "fin": time.time() + float(m.get("quedan", 0)),
-                                  "total": float(m.get("total", 1500))}
+                                  "total": float(m.get("total", 1500)),
+                                  "nombre": str(m.get("nombre") or "Foco"), "color": str(m.get("color") or "#ff9f0a")}
                 else:
                     self._foco = {}
                 self.cambio.emit()

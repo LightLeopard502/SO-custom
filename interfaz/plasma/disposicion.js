@@ -32,6 +32,9 @@ barra.addWidget("org.kde.plasma.appmenu");
 barra.addWidget("org.aurora.finmenu");
 barra.addWidget("org.kde.plasma.panelspacer");
 
+// Modo de Aurora en marcha (cuenta atrás del examen, avisos que esperan): sin modo no ocupa nada
+barra.addWidget("org.aurora.modo");
+
 // Iconos de estado: solo los útiles, monocromos y siempre a la vista (sin la flechita de Linux)
 var bandeja = barra.addWidget("org.kde.plasma.systemtray");
 bandeja.currentConfigGroup = ["General"];

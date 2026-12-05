@@ -314,6 +314,7 @@ rm -f "$HOME/.config/autostart/aurora-isla.desktop"; aurora-isla salir 2>/dev/nu
 rm -f "$HOME/.config/autostart/aurora-apps-inicio.desktop"; aurora-apps salir 2>/dev/null
 rm -f "$HOME/.config/autostart/aurora-whatsapp.desktop"
 rm -f "$HOME/.config/autostart/aurora-atajos.desktop"
+aurora-modo fin 2>/dev/null; rm -f "$HOME/.config/autostart/aurora-modo-restaurar.desktop"; sudo rm -f /etc/sudoers.d/aurora-modo
 rm -f "$HOME/.config/autostart/aurora-lugares.desktop"
 sudo rm -f /etc/apt/apt.conf.d/99-aurora-textos; sudo /usr/local/bin/aurora-textos quitar 2>/dev/null
 sudo rm -f /usr/local/share/kio/servicemenus/aurora-auraxia.desktop
@@ -386,6 +387,8 @@ modulo_interfaz() {
     # «Oye Auraxia»: el detector de su nombre (modelos pequeños, sin internet) y el «tin»
     _aurora_copiar_dir "$AURORA_SRC/oyente" "$AURORA_DST/oyente"
     _aurora_copiar_dir "$AURORA_SRC/captura" "$AURORA_DST/captura"
+    # modos examen, cine y concentración (aurora-modo): el telón del cine y el fondo de la concentración
+    _aurora_copiar_dir "$AURORA_SRC/modos" "$AURORA_DST/modos"
     # estilo común (cristal, colores, interruptores, deslizadores) que usan todas las ventanas de Aurora
     _aurora_copiar_dir "$AURORA_SRC/comun" "$AURORA_DST/comun"
     # letra Sora (títulos y reloj; licencia libre OFL) para todo el sistema
@@ -421,6 +424,15 @@ modulo_interfaz() {
         fi
     fi
     ejecutar sudo install -m 0755 "$AURORA_SRC"/bin/* /usr/local/bin/
+    # Modo examen: bloquear webs necesita tocar /etc/hosts. Solo esa orden (que solo acepta nombres
+    # de web) puede usarse con sudo sin contraseña, y solo por los administradores del PC.
+    if [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
+        ejecutar "crear /etc/sudoers.d/aurora-modo"
+    else
+        printf '%%sudo ALL=(root) NOPASSWD: /usr/local/bin/aurora-modo-webs\n' | sudo tee /etc/sudoers.d/aurora-modo >/dev/null
+        sudo chmod 440 /etc/sudoers.d/aurora-modo
+        sudo visudo -cf /etc/sudoers.d/aurora-modo >/dev/null 2>&1 || { sudo rm -f /etc/sudoers.d/aurora-modo; aviso "Modo examen: no se pudo permitir el bloqueo de webs."; }
+    fi
     # foto de perfil: si es la de serie (el logo de KDE), tus iniciales sobre el degradado de Auraxia
     if [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
         ejecutar "aurora-avatar"
@@ -666,8 +678,10 @@ FIN
     else
         mkdir -p "$HOME/.config/autostart"
         cp "$AURORA_SRC/aplicaciones/aurora-atajos.desktop" "$HOME/.config/autostart/aurora-atajos.desktop"
+        # modos: si el PC se apagó en medio de un examen o del cine, al entrar se deja todo como estaba
+        cp "$AURORA_SRC/aplicaciones/aurora-modo-restaurar.desktop" "$HOME/.config/autostart/aurora-modo-restaurar.desktop"
         if busctl --user status org.kde.kglobalaccel >/dev/null 2>&1; then
-            /usr/local/bin/aurora-atajos >/dev/null 2>&1 && ok "Atajos: Super+D dictado, Super+Mayús+D órdenes por voz, Super+Mayús+A «Oye Auraxia», Super+Mayús+S captura, Super+Ctrl+D mostrar escritorio, Super+W widgets del dock" \
+            /usr/local/bin/aurora-atajos >/dev/null 2>&1 && ok "Atajos: Super+D dictado, Super+Mayús+D órdenes por voz, Super+Mayús+A «Oye Auraxia», Super+Mayús+S captura, Super+Ctrl+D mostrar escritorio, Super+W widgets del dock, Super+M modos" \
                 || aviso "No se pudieron cambiar los atajos ahora; se aplicarán al volver a entrar en la sesión."
         fi
     fi

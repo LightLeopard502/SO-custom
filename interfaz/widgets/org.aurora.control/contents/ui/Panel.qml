@@ -410,6 +410,247 @@ Item {
             }
         }
 
+        // ---------- Modos: examen, cine y concentración (aurora-modo) ----------
+        Teja {
+            id: tejaModos
+            ident: "modos"; columnas: 4
+            color: "transparent"; border.color: "transparent"
+            height: colModos.implicitHeight
+            readonly property var m: panel.d.modos || ({})
+            readonly property var cfg: m.config || ({})
+            readonly property string activo: m.modo || ""
+            property string elegido: ""                        // el que está desplegado
+            readonly property string ver: elegido !== "" ? elegido : ""
+            readonly property var colores: ({ "examen": "#FF9F0A", "cine": "#FF453A", "concentracion": "#30B0FF" })
+            readonly property var nombres: ({ "examen": "Examen", "cine": "Cine", "concentracion": "Concentración" })
+            readonly property var iconos: ({ "examen": "examen", "cine": "cine", "concentracion": "diana" })
+            readonly property var lemas: ({ "examen": "Silencia avisos y bloquea distracciones",
+                                            "cine": "Oscurece alrededor, esconde barra y dock",
+                                            "concentracion": "Solo tus apps, los avisos al final" })
+            // minutos elegidos (se guardan en los ajustes al tocar)
+            property var minutos: ({})
+            function mins(mo) { return minutos[mo] !== undefined ? minutos[mo] : ((cfg[mo] || {}).minutos || 60) }
+            function ponerMins(mo, v) {
+                var c = Object.assign({}, minutos); c[mo] = v; minutos = c
+                panel.accion("modo", "poner " + mo + ".minutos " + v)
+            }
+            property bool sinSalida: false
+            Connections { target: panel; function onDatosChanged() { tejaModos.sinSalida = !!((tejaModos.cfg.examen || {}).sinSalida) } }
+            function horaFin(m) { var d = new Date(Date.now() + m * 60000); return d.getHours() + ":" + ("0" + d.getMinutes()).slice(-2) }
+            function duracion(s) {
+                var h = Math.floor(s / 3600), mi = Math.floor(s % 3600 / 60), se = s % 60
+                return (h > 0 ? h + ":" + ("0" + mi).slice(-2) : mi) + ":" + ("0" + se).slice(-2)
+            }
+            property int quedan: 0
+            Timer { interval: 1000; repeat: true; triggeredOnStart: true
+                running: tejaModos.activo !== "" && (tejaModos.m.fin || 0) > 0 && panel.visible
+                onTriggered: tejaModos.quedan = Math.max(0, Math.round((tejaModos.m.fin || 0) - Date.now() / 1000)) }
+            onActivoChanged: if (activo !== "") elegido = activo
+
+            component Pastilla: Rectangle {
+                property string texto
+                property bool marcada: false
+                signal tocar()
+                height: 30; radius: 15; width: etP.implicitWidth + 20
+                color: marcada ? panel.acento : panel.cApagado
+                Behavior on color { ColorAnimation { duration: 150 } }
+                Text { id: etP; anchors.centerIn: parent; text: parent.texto; color: parent.marcada ? "white" : panel.cTexto
+                       font.family: "Inter"; font.pixelSize: 12; font.weight: Font.DemiBold }
+                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: parent.tocar() }
+            }
+            component FilaApps: Row {
+                property var apps: []
+                spacing: 6
+                Repeater {
+                    model: parent.apps.slice(0, 6)
+                    Image { required property var modelData
+                        width: 26; height: 26; source: modelData.icono ? "file://" + modelData.icono : ""
+                        sourceSize: Qt.size(52, 52); smooth: true; mipmap: true; asynchronous: true }
+                }
+            }
+
+            Column {
+                id: colModos
+                width: parent.width; spacing: 8
+                Item {
+                    width: parent.width; height: 16
+                    Text { x: 4; text: "Modos"; color: panel.cTexto; font.family: "Inter"; font.pixelSize: 12; font.weight: Font.DemiBold
+                           anchors.verticalCenter: parent.verticalCenter }
+                    Text { anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter
+                           text: "Super + M"; color: panel.cSuave; font.family: "Inter"; font.pixelSize: 11 }
+                }
+                Row {
+                    spacing: panel.g
+                    Repeater {
+                        model: ["examen", "cine", "concentracion"]
+                        Rectangle {
+                            id: tm
+                            required property string modelData
+                            readonly property bool marcado: tejaModos.elegido === modelData || tejaModos.activo === modelData
+                            readonly property color col: tejaModos.colores[modelData]
+                            width: (panel.ancho - 2 * panel.g) / 3; height: 78; radius: 16
+                            color: panel.cTeja
+                            border.width: marcado ? 1.5 : 1
+                            border.color: marcado ? col : panel.cBordeTeja
+                            scale: zt.pressed ? 0.96 : 1
+                            Behavior on scale { NumberAnimation { duration: 110 } }
+                            Column {
+                                anchors.centerIn: parent; spacing: 7
+                                Rectangle {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    width: 34; height: 34; radius: 17
+                                    color: tm.marcado ? tm.col : panel.cApagado
+                                    Behavior on color { ColorAnimation { duration: 160 } }
+                                    Icono { anchors.centerIn: parent; nombre: tejaModos.iconos[tm.modelData]; blanco: tm.marcado || panel.oscuro }
+                                }
+                                Text { anchors.horizontalCenter: parent.horizontalCenter; text: tejaModos.nombres[tm.modelData]
+                                       color: panel.cTexto; font.family: "Inter"; font.pixelSize: 12; font.weight: Font.DemiBold }
+                            }
+                            MouseArea { id: zt; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                onClicked: tejaModos.elegido = (tejaModos.elegido === tm.modelData && tejaModos.activo !== tm.modelData) ? "" : tm.modelData }
+                        }
+                    }
+                }
+                // tarjeta desplegada del modo elegido
+                Rectangle {
+                    id: tarjetaModo
+                    visible: tejaModos.ver !== ""
+                    readonly property string mo: tejaModos.ver
+                    readonly property bool enMarcha: tejaModos.activo === mo
+                    readonly property color col: tejaModos.colores[mo] || panel.acento
+                    width: parent.width; height: dentroM.implicitHeight + 28; radius: 18
+                    color: panel.cTeja; border.color: panel.cBordeTeja
+                    Column {
+                        id: dentroM
+                        x: 14; y: 14; width: parent.width - 28; spacing: 0
+                        Row {
+                            spacing: 10
+                            Rectangle { width: 30; height: 30; radius: 15; color: tarjetaModo.col; anchors.verticalCenter: parent.verticalCenter
+                                Icono { anchors.centerIn: parent; width: 16; height: 16; nombre: tejaModos.iconos[tarjetaModo.mo] || "luna"; blanco: true } }
+                            Column {
+                                anchors.verticalCenter: parent.verticalCenter
+                                Text { text: "Modo " + (tejaModos.nombres[tarjetaModo.mo] || "").toLowerCase(); color: panel.cTexto
+                                       font.family: "Sora"; font.pixelSize: 14; font.weight: Font.DemiBold }
+                                Text { text: tarjetaModo.enMarcha ? (tejaModos.m.fin ? "En marcha · quedan " + tejaModos.duracion(tejaModos.quedan) : "En marcha")
+                                                                  : (tejaModos.lemas[tarjetaModo.mo] || "")
+                                       color: panel.cSuave; font.family: "Inter"; font.pixelSize: 11 }
+                            }
+                        }
+                        // --- duración (examen y concentración)
+                        Item { width: 1; height: 14; visible: dur.visible }
+                        Text { id: tDur; visible: dur.visible; text: "¿Cuánto dura?"; color: panel.cSuave
+                               font.family: "Inter"; font.pixelSize: 11; font.weight: Font.DemiBold }
+                        Item { width: 1; height: 7; visible: dur.visible }
+                        Flow {
+                            id: dur
+                            visible: !tarjetaModo.enMarcha && tarjetaModo.mo !== "cine"
+                            width: parent.width; spacing: 6
+                            readonly property var opciones: tarjetaModo.mo === "examen" ? [[30, "30 min"], [60, "1 h"], [90, "1 h 30"], [120, "2 h"]]
+                                                                                        : [[25, "25 min"], [45, "45 min"], [60, "1 h"], [120, "2 h"]]
+                            readonly property bool otro: { var v = tejaModos.mins(tarjetaModo.mo); for (var i = 0; i < opciones.length; i++) if (opciones[i][0] === v) return false; return true }
+                            Repeater {
+                                model: dur.opciones
+                                Pastilla { required property var modelData
+                                    texto: modelData[1]; marcada: tejaModos.mins(tarjetaModo.mo) === modelData[0]
+                                    onTocar: tejaModos.ponerMins(tarjetaModo.mo, modelData[0]) }
+                            }
+                            Pastilla { texto: dur.otro ? tejaModos.mins(tarjetaModo.mo) + " min" : "Otro…"; marcada: dur.otro
+                                onTocar: { var v = tejaModos.mins(tarjetaModo.mo); tejaModos.ponerMins(tarjetaModo.mo, dur.otro ? (v >= 240 ? 15 : v + 15) : 15) } }
+                        }
+                        // --- qué se bloquea / qué se permite
+                        Item { width: 1; height: 14; visible: filaApps.visible }
+                        Item {
+                            width: parent.width; height: 14; visible: filaApps.visible
+                            Text { text: tarjetaModo.mo === "examen" ? "Se bloquea" : "Apps permitidas"; color: panel.cSuave
+                                   font.family: "Inter"; font.pixelSize: 11; font.weight: Font.DemiBold }
+                            Text { anchors.right: parent.right; text: "Cambiar"; color: panel.acento
+                                   font.family: "Inter"; font.pixelSize: 11; font.weight: Font.DemiBold
+                                   MouseArea { anchors.fill: parent; anchors.margins: -6; cursorShape: Qt.PointingHandCursor
+                                       onClicked: panel.accion("abrir", "aurora-ajustes modos") } }
+                        }
+                        Item { width: 1; height: 7; visible: filaApps.visible }
+                        Row {
+                            id: filaApps
+                            visible: !tarjetaModo.enMarcha && tarjetaModo.mo !== "cine"
+                            spacing: 8
+                            FilaApps { anchors.verticalCenter: parent.verticalCenter
+                                apps: tejaModos.m[tarjetaModo.mo + "Apps"] || [] }
+                            Rectangle { visible: webs.visible; width: 1; height: 20; color: panel.cBordeTeja; anchors.verticalCenter: parent.verticalCenter }
+                            Icono { visible: webs.visible; nombre: "globo"; width: 15; height: 15; opacity: 0.6; anchors.verticalCenter: parent.verticalCenter }
+                            Text {
+                                id: webs
+                                readonly property var lista: (tejaModos.cfg.examen || {}).webs || []
+                                visible: tarjetaModo.mo === "examen" && lista.length > 0
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Math.max(60, dentroM.width - x - 2)
+                                text: lista.map(function (w) { var n = w.split(".")[0]; return n === "youtube" ? "YouTube" : n === "tiktok" ? "TikTok" : n.charAt(0).toUpperCase() + n.slice(1) }).join(", ")
+                                wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
+                                color: panel.cSuave; font.family: "Inter"; font.pixelSize: 11
+                            }
+                        }
+                        // --- examen: sin salida
+                        Item { width: 1; height: 14; visible: filaSalida.visible }
+                        Item {
+                            id: filaSalida
+                            visible: tarjetaModo.mo === "examen" && !tarjetaModo.enMarcha
+                            width: parent.width; height: 30
+                            Column {
+                                anchors.verticalCenter: parent.verticalCenter
+                                Text { text: "No se puede quitar antes de tiempo"; color: panel.cTexto; font.family: "Inter"; font.pixelSize: 12 }
+                                Text { text: "Solo con tu contraseña"; color: panel.cSuave; font.family: "Inter"; font.pixelSize: 11 }
+                            }
+                            Rectangle {
+                                anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                                width: 38; height: 23; radius: 11.5
+                                color: tejaModos.sinSalida ? panel.acento : (panel.oscuro ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(0.47, 0.47, 0.55, 0.32))
+                                Behavior on color { ColorAnimation { duration: 150 } }
+                                Rectangle { width: 19; height: 19; radius: 9.5; y: 2; color: "white"
+                                    x: tejaModos.sinSalida ? parent.width - width - 2 : 2
+                                    Behavior on x { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } } }
+                                MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor
+                                    onClicked: { tejaModos.sinSalida = !tejaModos.sinSalida
+                                                 panel.accion("modo", "poner examen.sinSalida " + (tejaModos.sinSalida ? "1" : "0")) } }
+                            }
+                        }
+                        // --- cine: lo que hace
+                        Item { width: 1; height: 10; visible: tarjetaModo.mo === "cine" && !tarjetaModo.enMarcha }
+                        Text {
+                            visible: tarjetaModo.mo === "cine" && !tarjetaModo.enMarcha
+                            width: parent.width; wrapMode: Text.WordWrap; lineHeight: 1.2
+                            text: "Pantalla más cálida y con menos brillo, nada de avisos. Lleva el ratón arriba o abajo para ver la barra y el dock."
+                            color: panel.cSuave; font.family: "Inter"; font.pixelSize: 11
+                        }
+                        // --- botón
+                        Item { width: 1; height: 14 }
+                        Rectangle {
+                            width: parent.width; height: 38; radius: 19
+                            color: tarjetaModo.enMarcha ? panel.cApagado : tarjetaModo.col
+                            scale: zb.pressed ? 0.97 : 1
+                            Behavior on scale { NumberAnimation { duration: 110 } }
+                            Text {
+                                anchors.centerIn: parent
+                                color: tarjetaModo.enMarcha ? panel.cTexto : "white"
+                                font.family: "Inter"; font.pixelSize: 13; font.weight: Font.DemiBold
+                                text: {
+                                    var mo = tarjetaModo.mo
+                                    if (tarjetaModo.enMarcha)
+                                        return (mo === "examen" && tejaModos.m.sinSalida) ? "Terminar (pide tu contraseña)" : "Terminar"
+                                    if (mo === "cine") return "Empezar cine"
+                                    return "Empezar " + (mo === "examen" ? "examen" : "concentración") + " · hasta las " + tejaModos.horaFin(tejaModos.mins(mo))
+                                }
+                            }
+                            MouseArea { id: zb; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    var mo = tarjetaModo.mo
+                                    if (tarjetaModo.enMarcha) panel.accion("modo", "fin")
+                                    else panel.accion("modo", mo === "cine" ? "cine" : mo + " " + tejaModos.mins(mo))
+                                } }
+                        }
+                    }
+                }
+            }
+        }
+
         Teja {
             ident: "brillo"; columnas: 4; height: 62
             visible: panel.visible_("brillo") && (panel.editando || (panel.d.brillo !== undefined && panel.d.brillo >= 0))
