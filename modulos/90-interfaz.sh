@@ -379,6 +379,7 @@ modulo_interfaz() {
     _aurora_copiar_dir "$AURORA_SRC/auraxia" "$AURORA_DST/auraxia"
     _aurora_copiar_dir "$AURORA_SRC/isla" "$AURORA_DST/isla"
     _aurora_copiar_dir "$AURORA_SRC/movil" "$AURORA_DST/movil"
+    _aurora_copiar_dir "$AURORA_SRC/contrasenas" "$AURORA_DST/contrasenas"
     _aurora_copiar_dir "$AURORA_SRC/apps" "$AURORA_DST/apps"
     _aurora_copiar_dir "$AURORA_SRC/aspecto" "$AURORA_DST/aspecto"
     _aurora_copiar_dir "$AURORA_SRC/ajustes" "$AURORA_DST/ajustes"
@@ -669,6 +670,14 @@ FIN
                 || aviso "No se pudieron cambiar los atajos ahora; se aplicarán al volver a entrar en la sesión."
         fi
     fi
+    # Contraseñas: KeePassXC queda como motor escondido (bandeja, sin preguntas) y Chrome lo encuentra
+    if [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
+        ejecutar "aurora-contrasenas preparar"
+    else
+        python3 "$AURORA_SRC/contrasenas/contrasenas.py" preparar >/dev/null 2>&1 \
+            && ok "Contraseñas: lista (ábrela desde el dock y crea tu contraseña maestra)" \
+            || aviso "No se pudo preparar Contraseñas para Chrome"
+    fi
     # Portapapeles con historial (Super+V, como en Windows)
     _kw --file kglobalshortcutsrc --group plasmashell --key "show-on-mouse-pos" "Meta+V,Meta+V,Mostrar elementos del portapapeles en la posición del ratón"
     _kw --file klipperrc --group General --key MaxClipItems 50
@@ -710,6 +719,7 @@ FIN
         "music|com.spotify.Client.desktop spotify.desktop vlc.desktop org.kde.elisa.desktop"
         "game|steam.desktop"
         "settings|aurora-ajustes.desktop systemsettings.desktop"
+        "contrasenas|aurora-contrasenas.desktop"
         "down|aurora-descargas.desktop"
         "trash|aurora-papelera.desktop"
     )
