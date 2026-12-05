@@ -691,13 +691,14 @@ def _icono_clima(codigo):
     return "lluvia"
 
 
-def proximos_eventos(ics, horas=26):
-    """Eventos (también los que se repiten) que empiezan en las próximas «horas»."""
+def proximos_eventos(ics, horas=26, desde=None):
+    """Eventos (también los que se repiten) que empiezan en las próximas «horas» (desde ahora o
+    desde «desde», para ver un mes entero en el calendario de la barra)."""
     from icalendar import Calendar
     from dateutil.rrule import rrulestr
 
     cal = Calendar.from_ical(ics)
-    ahora = datetime.now(timezone.utc)
+    ahora = desde.astimezone(timezone.utc) + timedelta(minutes=10) if desde else datetime.now(timezone.utc)
     hasta = ahora + timedelta(hours=horas)
     salida = []
     cambios = {}

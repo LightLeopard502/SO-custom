@@ -1301,6 +1301,10 @@ def main():
             pass
         enviar({"tipo": "menu", "fin": fin})
         return 0
+    if a and a[0] == "eventos":
+        # el calendario de la barra (widget org.aurora.reloj): eventos del mes en JSON
+        import calendario
+        return calendario.main(a[1:])
     if a and a[0] == "movil" and len(a) > 1:
         # Super+Mayús+V: aurora-isla movil pegar (pega lo último que copiaste en el móvil)
         return 0 if enviar({"tipo": "movil", "que": a[1]}) else 1
