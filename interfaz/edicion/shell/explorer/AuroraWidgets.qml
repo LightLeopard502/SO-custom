@@ -88,7 +88,8 @@ Item {
     ]
     // piezas de la barra y del dock: no se ponen en el escritorio
     readonly property var internos: ["org.aurora.appactiva", "org.aurora.boton", "org.aurora.finmenu", "org.aurora.separador",
-        "org.aurora.dock", "org.aurora.menu", "org.aurora.control", "org.kde.plasma.panelspacer", "org.kde.plasma.marginsseparator",
+        "org.aurora.dock", "org.aurora.menu", "org.aurora.control", "org.aurora.avisos", "org.aurora.energia",
+        "org.aurora.mimovil", "org.aurora.reloj", "org.kde.plasma.panelspacer", "org.kde.plasma.marginsseparator",
         "org.kde.plasma.appmenu", "org.kde.plasma.systemtray", "org.kde.plasma.icontasks", "org.kde.plasma.taskmanager",
         "org.kde.plasma.windowlist", "org.kde.plasma.pager", "org.kde.plasma.showdesktop", "org.kde.plasma.kickoff",
         "org.kde.plasma.kicker", "org.kde.plasma.kickerdash", "org.kde.plasma.showActivityManager", "org.kde.plasma.minimizeall",

@@ -366,7 +366,7 @@ modulo_interfaz() {
                  python3-pyqt6 python3-venv kdialog libnotify-bin xdg-utils git fonts-noto-color-emoji \
                  python3-pyqt6.qtqml python3-pyqt6.qtquick qml6-module-org-kde-layershell \
                  qml6-module-qtquick-shapes playerctl pulseaudio-utils xdg-user-dirs \
-                 pipewire-bin upower wl-clipboard python3-icalendar python3-dateutil \
+                 pipewire-bin upower wl-clipboard python3-icalendar python3-dateutil python3-jeepney \
                  python3-pil python3-numpy dbus-bin qml6-module-qtcore qml6-module-qtquick-effects \
                  ydotool tesseract-ocr tesseract-ocr-spa tesseract-ocr-eng \
                  python3-pyqt6.qtsvg qml6-module-qtquick-controls qml6-module-qtquick-dialogs \
