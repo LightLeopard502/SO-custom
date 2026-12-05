@@ -381,6 +381,7 @@ modulo_interfaz() {
     _aurora_copiar_dir "$AURORA_SRC/auraxia" "$AURORA_DST/auraxia"
     _aurora_copiar_dir "$AURORA_SRC/isla" "$AURORA_DST/isla"
     _aurora_copiar_dir "$AURORA_SRC/movil" "$AURORA_DST/movil"
+    _aurora_copiar_dir "$AURORA_SRC/contrasenas" "$AURORA_DST/contrasenas"
     _aurora_copiar_dir "$AURORA_SRC/apps" "$AURORA_DST/apps"
     _aurora_copiar_dir "$AURORA_SRC/aspecto" "$AURORA_DST/aspecto"
     _aurora_copiar_dir "$AURORA_SRC/ajustes" "$AURORA_DST/ajustes"
@@ -674,6 +675,7 @@ FIN
     _kw --file kglobalshortcutsrc --group kwin --key "Show Desktop" "Meta+Ctrl+D,Meta+D,Mostrar el escritorio"
     _kw --file kglobalshortcutsrc --group services --group aurora-dictado.desktop --key _launch "Meta+D"
     _kw --file kglobalshortcutsrc --group services --group aurora-ordenes.desktop --key _launch "Meta+Shift+D"
+    _kw --file kglobalshortcutsrc --group services --group aurora-pegar-movil.desktop --key _launch "Meta+Shift+V"
     _kw --file kglobalshortcutsrc --group services --group aurora-oyente-alternar.desktop --key _launch "Meta+Shift+A"
     _kw --file kglobalshortcutsrc --group services --group aurora-traducir.desktop --key _launch "Meta+T"
     _kw --file kglobalshortcutsrc --group services --group aurora-subtitulos.desktop --key _launch "Meta+Shift+T"
@@ -692,6 +694,14 @@ FIN
             /usr/local/bin/aurora-atajos >/dev/null 2>&1 && ok "Atajos: Super+D dictado, Super+Mayús+D órdenes por voz, Super+Mayús+A «Oye Auraxia», Super+Mayús+S captura, Super+Ctrl+D mostrar escritorio, Super+W widgets del dock, Super+M modos, Super+T traducir, Super+Mayús+T subtítulos" \
                 || aviso "No se pudieron cambiar los atajos ahora; se aplicarán al volver a entrar en la sesión."
         fi
+    fi
+    # Contraseñas: KeePassXC queda como motor escondido (bandeja, sin preguntas) y Chrome lo encuentra
+    if [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
+        ejecutar "aurora-contrasenas preparar"
+    else
+        python3 "$AURORA_SRC/contrasenas/contrasenas.py" preparar >/dev/null 2>&1 \
+            && ok "Contraseñas: lista (ábrela desde el dock y crea tu contraseña maestra)" \
+            || aviso "No se pudo preparar Contraseñas para Chrome"
     fi
     # Portapapeles con historial (Super+V, como en Windows)
     _kw --file kglobalshortcutsrc --group plasmashell --key "show-on-mouse-pos" "Meta+V,Meta+V,Mostrar elementos del portapapeles en la posición del ratón"
@@ -734,6 +744,7 @@ FIN
         "music|com.spotify.Client.desktop spotify.desktop vlc.desktop org.kde.elisa.desktop"
         "game|steam.desktop"
         "settings|aurora-ajustes.desktop systemsettings.desktop"
+        "contrasenas|aurora-contrasenas.desktop"
         "down|aurora-descargas.desktop"
         "trash|aurora-papelera.desktop"
     )

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Contraseñas de Aurora (ver: aurora-contrasenas ayuda). Siempre como ventana normal.
+unset QT_WAYLAND_SHELL_INTEGRATION
+exec /usr/bin/python3 /usr/local/share/aurora/contrasenas/contrasenas.py "$@"

@@ -73,6 +73,29 @@ modulo_apps() {
         saltado "Dropbox"
     fi
 
+    # --- Contraseñas (la app es de la interfaz: aurora-contrasenas) ---
+    # Cifrado: pykeepass (archivo KDBX de KeePass, solo en tu PC). Rellenar en Chrome: KeePassXC
+    # (libre y auditado) con su extensión oficial, que se instala sola por política de Chrome.
+    instalar_apt keepassxc python3-argon2 python3-lxml
+    if ! python3 -c "import pykeepass" 2>/dev/null; then
+        instalar_apt python3-pykeepass || true
+        if ! python3 -c "import pykeepass" 2>/dev/null && [[ "${MODO_SIMULAR:-0}" == "0" ]]; then
+            pip3 install --user --break-system-packages -q pykeepass || aviso "No se pudo instalar pykeepass (Contraseñas no abrirá)"
+        fi
+    fi
+    if [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
+        ejecutar "crear /etc/opt/chrome/policies/managed/aurora-contrasenas.json"
+    else
+        sudo install -d -m 0755 /etc/opt/chrome/policies/managed
+        # extensión KeePassXC-Browser (id oficial de la Chrome Web Store) y sin el guardado de
+        # contraseñas de Chrome, para que no pregunten los dos a la vez
+        printf '%s\n' '{' \
+            '  "ExtensionInstallForcelist": ["oboonakemofpalcgghocfoadofidjkkk;https://clients2.google.com/service/update2/crx"],' \
+            '  "PasswordManagerEnabled": false' '}' \
+            | sudo tee /etc/opt/chrome/policies/managed/aurora-contrasenas.json >/dev/null
+        ok "Contraseñas: extensión de Chrome lista (se activa al abrir Chrome)"
+    fi
+
     # --- Steam ---
     if paquete_instalado steam-installer || paquete_instalado steam-launcher || existe_comando steam; then
         ok "Steam ya instalado"

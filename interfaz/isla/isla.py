@@ -81,7 +81,7 @@ def leer_conf_defecto():
     return {"MOSTRAR_SIEMPRE": "1", "MUSICA": "1", "VOLUMEN": "1", "DESCARGAS": "1",
             "SERVIDORES": "1", "IA": "1", "WHATSAPP": "1", "LLAMADAS": "1", "PRIVACIDAD": "1",
             "TAREAS": "1", "GPU": "1", "FOCO": "1", "BATERIA": "1", "BLUETOOTH": "1",
-            "CAPTURAS": "1", "PORTAPAPELES": "1", "CLIMA": "1", "RESUMEN": "1", "RESUMEN_NOCHE": "0", "RESUMEN_FRASE": "1", "ONDAS": "1", "CIUDAD": "", "REPRODUCTORES": "spotify",
+            "CAPTURAS": "1", "PORTAPAPELES": "1", "SMS": "1", "CLIMA": "1", "RESUMEN": "1", "RESUMEN_NOCHE": "0", "RESUMEN_FRASE": "1", "ONDAS": "1", "CIUDAD": "", "REPRODUCTORES": "spotify",
             "CIUDADES": "Nueva York=America/New_York,Tokio=Asia/Tokyo", "CALENDARIO_URL": ""}
 
 
@@ -263,6 +263,8 @@ def main_isla():
             self._nivel = {}              # volumen o brillo cambiado desde el Centro de control
             self.nivel_hasta = 0          # mientras tanto, el indicador de arriba a la derecha no sale
             self._confirmar = {}          # «¿Apago el ordenador?» de una orden por voz (hasta que respondas)
+            self._movil = {}              # tu móvil (puente_movil.py): llamada, SMS, código, copiado
+            self.manejadores = {}         # tipo de mensaje -> función (los añaden módulos como puente_movil)
             self._resumen = {}            # resumen del día (resumen.py): tiempo, calendario, tareas, frase
             self.resumen_mini_hasta = 0   # después se queda pequeño en la isla un rato
             self.pedir_resumen = None
@@ -321,6 +323,10 @@ def main_isla():
         @pyqtProperty("QVariantMap", notify=cambio)
         def llamada(self):
             return self._llamada
+
+        @pyqtProperty("QVariantMap", notify=cambio)
+        def movil(self):
+            return self._movil
 
         @pyqtProperty("QVariantMap", notify=cambio)
         def foco(self):
@@ -493,6 +499,8 @@ def main_isla():
             # > Foco > música > reposo
             if self._confirmar.get("id") and time.time() < self._confirmar.get("hasta", 0):
                 nuevo = "ordenConfirmar"         # una pregunta de seguridad gana a todo
+            elif self._movil.get("llamada"):
+                nuevo = "movilLlamada"           # te están llamando al móvil
             elif self.temporal:
                 nuevo = self.temporal
             elif self._orden.get("estado") in ("escuchando", "pensando", "trabajando"):
@@ -534,6 +542,9 @@ def main_isla():
         @pyqtSlot(str)
         def accion(self, que):
             nulo = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+            if que.startswith("movil:") and "movil" in self.manejadores:
+                self.manejadores["movil"]({"que": que[6:]})       # botones de llamada, SMS, código...
+                return
             if que == "silencio":
                 subprocess.Popen(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "toggle"], **nulo)
                 return
@@ -738,6 +749,8 @@ def main_isla():
                 if abs(fin - self._menu_fin) > 0.0005:
                     self._menu_fin = fin
                     self.cambio.emit()
+            elif tipo in self.manejadores:  # p. ej. «movil» (puente_movil.py): aurora-isla movil pegar
+                self.manejadores[tipo](m)
             elif tipo == "accion":     # lo usa el Centro de control (aurora-control): no molestar, etc.
                 self.accion(str(m.get("que", "")))
             elif tipo == "aviso":
@@ -1220,6 +1233,7 @@ AYUDA = """Isla dinámica de Aurora
   aurora-isla progreso TEXTO [%]   muestra una tarea larga (p. ej. desde tus scripts)
   aurora-isla progreso fin [TEXTO] la quita (y enseña TEXTO como «listo»)
   aurora-isla foco SEG TOTAL | fin temporizador Foco (lo usa el widget Foco)
+  aurora-isla movil pegar          pega lo último que copiaste en el móvil (Super+Mayús+V)
   aurora-isla ajustes              elige qué enseña la isla (ventana sencilla)
   aurora-isla calendario           conecta tu Google Calendar (avisos 5 min antes)
   aurora-isla resumen [noche]      enseña ahora el resumen del día (o el repaso de mañana)
@@ -1278,6 +1292,9 @@ def main():
             pass
         enviar({"tipo": "menu", "fin": fin})
         return 0
+    if a and a[0] == "movil" and len(a) > 1:
+        # Super+Mayús+V: aurora-isla movil pegar (pega lo último que copiaste en el móvil)
+        return 0 if enviar({"tipo": "movil", "que": a[1]}) else 1
     if a and a[0] == "resumen":
         return 0 if enviar({"tipo": "resumen", "noche": len(a) > 1 and a[1] == "noche"}) else 1
     if a and a[0] == "accion" and len(a) > 1:

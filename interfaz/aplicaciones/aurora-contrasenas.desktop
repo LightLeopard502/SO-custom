@@ -1,0 +1,21 @@
+[Desktop Entry]
+Type=Application
+Name=Contraseñas
+GenericName=Gestor de contraseñas
+Comment=Tus contraseñas cifradas en este PC: copiar, generar y rellenar en Chrome
+Exec=aurora-contrasenas
+Icon=aurora-contrasenas
+Terminal=false
+Categories=Utility;Security;
+Keywords=contraseña;contraseñas;password;claves;llaves;keepass;keepassxc;2fa;codigo;generador;seguridad;
+StartupNotify=true
+StartupWMClass=aurora-contrasenas
+Actions=generar;bloquear;
+
+[Desktop Action generar]
+Name=Generar una contraseña
+Exec=sh -c 'aurora-contrasenas generar 20 | tr -d "\\n" | wl-copy 2>/dev/null || aurora-contrasenas generar 20 | xclip -selection clipboard'
+
+[Desktop Action bloquear]
+Name=Bloquear
+Exec=aurora-contrasenas bloquear

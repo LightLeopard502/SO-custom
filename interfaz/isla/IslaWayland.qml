@@ -13,6 +13,8 @@ Window {
     LayerShell.Window.layer: LayerShell.Window.LayerOverlay
     LayerShell.Window.anchors: LayerShell.Window.AnchorTop
     LayerShell.Window.exclusionZone: -1
-    LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityNone
+    // sin teclado (no roba el foco a tus ventanas), salvo para contestar un SMS del móvil
+    LayerShell.Window.keyboardInteractivity: (isla.estado === "movilSms" && isla.movil.puedeResponder)
+        ? LayerShell.Window.KeyboardInteractivityOnDemand : LayerShell.Window.KeyboardInteractivityNone
     Isla { anchors.fill: parent }
 }
