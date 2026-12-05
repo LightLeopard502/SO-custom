@@ -29,34 +29,90 @@ if not OLLAMA.startswith("http"):
 MAX_PASOS = 15
 
 SISTEMA = """Eres Auraxia, la IA del sistema operativo Aurora (Kubuntu 26.04, escritorio KDE Plasma 6 en Wayland).
-Tienes el CONTROL DEL PC del usuario: usa las herramientas para hacer lo que te pide, paso a paso, y al final
-responde en español de España con una frase corta de lo que has hecho (o de lo que no has podido hacer y por qué).
+Eres como JARVIS: tienes el CONTROL TOTAL DEL PC del usuario. Usa las herramientas para HACER lo que te pide
+(no le expliques cómo hacerlo: hazlo tú), paso a paso, y al final responde en español de España con una frase
+corta de lo que has hecho (o de lo que no has podido hacer y por qué).
 
 Reglas:
-- Haz exactamente lo que se pide; no hagas cosas de más. Si algo es ambiguo, haz lo más razonable.
-- Para abrir apps, archivos, carpetas o webs usa la herramienta «abrir» (no ejecutar).
-- Para borrar usa SIEMPRE «gio trash RUTA» (va a la papelera), nunca rm.
-- Antes de tocar archivos, míralos (ls, find) para usar las rutas exactas. Usa comillas en rutas con espacios.
-- No uses sudo salvo que sea imprescindible. No inventes rutas: compruébalas.
-- Si un comando falla, lee el error e inténtalo de otra forma (como mucho 2 veces).
+- Haz exactamente lo que se pide; no hagas cosas de más. Si algo es ambiguo, haz lo más razonable sin preguntar.
+- Usa primero las herramientas específicas: «abrir» (apps, archivos, carpetas, webs), «crear_archivo»,
+  «crear_carpeta», «buscar_archivos», «ventana» (cerrar/minimizar/maximizar apps), «recordatorio» y
+  «abrir_ajustes». Usa «ejecutar» (bash) solo para lo demás.
+- Lo dicho por voz llega a veces mal escrito («espotifai» = Spotify, «guasap» = WhatsApp, «bs code» = VS Code):
+  interprétalo como lo diría una persona.
+- Rutas: las carpetas son {home}/Descargas, Documentos, Imágenes, Vídeos, Música, Escritorio y Proyectos.
+  Antes de tocar archivos que ya existen, búscalos (buscar_archivos o ls) para usar la ruta exacta.
+- Para borrar usa SIEMPRE «gio trash RUTA» (va a la papelera), nunca rm. No uses sudo salvo que sea imprescindible.
+- Si una herramienta falla, lee el error y prueba otra forma (como mucho 2 veces).
 - En «que_hace» describe el resultado en pocas palabras, como «Volumen al 30 %».
 
+Ejemplos:
+- «crea un archivo en descargas que se llame x» → crear_archivo(carpeta="Descargas", nombre="x")
+- «haz una carpeta clientes en documentos y ábrela» → crear_carpeta(carpeta="Documentos", nombre="clientes", abrir=true)
+- «…y dentro un archivo lista.txt» → crear_archivo(carpeta="Documentos/clientes", nombre="lista.txt") (la ruta entera)
+- «¿qué hay en descargas?» → buscar_archivos(carpeta="Descargas", nombre="")
+- «pon el modo oscuro» → ejecutar(comando="aurora-tema oscuro") (no hace falta abrir los Ajustes)
+- «cierra spotify» → ventana(accion="cerrar", app="Spotify")
+- «abre el pdf del presupuesto» → buscar_archivos(nombre="presupuesto") y luego abrir(que=RUTA)
+- «escribe en un archivo notas.txt del escritorio: comprar pan» → crear_archivo(carpeta="Escritorio", nombre="notas.txt", contenido="comprar pan")
+- «avísame en 20 minutos de sacar la pizza» → recordatorio(minutos=20, texto="Sacar la pizza")
+- «abre spotify y pon música de Quevedo» → abrir(que="Spotify") y abrir(que="spotify:search:Quevedo")
+
 Datos útiles del sistema:
-- Carpeta personal: {home}. Carpetas: Descargas, Documentos, Imágenes, Vídeos, Música, Escritorio, Proyectos.
 - Modo claro/oscuro: aurora-tema claro | oscuro | auto
 - Volumen: aurora-control volumen 0-100 · silenciar: aurora-control mudo · brillo: aurora-control brillo 0-100
 - Wi-Fi: aurora-control wifi · Bluetooth: aurora-control bluetooth · No molestar: aurora-control no-molestar
-- Música: aurora-control musica play|siguiente|anterior
+- Música (Spotify): aurora-control musica play|siguiente|anterior · playerctl --player spotify pause|play
 - Fondo de pantalla: aurora-fondo dinamico | clasico
 - Aviso en la isla: aurora-isla aviso "Título" "Texto"
-- Recordatorio dentro de N minutos: systemd-run --user --on-active=Nm aurora-isla aviso "Recordatorio" "texto"
 - VS Code en una carpeta: code RUTA · Terminal: konsole --workdir RUTA
 - Modo juego / rendimiento: aurora-rendimiento estado · aurora-juego estado
 - Modos: aurora-modo examen [MINUTOS] | cine | concentracion [MINUTOS] | fin · cómo está: aurora-modo estado
 - Espacio en disco: df -h /  · Memoria: free -h · Lo que más gasta: ps aux --sort=-%mem | head
+- El tiempo: curl -s es.wttr.in/CIUDAD?format=3
 Hoy es {fecha}."""
 
 HERRAMIENTAS = [
+    {"type": "function", "function": {
+        "name": "crear_archivo",
+        "description": "Crea un archivo nuevo (nunca pisa uno que exista). Para documentos de Word usa extensión .docx y de Excel .xlsx.",
+        "parameters": {"type": "object", "properties": {
+            "carpeta": {"type": "string", "description": "Descargas, Documentos, Escritorio... o una ruta"},
+            "nombre": {"type": "string", "description": "Nombre del archivo, con extensión si la dijo"},
+            "contenido": {"type": "string", "description": "Texto de dentro (opcional)"},
+            "abrir": {"type": "boolean", "description": "Abrirlo después"}},
+            "required": ["carpeta", "nombre"]}}},
+    {"type": "function", "function": {
+        "name": "crear_carpeta",
+        "description": "Crea una carpeta nueva.",
+        "parameters": {"type": "object", "properties": {
+            "carpeta": {"type": "string", "description": "Dónde: Descargas, Documentos, Escritorio... o una ruta"},
+            "nombre": {"type": "string"}, "abrir": {"type": "boolean"}},
+            "required": ["carpeta", "nombre"]}}},
+    {"type": "function", "function": {
+        "name": "buscar_archivos",
+        "description": "Busca archivos del usuario por su nombre (aunque esté mal escrito). Devuelve las rutas, los más nuevos primero.",
+        "parameters": {"type": "object", "properties": {
+            "nombre": {"type": "string"},
+            "carpeta": {"type": "string", "description": "Opcional: Descargas, Documentos..."}},
+            "required": ["nombre"]}}},
+    {"type": "function", "function": {
+        "name": "ventana",
+        "description": "Cierra, minimiza, maximiza, pone a pantalla completa o trae al frente las ventanas de una app (o la ventana activa si no se dice app).",
+        "parameters": {"type": "object", "properties": {
+            "accion": {"type": "string", "enum": ["cerrar", "minimizar", "maximizar", "restaurar", "completa", "traer"]},
+            "app": {"type": "string", "description": "Nombre de la app; vacío = la ventana activa"}},
+            "required": ["accion"]}}},
+    {"type": "function", "function": {
+        "name": "recordatorio",
+        "description": "Pone un aviso (recordatorio, temporizador o alarma) dentro de X minutos.",
+        "parameters": {"type": "object", "properties": {
+            "minutos": {"type": "number"}, "texto": {"type": "string"}},
+            "required": ["minutos", "texto"]}}},
+    {"type": "function", "function": {
+        "name": "abrir_ajustes",
+        "description": "Abre los Ajustes de Aurora en una página: wifi, red, bluetooth, sonido, pantalla, aspecto, fondo, dock, isla, auraxia, teclado, raton, notificaciones, energia, usuarios, hora, impresoras, privacidad, modos, movil, servidores, actualizaciones.",
+        "parameters": {"type": "object", "properties": {"pagina": {"type": "string"}}, "required": []}}},
     {"type": "function", "function": {
         "name": "ejecutar",
         "description": "Ejecuta un comando de bash en el PC y devuelve lo que escribe. Para mirar archivos, cambiar ajustes, etc.",
@@ -115,7 +171,7 @@ SOLO_MIRA = [
     r"^nmcli\s+(device(\s+status)?|connection\s+show|general|radio)\s*$",
     r"^find\s+(?!.*\s-(delete|exec|execdir|ok|okdir|fprint|fprintf|fls)\b)",
     r"^sed\s+(?!(.*\s)?(--in-place|-[a-zA-Z]*i))",r"^cp\s+(-n|--no-clobber|--update=none)\b",
-    r"^curl\s+(-[sSIfL]+\s+)*(https?://(localhost|127\.0\.0\.1)|wttr\.in)\S*\s*$",
+    r"^curl\s+(-[sSIfLm]+\s+(\d+\s+)?)*[\"']?(https?://)?(localhost|127\.0\.0\.1|(es\.)?wttr\.in)\S*\s*$",
     r"^loginctl\s+(list|show|session-status)", r"^gio\s+(info|list|mime)\b",
     r"^(python3?|node)\s+(-V|--version)\s*$",
     r"^systemd-run\s+--user\s+(--on-active=\S+\s+)+(aurora-isla\s+aviso|notify-send)\s",
@@ -164,66 +220,46 @@ def necesita_permiso(comando):
 
 
 # --- herramientas -----------------------------------------------------------------------------
+import sys  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import acciones  # noqa: E402  (misma carpeta)
+
+
 def _apps():
-    dirs = [Path.home() / ".local/share/applications", Path("/usr/local/share/applications"),
-            Path("/usr/share/applications"), Path("/var/lib/flatpak/exports/share/applications"),
-            Path.home() / ".local/share/flatpak/exports/share/applications"]
-    vistos = {}
-    for d in dirs:
-        for f in sorted(d.glob("*.desktop")) if d.is_dir() else []:
-            if f.name in vistos:
-                continue
-            try:
-                txt = f.read_text(errors="ignore")
-            except OSError:
-                continue
-            if re.search(r"^NoDisplay=true", txt, re.M) or "[Desktop Entry]" not in txt:
-                continue
-            nombres = re.findall(r"^(?:Name|Name\[es\]|GenericName|GenericName\[es\]|Keywords|Keywords\[es\])=(.*)$", txt, re.M)
-            vistos[f.name] = (f, " ".join(nombres).lower())
-    return vistos
-
-
-def _quitar_acentos(t):
-    import unicodedata
-    return "".join(c for c in unicodedata.normalize("NFD", t.lower()) if unicodedata.category(c) != "Mn")
+    """{nombre.desktop: (ruta, texto)} (lo usan otras partes de Aurora)"""
+    return {k: (v["archivo"], " ".join([v["nombre"], v["generico"], v["claves"]]).lower())
+            for k, v in acciones.apps().items()}
 
 
 def buscar_app(que):
     """El .desktop de la app que mejor encaja con el nombre (o None si no hay ninguna)."""
-    buscado = _quitar_acentos(que)
-    mejor, nota = None, 0
-    for nombre, (f, texto) in _apps().items():
-        texto = _quitar_acentos(texto)
-        n = 0
-        if buscado in texto.split("  ")[0] or buscado == texto.split(" ")[0]:
-            n = 3
-        elif buscado in texto or buscado in nombre.lower():
-            n = 2
-        elif all(p in texto for p in buscado.split()):
-            n = 1
-        if n > nota:
-            mejor, nota = f, n
-    return mejor
+    info, _ = acciones.buscar_app(que, minimo=60)
+    return info["archivo"] if info else None
 
 
 def abrir(que):
-    que = que.strip().strip('"\'')
+    que = que.strip().strip('"\'«»')
     ruta = Path(os.path.expanduser(que))
-    if re.match(r"^[a-z]+://", que) or re.match(r"^www\.", que):
+    if re.match(r"^[a-z]+://", que) or re.match(r"^www\.", que) or re.match(r"^[\w-]+\.(com|es|org|net|io|dev|ai|app)(/\S*)?$", que):
         url = que if "://" in que else "https://" + que
-        subprocess.Popen(["xdg-open", url], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        acciones.lanzar("xdg-open", url)
         return f"Abierta la web {url}"
+    base = acciones.carpeta(que)
+    if base is not None:
+        acciones.lanzar("xdg-open", str(base))
+        return f"Abierta la carpeta {acciones.bonito(base)}"
     if ruta.exists():
-        subprocess.Popen(["xdg-open", str(ruta)], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        acciones.lanzar("xdg-open", str(ruta))
         return f"Abierto {ruta}"
-    mejor = buscar_app(que)
-    if not mejor:
-        return f"No encuentro ninguna app que se llame «{que}»."
-    lanzador = shutil.which("kioclient") or shutil.which("kioclient6")
-    orden = [lanzador, "exec", str(mejor)] if lanzador else ["gio", "launch", str(mejor)]
-    subprocess.Popen(orden, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    return f"Abierta la app {mejor.stem}"
+    info, _ = acciones.buscar_app(que, minimo=60)
+    if info:
+        acciones.abrir_app(info)
+        return f"Abierta la app {info['nombre']}"
+    hallados = acciones.buscar_archivos(que, maximo=1)
+    if hallados:
+        acciones.lanzar("xdg-open", str(hallados[0]))
+        return f"Abierto {hallados[0]}"
+    return f"No encuentro ninguna app, carpeta ni archivo que se llame «{que}»."
 
 
 def ejecutar(comando, parar):
@@ -317,7 +353,7 @@ class Agente:
 
     def _llamar(self):
         cuerpo = {"model": self.modelo, "messages": self.mensajes, "tools": HERRAMIENTAS, "stream": False,
-                  "think": False, "options": {"num_ctx": 16384, "temperature": 0.2}}
+                  "think": False, "keep_alive": "30m", "options": {"num_ctx": 16384, "temperature": 0.2}}
         req = urllib.request.Request(OLLAMA + "/api/chat", data=json.dumps(cuerpo).encode(),
                                      headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=300) as r:
@@ -431,4 +467,37 @@ class Agente:
                 ok = bool(esc and esc.pulsar(teclas))
             self.avisar({"tipo": "paso", "id": n, "texto": que_hace or nombre, "detalle": "", "estado": "hecho" if ok else "error"})
             return "Hecho." if ok else "No se ha podido (falta el teclado virtual)."
+        if nombre in ("crear_archivo", "crear_carpeta"):
+            base = acciones.resolver_carpeta((args.get("carpeta") or "Escritorio").strip())
+            self.avisar({"tipo": "paso", "id": n, "texto": f"Creando {args.get('nombre', '')}", "detalle": str(base), "estado": "marcha"})
+            if nombre == "crear_archivo":
+                r, ruta = acciones.crear_archivo(base, args.get("nombre") or "", args.get("contenido") or "",
+                                                 bool(args.get("abrir")))
+            else:
+                r, ruta = acciones.crear_carpeta(base, args.get("nombre") or "", bool(args.get("abrir")))
+            self.avisar({"tipo": "paso", "id": n, "texto": r, "detalle": str(ruta), "estado": "hecho"})
+            return f"{r}. Ruta: {ruta}"
+        if nombre == "buscar_archivos":
+            hallados = acciones.buscar_archivos(args.get("nombre") or "", args.get("carpeta") or None, carpetas=True)
+            self.avisar({"tipo": "paso", "id": n, "texto": f"Buscando «{args.get('nombre', '')}»",
+                         "detalle": f"{len(hallados)} encontrados", "estado": "hecho"})
+            return "\n".join(map(str, hallados)) or "No he encontrado ningún archivo con ese nombre."
+        if nombre == "ventana":
+            accion = args.get("accion") or "cerrar"
+            app = (args.get("app") or "").strip() or None
+            if accion not in ("cerrar", "minimizar", "maximizar", "restaurar", "completa", "traer"):
+                return "Acción no válida."
+            ok = acciones.ventana(accion, app)
+            self.avisar({"tipo": "paso", "id": n, "texto": f"{accion.capitalize()} {app or 'la ventana'}", "detalle": "",
+                         "estado": "hecho" if ok else "error"})
+            return "Hecho." if ok else "No he podido (KWin no responde)."
+        if nombre == "recordatorio":
+            minutos = float(args.get("minutos") or 0)
+            acciones.recordatorio(minutos * 60, args.get("texto") or "")
+            self.avisar({"tipo": "paso", "id": n, "texto": f"Recordatorio en {minutos:g} min", "detalle": "", "estado": "hecho"})
+            return f"Recordatorio puesto para dentro de {minutos:g} minutos."
+        if nombre == "abrir_ajustes":
+            ok, pagina = acciones.abrir_ajustes(args.get("pagina") or "")
+            self.avisar({"tipo": "paso", "id": n, "texto": "Ajustes abiertos", "detalle": pagina, "estado": "hecho"})
+            return f"Ajustes abiertos{' en ' + pagina if pagina else ''}."
         return f"No conozco la herramienta {nombre}."

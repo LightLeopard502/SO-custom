@@ -46,7 +46,8 @@ LIBERAR = 600           # se libera la gráfica tras 10 minutos sin usarlo
 PISTA = "Hola, ¿qué tal? Te escribo para confirmar la reunión de mañana. Perfecto, muchas gracias."
 # Para órdenes: nombres de apps y webs bien escritos (Whisper copia cómo se escriben)
 PISTA_ORDEN = ("Auraxia, abre Spotify. Siguiente canción. Pausa. Sube el volumen. Abre YouTube. "
-               "Abre Visual Studio Code. Pon el modo oscuro. Abre WhatsApp. Abre Chrome. Sí.")
+               "Abre Visual Studio Code. Pon el modo oscuro. Abre WhatsApp. Abre Chrome. Crea un archivo en Descargas. "
+               "Cierra Spotify. Recuérdame en 10 minutos. Sí.")
 ESPERA_PERMISO = 20     # segundos para responder a «¿Lo hago?» (si no, no se hace)
 RUN = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}")
 OCUPADO = RUN / "aurora-dictado-ocupado"      # mientras existe, «Oye Auraxia» no salta (ya te está escuchando)
@@ -440,9 +441,11 @@ def servicio(modo_inicial="texto"):
                 return
             estado["ocupado"] = False
             clave, resto = ordenes.tras_palabra_clave(texto)
-            if not clave and not ordenes.es_orden_clara(texto):
+            if not clave and not ordenes.parece_orden(texto):
                 isla_orden({"estado": "nada"})           # no era para Auraxia: no se hace nada
+                ordenes.registro(f"oyente: transcrito «{texto}» → no es una orden")
                 return
+            ordenes.registro(f"oyente: transcrito «{texto}» → orden «{resto}»")
             if not resto:
                 isla_orden({"estado": "error", "texto": "No te he entendido · dilo otra vez"})
                 return

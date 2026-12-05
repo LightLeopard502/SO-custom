@@ -634,7 +634,16 @@ def oyente():
     if activo:
         # el propio servicio sabe si está en pausa (modo juego, música alta...)
         r = sh("aurora-oyente", "estado", t=4)
-        if " · " in r and "sin pausas" not in r:
+        if r.rstrip().endswith("· detenido"):
+            # el servicio no está en marcha (se cerró o no arrancó): se arranca ya, en vez de enseñar
+            # «Escuchando» sin estar escuchando de verdad
+            try:
+                subprocess.Popen(["aurora-oyente"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                 start_new_session=True)
+                estado = "arrancando"
+            except OSError:
+                estado = "detenido"
+        elif " · " in r and "sin pausas" not in r:
             estado, motivo = "pausa", r.rsplit(" · ", 1)[-1].strip()
     voces = Path("/usr/local/share/aurora/voz")
     return {"activo": activo, "oyente": estado, "motivo": motivo, "sensibilidad": c.get("SENSIBILIDAD", "normal"),

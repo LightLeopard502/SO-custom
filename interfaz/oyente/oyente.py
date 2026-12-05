@@ -4,6 +4,7 @@
   aurora-oyente               el servicio que escucha (arranca solo al entrar en la sesión)
   aurora-oyente alternar      lo enciende o lo apaga (Super+Mayús+A, Centro de control, Ajustes)
   aurora-oyente encender | apagar | estado
+  aurora-oyente registro      lo último que ha oído (sin audio): para saber por qué no responde
   aurora-oyente probar        escucha el micro y enseña la nota de «Auraxia» en la terminal (para probar)
   aurora-oyente probar-archivo audio.wav   lo mismo con una grabación
 
@@ -88,6 +89,24 @@ def umbrales():
         return {k: float(v) for k, v in u.items()}
     except Exception:
         return {"baja": 0.85, "normal": 0.65, "alta": 0.45}
+
+
+# ----------------------------------------------------------------------------- registro (sin audio)
+LOG = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "aurora" / "oyente.log"
+
+
+def registro(linea):
+    """~/.cache/aurora/oyente.log: cuándo ha creído oír «Auraxia», qué ha entendido Whisper y qué ha hecho.
+    Sirve para saber por qué no responde. Nunca se guarda audio."""
+    try:
+        LOG.parent.mkdir(parents=True, exist_ok=True)
+        if LOG.exists() and LOG.stat().st_size > 300_000:
+            LOG.write_text(LOG.read_text(errors="ignore")[-150_000:])
+        with LOG.open("a") as f:
+            f.write(time.strftime("%d/%m %H:%M:%S ") + linea + "\n")
+    except OSError:
+        pass
+    print(linea, file=sys.stderr, flush=True)
 
 
 # ----------------------------------------------------------------------------- isla y dictado
@@ -209,17 +228,24 @@ class Confirmador:
             return "base"
 
     def confirma(self, muestras):
-        """True = dijo «Auraxia»; None = no se puede comprobar (sin Whisper)"""
-        if not self.listo.wait(0.05) or self.modelo is None:
-            return None
+        """(True = dijo «Auraxia» / False = no / None = no se puede comprobar, texto que ha entendido)"""
+        if not self.listo.wait(0.05 if self.modelo is None else 2) or self.modelo is None:
+            return None, ""
         import numpy as np
         import rasgos
-        audio = np.asarray(muestras, np.float32) / 32768.0
-        trozos, _ = self.modelo.transcribe(audio, language="es", beam_size=1, initial_prompt=self.PISTA,
-                                           condition_on_previous_text=False, without_timestamps=True,
-                                           vad_filter=False)
-        texto = " ".join(t.text for t in trozos)
-        return bool(rasgos.CLAVE.search(texto))
+        try:
+            audio = np.asarray(muestras, np.float32) / 32768.0
+            pico = float(np.abs(audio).max()) if len(audio) else 0.0
+            if 0 < pico < 0.25:                      # micro bajito: se sube para que Whisper lo entienda mejor
+                audio = audio * min(8.0, 0.5 / pico)
+            trozos, _ = self.modelo.transcribe(audio, language="es", beam_size=2, initial_prompt=self.PISTA,
+                                               condition_on_previous_text=False, without_timestamps=True,
+                                               vad_filter=False, temperature=0.0)
+            texto = " ".join(t.text for t in trozos).strip()
+        except Exception as e:                       # nunca tumba el servicio
+            registro(f"Whisper ha fallado al confirmar: {e}")
+            return None, ""
+        return rasgos.dice_auraxia(texto), texto
 
 
 # ----------------------------------------------------------------------------- micro
@@ -251,9 +277,12 @@ class Oyente:
         self.estado = ""
         self.ultimo_salto = 0.0
         self.desde = time.time()
+        self.max_nota, self.max_volumen, self.ultimo_resumen = 0.0, 0, time.time()
 
     def avisar_estado(self, estado, motivo="", forzar=False):
         if estado != self.estado or forzar:
+            if estado != self.estado:
+                registro(f"estado: {estado}" + (f" · {motivo}" if motivo else ""))
             anterior, self.estado = self.estado, estado
             enviar_isla({"tipo": "oyente", "estado": estado, "motivo": motivo})
             try:
@@ -346,6 +375,7 @@ class Oyente:
             if proc is None:
                 proc = abrir_micro() if not self.fuente else self.fuente()
                 if proc is None:
+                    registro("no hay pw-record ni parecord: no puedo abrir el micro")
                     enviar_isla({"tipo": "aviso", "titulo": "Oye Auraxia", "texto": "No encuentro el micrófono"})
                     time.sleep(10)
                     continue
@@ -362,24 +392,43 @@ class Oyente:
                 return t
             t = leer()
             if t is None:
+                if not self.fuente:
+                    registro("el micro se ha cerrado; lo vuelvo a abrir")
                 proc = None if self.fuente is None else proc
                 if self.fuente:
                     return
                 time.sleep(1)
                 continue
             nota = self.detector.nota(t)
-            if (nota >= self.umbral() and time.time() - self.desde > 1.5 and time.time() - self.ultimo_salto > 2.0
-                    and not OCUPADO.exists()):
+            self.max_nota = max(self.max_nota, nota)
+            self.max_volumen = max(self.max_volumen, int(np.abs(t).max()) if len(t) else 0)
+            if ahora - self.ultimo_resumen > 60:      # cada minuto: lo más alto que ha oído (para diagnosticar)
+                if self.max_nota >= 0.05 or self.max_volumen > 0:
+                    registro(f"último minuto: nota máx. {self.max_nota:.2f} · volumen máx. del micro {self.max_volumen}")
+                self.ultimo_resumen, self.max_nota, self.max_volumen = ahora, 0.0, 0
+            umbral = self.umbral()
+            # Con Whisper para confirmar, basta con que el detector «sospeche» (nota más baja): así responde
+            # también a voces reales que el detector puntúa menos que las de entrenamiento.
+            puerta = umbral * 0.35 if (self.confirmador and self.confirmador.modelo is not None) else umbral
+            if (nota >= puerta and time.time() - self.desde > 1.5 and time.time() - self.ultimo_salto > 1.2):
+                if OCUPADO.exists():
+                    if time.time() - OCUPADO.stat().st_mtime > 600:      # se quedó puesto (el dictado se cerró mal)
+                        OCUPADO.unlink(missing_ok=True)
+                    else:
+                        continue
                 self.ultimo_salto = time.time()
                 # un poco más de audio para tener «Auraxia» entera y lo que venga justo detrás
-                for _ in range(2):
-                    leer()
-                previo = np.fromiter(self.historia, np.int16)[-int(TASA * 2.2):]
-                ok = self.confirmador.confirma(previo) if self.confirmador else None
-                print(f"Oye Auraxia: nota {nota:.2f} · Whisper: {ok}", file=sys.stderr, flush=True)
-                if ok is False:
+                for _ in range(4 if nota < umbral else 2):
+                    t2 = leer()
+                    if t2 is not None:
+                        nota = max(nota, self.detector.nota(t2))
+                previo = np.fromiter(self.historia, np.int16)[-int(TASA * 2.5):]
+                ok, oido = self.confirmador.confirma(previo) if self.confirmador else (None, "")
+                registro(f"¿«Auraxia»? nota {nota:.2f} (salta con {umbral:.2f}) · Whisper: {ok} «{oido}»")
+                if ok is False or (ok is None and nota < umbral):
                     self.detector.reiniciar()
                     continue
+                registro("→ «Dime…»")
                 self.escuchar_orden(leer, previo)
                 self.detector.reiniciar()
                 self.desde = time.time()
@@ -458,8 +507,12 @@ def main():
             motivo = e.split(" · ", 1)[1] if e.startswith("pausa · ") else ""
         except OSError:
             pass
+        marcha = servicio_en_marcha()
         print(f"Oye Auraxia: {'encendido' if si(c, 'ACTIVO') else 'apagado'} · sensibilidad {c['SENSIBILIDAD']}"
-              f" · {motivo or 'sin pausas'}")
+              f" · {motivo or 'sin pausas'}" + ("" if marcha else " · detenido"))
+        return 0
+    if a and a[0] == "registro":
+        print(LOG.read_text(errors="ignore")[-6000:] if LOG.exists() else "Todavía no hay registro.")
         return 0
     if a and a[0] == "probar":
         return probar()
@@ -471,10 +524,23 @@ def main():
     cerrojo = un_solo_servicio()
     if cerrojo is None:
         return 0                                  # ya está en marcha
+    registro("servicio en marcha")
+    fallos = 0
     try:
-        Oyente().bucle()
-    except KeyboardInterrupt:
-        pass
+        while True:
+            try:
+                Oyente().bucle()
+                break
+            except KeyboardInterrupt:
+                break
+            except Exception as e:                    # un fallo no lo deja apagado: se recupera solo
+                import traceback
+                fallos += 1
+                registro(f"fallo ({fallos}): {e}\n{traceback.format_exc()[-1500:]}")
+                if fallos >= 20:
+                    enviar_isla({"tipo": "aviso", "titulo": "Oye Auraxia", "texto": "No consigo escuchar el micro"})
+                    break
+                time.sleep(min(30, 2 * fallos))
     finally:
         enviar_isla({"tipo": "oyente", "estado": "apagado"})
         ESTADO.unlink(missing_ok=True)
