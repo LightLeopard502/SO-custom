@@ -1,9 +1,9 @@
 {
  "palabra": "Auraxia",
  "umbrales": {
-  "baja": 0.998,
-  "normal": 0.9800000000000006,
-  "alta": 0.8400000000000005
+  "baja": 0.8,
+  "normal": 0.5,
+  "alta": 0.3
  },
  "tabla": [
   {
@@ -173,5 +173,12 @@
  },
  "minutos": 98.3,
  "rapido": false,
- "creado": "2026-12-05 06:38"
+ "creado": "2026-12-05 06:38",
+ "umbrales_examen": {
+  "baja": 0.998,
+  "normal": 0.9800000000000006,
+  "alta": 0.8400000000000005
+ },
+ "confirmar": "base",
+ "nota": "Umbrales elegidos a mano: Whisper base confirma después y descarta ~87% de los saltos falsos (normal ≈ 7/h de charla → ~1/h que llega a «Dime…»)."
 }
