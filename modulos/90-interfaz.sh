@@ -977,8 +977,11 @@ _aurora_voz_y_teclado() {
         fi
     fi
     if [[ "${MODO_SIMULAR:-0}" == "0" ]]; then
+        # que arranque solo al entrar (y la isla lo vuelve a arrancar si se para)
+        mkdir -p "$HOME/.config/autostart"
+        cp "$AURORA_SRC/aplicaciones/aurora-oyente.desktop" "$HOME/.config/autostart/aurora-oyente.desktop"
         pkill -f "/usr/local/share/aurora/oyente/oyente.py" 2>/dev/null || true; sleep 0.5
-        if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
+        if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]] || pgrep -u "$USER" -x plasmashell >/dev/null 2>&1; then
             (setsid aurora-oyente >/dev/null 2>&1 &) ; ok "Oye Auraxia escuchando su nombre (puntito cian en la isla)"
         fi
     fi
