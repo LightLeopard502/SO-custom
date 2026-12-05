@@ -41,7 +41,7 @@ jobs:
         run: |
           pip install -q torch --index-url https://download.pytorch.org/whl/cpu
           pip install -q -r interfaz/oyente/entrenar/requisitos.txt
-          sudo apt-get install -y -q espeak-ng >/dev/null
+          sudo apt-get update -q >/dev/null && sudo apt-get install -y -q espeak-ng >/dev/null
 
       - name: Entrenar
         run: |
