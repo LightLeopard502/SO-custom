@@ -16,6 +16,8 @@
   aurora-control energia         -> JSON del panel de Energía (modo, pantalla siempre encendida, batería)
   aurora-control perfil ahorro|equilibrado|rendimiento
   aurora-control despierto on|off  -> no apagar la pantalla ni suspender hasta que lo quites
+  aurora-control movil           -> JSON del panel «Mi móvil» (batería, conexión y sus avisos)
+  aurora-control movil sonar|enviar|pegar|pantalla|borrar ID|borrar-todo
 """
 import json
 import os
@@ -301,6 +303,88 @@ def mantener_despierto():
     app.exec()
 
 
+# --- Mi móvil (KDE Connect) ------------------------------------------------------------------------
+KDC = "org.kde.kdeconnect"
+
+
+def _kdc():
+    from PyQt6.QtDBus import QDBusConnection, QDBusMessage
+    bus = QDBusConnection.sessionBus()
+
+    def llamar(ruta, ifz, metodo, *args):
+        m = QDBusMessage.createMethodCall(KDC, ruta, ifz, metodo)
+        if args:
+            m.setArguments(list(args))
+        r = bus.call(m, timeout=1500)
+        return r.arguments() if r.type() == QDBusMessage.MessageType.ReplyMessage else None
+
+    def prop(ruta, ifz, nombre, defecto=None):
+        r = llamar(ruta, "org.freedesktop.DBus.Properties", "Get", ifz, nombre)
+        if not r:
+            return defecto
+        v = r[0]
+        return v.value() if hasattr(v, "value") else v
+    return llamar, prop
+
+
+def movil_ruta(llamar, prop):
+    r = llamar("/modules/kdeconnect", "org.kde.kdeconnect.daemon", "devices", False, True)
+    ids = [str(i) for i in (r[0] if r else [])]
+    alcance = [i for i in ids if prop(f"/modules/kdeconnect/devices/{i}", "org.kde.kdeconnect.device", "isReachable", False)]
+    i = (alcance or ids or [""])[0]
+    return (f"/modules/kdeconnect/devices/{i}" if i else ""), bool(alcance)
+
+
+def movil():
+    if not shutil.which("kdeconnect-cli"):
+        return {"hay": False, "motivo": "sin-kdeconnect"}
+    llamar, prop = _kdc()
+    ruta, conectado = movil_ruta(llamar, prop)
+    if not ruta:
+        return {"hay": False, "motivo": "sin-emparejar"}
+    d = {"hay": True, "conectado": conectado, "nombre": prop(ruta, "org.kde.kdeconnect.device", "name", "Tu móvil"),
+         "bateria": prop(ruta + "/battery", "org.kde.kdeconnect.device.battery", "charge", -1),
+         "cargando": bool(prop(ruta + "/battery", "org.kde.kdeconnect.device.battery", "isCharging", False)),
+         "avisos": []}
+    if conectado:
+        r = llamar(ruta + "/notifications", "org.kde.kdeconnect.device.notifications", "activeNotifications")
+        for n in (r[0] if r else [])[-12:][::-1]:
+            base = f"{ruta}/notifications/{n}"
+            ifz = "org.kde.kdeconnect.device.notifications.notification"
+            titulo, texto = prop(base, ifz, "title", ""), prop(base, ifz, "text", "")
+            if not (titulo or texto):
+                continue
+            d["avisos"].append({"id": str(n), "app": prop(base, ifz, "appName", ""), "titulo": titulo, "texto": texto,
+                                "icono": prop(base, ifz, "iconPath", ""), "quitable": bool(prop(base, ifz, "dismissable", True))})
+    return d
+
+
+def movil_orden(a):
+    llamar, prop = _kdc()
+    ruta, _ = movil_ruta(llamar, prop)
+    que = a[0] if a else ""
+    if que == "pantalla":
+        lanzar("aurora-movil")
+    elif que == "pegar":
+        lanzar("aurora-isla", "movil", "pegar")
+    elif not ruta:
+        return
+    elif que == "sonar":
+        llamar(ruta + "/findmyphone", "org.kde.kdeconnect.device.findmyphone", "ring")
+    elif que == "enviar":
+        archivos = sh("kdialog", "--multiple", "--separate-output", "--title", "Enviar al móvil",
+                      "--getopenfilename", str(Path.home()), t=600).splitlines()
+        urls = ["file://" + f for f in archivos if f.strip()]
+        if urls:
+            llamar(ruta + "/share", "org.kde.kdeconnect.device.share", "shareUrls", urls)
+    elif que == "borrar" and len(a) > 1:
+        llamar(f"{ruta}/notifications/{a[1]}", "org.kde.kdeconnect.device.notifications.notification", "dismiss")
+    elif que == "borrar-todo":
+        r = llamar(ruta + "/notifications", "org.kde.kdeconnect.device.notifications", "activeNotifications")
+        for n in (r[0] if r else []):
+            llamar(f"{ruta}/notifications/{n}", "org.kde.kdeconnect.device.notifications.notification", "dismiss")
+
+
 def estado():
     v, m = volumen()
     d = {"vol": v, "mudo": m, "salidas": salidas(), "brillo": brillo(), "red": red(), "bt": bluetooth(),
@@ -363,6 +447,11 @@ def main():
             except (OSError, ValueError):
                 pass
             DESPIERTO.unlink(missing_ok=True)
+    elif orden == "movil":
+        if len(a) > 1:
+            movil_orden(a[1:])
+        else:
+            print(json.dumps(movil(), ensure_ascii=False))
     elif orden == "_despierto":
         mantener_despierto()
     elif orden == "tema":
