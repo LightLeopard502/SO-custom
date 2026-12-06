@@ -133,7 +133,7 @@ class IslaServicio : AccessibilityService() {
     private val relojes = setOf("com.sec.android.app.clockpackage", "com.google.android.deskclock")
 
     fun pulsarEnReloj(palabras: List<String>, abrir: android.app.PendingIntent?) {
-        buscar = palabras; buscarHasta = android.os.SystemClock.uptimeMillis() + 3500
+        if (Preferencias.pulsarEnReloj) buscar = palabras; buscarHasta = android.os.SystemClock.uptimeMillis() + 3500
         val i = abrir
         if (i != null) try {
             val op = android.app.ActivityOptions.makeBasic()
