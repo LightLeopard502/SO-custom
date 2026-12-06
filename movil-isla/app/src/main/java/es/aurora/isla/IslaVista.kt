@@ -122,7 +122,9 @@ class IslaVista(ctx: Context, private val alCambiarZona: (RectF, Boolean) -> Uni
         val cerrando = v.clave == "reposo" || v.clave == "pastilla" || v.clave == "isla"
         for (m in listOf(mW, mH, mR, mTop)) { m.respuesta = if (cerrando) 0.36f else 0.5f; m.amortiguacion = if (cerrando) 0.82f else 0.68f }
         avisarZona()
+        removeCallbacks(reajuste); postDelayed(reajuste, 1500)
     }
+    private val reajuste = Runnable { if (pendiente == null) avisarZona() }
 
     private fun medidas(v: Vista): Triple<Float, Float, Float> {
         // tarjetas: mismo margen a los dos lados que la barra de arriba (12 dp)
@@ -167,8 +169,14 @@ class IslaVista(ctx: Context, private val alCambiarZona: (RectF, Boolean) -> Uni
             val izqGota = if (gota != null || mGs.valor > 1f) dp(H) + dp(12f) else 0f
             zona.set(camX - medio - izqGota, 0f, camX + medio, mTop.objetivo.coerceAtMost(mTop.valor) + max(mH.objetivo, mH.valor) + dp(4f))
         }
-        alCambiarZona(zona, actual.clave != "reposo")
+        val tocable = actual.clave != "reposo"
+        if (zona != zonaEnviada || tocable != tocableEnviado) {
+            zonaEnviada.set(zona); tocableEnviado = tocable
+            alCambiarZona(zona, tocable)
+        }
     }
+    private val zonaEnviada = RectF()
+    private var tocableEnviado = false
 
     // ------------------------------------------------------------------ bucle de animación
     private var ultimoFrame = 0L
@@ -204,7 +212,9 @@ class IslaVista(ctx: Context, private val alCambiarZona: (RectF, Boolean) -> Uni
     private var zonaFinalEn = ""
     private fun avisarZonaFinal() {
         val k = actual.clave + (gota?.clave ?: "")
-        if (k != zonaFinalEn) { zonaFinalEn = k; avisarZona() }
+        // cuando todo está quieto, la ventana se ajusta a lo que se ve (si no, al cerrar la tarjeta del
+        // tiempo se quedaba grande y tapaba la barra de arriba)
+        zonaFinalEn = k; avisarZona()
     }
 
     // ------------------------------------------------------------------ pintura
