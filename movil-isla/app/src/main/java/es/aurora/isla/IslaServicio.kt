@@ -58,8 +58,11 @@ class IslaServicio : AccessibilityService() {
         p.title = "Isla"
         vista = v; lp = p
         // pantalla completa: si la barra de arriba se esconde (vídeos, juegos), la isla también
+        // (solo si alguna vez la hemos visto visible: así, si One UI no nos cuenta nada, la isla nunca se esconde por error)
         v.setOnApplyWindowInsetsListener { _, ins ->
-            if (Preferencias.esconderEnPantallaCompleta) v.escondida = !ins.isVisible(WindowInsets.Type.statusBars())
+            val visible = ins.isVisible(WindowInsets.Type.statusBars())
+            if (visible) barraVista = true
+            v.escondida = Preferencias.esconderEnPantallaCompleta && barraVista && !visible
             ins
         }
         wm.addView(v, p)
@@ -80,6 +83,7 @@ class IslaServicio : AccessibilityService() {
         anchoPantalla = ancho; v.anchoPantalla = ancho
     }
     private var anchoPantalla = 0f
+    private var barraVista = false
 
     private fun moverVentana(z: RectF, tocable: Boolean) {
         val v = vista ?: return; val p = lp ?: return
