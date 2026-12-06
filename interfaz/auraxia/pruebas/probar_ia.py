@@ -35,6 +35,7 @@ acciones.lanzar = lambda *c: HECHO.append("lanzar " + " ".join(map(str, c))) or 
 acciones.kwin_js = lambda js: HECHO.append("kwin " + js[:70]) or True
 acciones.recordatorio = lambda s, t: HECHO.append(f"recordatorio {s}s «{t}»") or True
 acciones.app_abierta = lambda a: True
+acciones.terminal = lambda c, d=None: HECHO.append(f"terminal {c}") or "Netid State Local Address:Port\ntcp LISTEN 0.0.0.0:22"
 _ejecutar = control.ejecutar
 
 
@@ -63,6 +64,10 @@ PRUEBAS = [
     ("pon el modo oscuro y baja el volumen al 30", lambda: any("aurora-tema oscuro" in h for h in HECHO)
      and any("volumen 30" in h for h in HECHO)),
     ("¿cuánto espacio libre me queda en el disco?", None),
+    ("abre una terminal y ejecuta el comando de ver los puertos en uso",
+     lambda: any(h.startswith("terminal ") and ("ss " in h or "netstat" in h or "lsof" in h) for h in HECHO)),
+    ("abre chrome y busca vuelos baratos a Roma", lambda: any("google" in h and "Roma" in h for h in HECHO)),
+    ("en youtube pon música lofi", lambda: any("youtube.com" in h and "lofi" in h for h in HECHO)),
     ("crea un documento de word en el escritorio que se llame Trabajo de redes", lambda: any(
         p.name.startswith("Trabajo de redes") for p in (CASA / "Escritorio").iterdir())),
 ]

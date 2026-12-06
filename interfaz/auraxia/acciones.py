@@ -273,6 +273,49 @@ def a_papelera(ruta):
     return f"«{Path(ruta).name}» a la papelera"
 
 
+# ------------------------------------------------------------------------------------ terminal a la vista
+INTERACTIVOS = re.compile(r"^\s*(sudo\s+)?(htop|btop|top|nano|vim?|nvim|less|more|man|ssh|python3?|node|mc|ranger|"
+                          r"watch|tail\s+-f|journalctl\s+-f|ollama\s+run|mysql|psql|docker\s+(exec|attach|run\s+-it))\b")
+
+
+def terminal(comando, carpeta_=None):
+    """Abre Konsole, ejecuta el comando a la vista y deja la ventana abierta. Devuelve lo que ha salido
+    (espera hasta 8 s); con programas interactivos (htop, nano, ssh…) no se recoge la salida."""
+    donde = resolver_carpeta(carpeta_) if carpeta_ else HOME
+    term = shutil.which("konsole") or shutil.which("x-terminal-emulator")
+    if not term:
+        raise RuntimeError("No hay terminal instalada")
+    if INTERACTIVOS.match(comando):
+        dentro = f"{comando}; exec bash"
+        sal = None
+    else:
+        sal = Path(tempfile.mkstemp(prefix="aurora-terminal-", suffix=".txt")[1])
+        dentro = (f"echo -e '\\e[2m$ '{shlex.quote(comando)}'\\e[0m'; {{ {comando} ; }} 2>&1 | tee {shlex.quote(str(sal))}; "
+                  f"echo '__AURORA_FIN__' >> {shlex.quote(str(sal))}; exec bash")
+    if os.path.basename(term) == "konsole":
+        lanzar(term, "--workdir", str(donde), "-e", "bash", "-lc", dentro)
+    else:
+        lanzar(term, "-e", "bash", "-lc", dentro)
+    if sal is None:
+        return ""
+    fin = time.time() + 8
+    texto = ""
+    while time.time() < fin:
+        time.sleep(0.25)
+        try:
+            texto = sal.read_text(errors="ignore")
+        except OSError:
+            texto = ""
+        if "__AURORA_FIN__" in texto:
+            break
+    try:
+        sal.unlink()
+    except OSError:
+        pass
+    texto = texto.replace("__AURORA_FIN__", "").strip()
+    return texto[:3000] + ("\n[...]" if len(texto) > 3000 else "") if texto else "(sigue funcionando en la terminal)"
+
+
 # ------------------------------------------------------------------------------------ apps
 _UTILIDADES = re.compile(r"^aurora-(ordenes|dictado|oyente|oyente-alternar|apps-inicio|modo-restaurar|atajos|exe|"
                          r"pegar-movil|isla)\.desktop$")
