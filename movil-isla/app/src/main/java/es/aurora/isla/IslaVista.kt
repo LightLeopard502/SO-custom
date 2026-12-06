@@ -559,9 +559,15 @@ class IslaVista(ctx: Context, private val alCambiarZona: (RectF, Boolean) -> Uni
 
     private fun temporizadorGrande(c: Canvas, t: Cosa.Temporizador, x: Float, y: Float, w: Float, vivo: Boolean) {
         rel.color = Dibujo.conAlfa(NAR, 0.24f); c.drawCircle(x + dp(38f), y + dp(46f), dp(22f), rel)
-        pRelleno.color = NAR; controlRelleno(c, if (t.enPausa) "play" else "pausa", x + dp(38f), y + dp(46f), dp(20f)) { lanzar(t.pausar ?: t.abrir) }
+        pRelleno.color = NAR; controlRelleno(c, if (t.enPausa) "play" else "pausa", x + dp(38f), y + dp(46f), dp(20f)) {
+            if (t.pausar != null) lanzar(t.pausar)
+            else { IslaServicio.instancia?.pulsarEnReloj(if (t.cronometro) listOf("Parar", "Reanudar", "Pausar", "Iniciar") else listOf("Pausar", "Reanudar", "Continuar"), t.abrir); abierta = false; Centro.refrescar() }
+        }
         pRelleno.color = Color.WHITE
-        redondo(c, "x", x + dp(92f), y + dp(46f), dp(44f), GRIS2, Color.WHITE) { lanzar(t.cancelar ?: t.abrir) }
+        redondo(c, "x", x + dp(92f), y + dp(46f), dp(44f), GRIS2, Color.WHITE) {
+            if (t.cancelar != null) lanzar(t.cancelar)
+            else { IslaServicio.instancia?.pulsarEnReloj(if (t.cronometro) listOf("Restablecer", "Reiniciar") else listOf("Cancelar", "Descartar"), t.abrir); abierta = false; Centro.refrescar() }
+        }
         texto(c, t.etiqueta, x + w - dp(22f), y + dp(34f), 12f, 500, Dibujo.conAlfa(NAR, 0.85f), derecha = true, maxAncho = w / 2)
         if (t.sinTiempo) texto(c, "En marcha", x + w - dp(22f), y + dp(68f), 24f, 400, NAR, derecha = true)
         else texto(c, mmss(t.restante() + 999), x + w - dp(22f), y + dp(72f), 36f, 300, NAR, derecha = true)

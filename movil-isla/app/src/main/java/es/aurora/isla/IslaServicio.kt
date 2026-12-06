@@ -125,7 +125,44 @@ class IslaServicio : AccessibilityService() {
     }
     private var primeraVez = true  // el aviso de modo de sonido llega nada más registrarse: ese no se enseña
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+    // ------------------------------------------------------------------ pulsar en el Reloj
+    // El Reloj de Samsung no da botones a otras apps: la isla lo abre, pulsa el botón y vuelve atrás.
+    // Solo mira la pantalla del Reloj y solo justo después de que tú toques pausar o quitar en la isla.
+    private var buscar: List<String>? = null
+    private var buscarHasta = 0L
+    private val relojes = setOf("com.sec.android.app.clockpackage", "com.google.android.deskclock")
+
+    fun pulsarEnReloj(palabras: List<String>, abrir: android.app.PendingIntent?) {
+        buscar = palabras; buscarHasta = android.os.SystemClock.uptimeMillis() + 3500
+        val i = abrir
+        if (i != null) try {
+            val op = android.app.ActivityOptions.makeBasic()
+            if (android.os.Build.VERSION.SDK_INT >= 34)
+                op.setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+            i.send(this, 0, null, null, null, null, op.toBundle())
+        } catch (_: Exception) {}
+        else packageManager.getLaunchIntentForPackage("com.sec.android.app.clockpackage")?.let {
+            try { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
+        }
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        val palabras = buscar ?: return
+        if (android.os.SystemClock.uptimeMillis() > buscarHasta) { buscar = null; return }
+        if (event?.packageName?.toString() !in relojes) return
+        val raiz = rootInActiveWindow ?: return
+        for (p in palabras) {
+            val nodo = raiz.findAccessibilityNodeInfosByText(p).firstOrNull { it.text?.toString()?.trim().equals(p, true) || it.contentDescription?.toString()?.trim().equals(p, true) }
+                ?: continue
+            var n: android.view.accessibility.AccessibilityNodeInfo? = nodo
+            while (n != null && !n.isClickable) n = n.parent
+            if (n?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) == true) {
+                buscar = null
+                vista?.postDelayed({ performGlobalAction(GLOBAL_ACTION_BACK) }, 350)
+                return
+            }
+        }
+    }
     override fun onInterrupt() {}
 
     override fun onDestroy() {
