@@ -122,7 +122,8 @@ def anotar_orden(orden, respuesta, pasos=None, ok=True, via="ia"):
             ahora = time.time()
             conv = d["conversacion"]
             anterior = conv[-1] if conv else None
-            conv.append({"t": ahora, "orden": _corto(orden, 300), "respuesta": _corto(respuesta, 300), "ok": bool(ok)})
+            conv.append({"t": ahora, "orden": _corto(orden, 300), "respuesta": _corto(respuesta, 300), "ok": bool(ok),
+                         "pasos": [_corto(p, 120) for p in (pasos or [])][:6]})
             del conv[:-MAX_CONVERSACION]
             ap = d["aprendido"]
             # ¿es una corrección de la orden anterior? («no, me refería a…», «eso no, …»)
@@ -309,6 +310,12 @@ def contexto(peticion=""):
         ev = ultimo(("carpeta_creada",), con_ruta=True, d=d)
         if ev:
             partes.append(f"La ÚLTIMA CARPETA que has creado es: {ev['ruta']}")
+    conv = [c for c in d["conversacion"] if ahora - c["t"] < VIGENCIA_CONVERSACION][-6:]
+    if conv:
+        partes.append("ÓRDENES ANTERIORES (para entender «eso», «otra vez», «lo de antes»; cada orden NUEVA hay que "
+                      "hacerla otra vez con herramientas):\n" + "\n".join(
+                          f"- {_hace(c['t'])}: «{c['orden']}» → " + (" ; ".join(c.get("pasos") or []) or "sin herramientas") +
+                          f" → «{c['respuesta']}»" for c in conv))
     ap = d["aprendido"]
     if ap["notas"]:
         partes.append("LO QUE SABES DEL USUARIO (te lo pidió recordar o lo aprendiste):\n" +

@@ -36,6 +36,8 @@ Eres como JARVIS: tienes el CONTROL TOTAL DEL PC del usuario. Usa las herramient
 corta de lo que has hecho (o de lo que no has podido hacer y por qué).
 
 Reglas:
+- Para HACER algo tienes que llamar SIEMPRE a una herramienta. Nunca digas que has hecho algo sin haberla llamado en
+  esta misma orden (aunque en la memoria veas que antes hiciste algo parecido: hay que volver a hacerlo).
 - Haz exactamente lo que se pide; no hagas cosas de más. Si algo es ambiguo, haz lo más razonable sin preguntar.
 - Puedes hacer CUALQUIER cosa razonable que te pida (instalar programas de usuario con flatpak --user o pip, descargar
   archivos, clonar repos, comprimir, convertir, programar, configurar apps, buscar información, etc.), SALVO dos cosas
@@ -470,6 +472,20 @@ MENSAJE_BLOQUEADO = ("BLOQUEADO: Auraxia nunca borra ni elimina nada, ni toca la
                      "tiene que hacerlo él mismo.")
 
 
+def parece_hecho(texto):
+    """¿La respuesta dice que ha hecho algo? («Archivo creado», «He cerrado WhatsApp», «Volumen al 30 %»...)"""
+    t = acciones_sin_acentos(texto)
+    if re.search(r"\b(no puedo|no lo hago|no hago|por seguridad|tienes que hacerlo|hazlo tu|bloquead)", t):
+        return False
+    return bool(re.search(r"\b(he |ya )?\w+(ado|ido|ada|ida|ados|idas|ito|ita|ierto|ierta|cho|cha)\b|\bhecho\b|\blisto\b|"
+                          r"\bal \d+ ?%|\bpuesto\b|\babiert[oa]\b|\bescrit[oa]\b|\bguardad[oa]\b", t)) and len(t) < 400
+
+
+def acciones_sin_acentos(t):
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFD", (t or "").lower()) if unicodedata.category(c) != "Mn")
+
+
 # --- herramientas -----------------------------------------------------------------------------
 import sys  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -638,11 +654,13 @@ class Agente:
         if recuerdo:
             sistema += "\n\n=== TU MEMORIA (solo en este PC) ===\n" + recuerdo
         self.mensajes = [{"role": "system", "content": sistema}]
-        previos = historial if historial else memoria.conversacion()
-        for m in previos[-8:]:
+        # la conversación anterior va en la memoria (con lo que se hizo), no como mensajes: si no, la IA
+        # imita respuestas sin herramientas y dice «hecho» sin hacer nada
+        for m in (historial or [])[-6:]:
             self.mensajes.append({"role": m["role"], "content": m["content"]})
         self.mensajes.append({"role": "user", "content": peticion})
         self._pasos, self._errores, self._final, self._recuperado = [], 0, "", True
+        avisado = False
         n = 0
         try:
             for _ in range(MAX_PASOS):
@@ -652,6 +670,12 @@ class Agente:
                 llamadas = msg.get("tool_calls") or []
                 self.mensajes.append({"role": "assistant", "content": msg.get("content", ""),
                                       **({"tool_calls": llamadas} if llamadas else {})})
+                if not llamadas and not self._pasos and not avisado and parece_hecho(msg.get("content", "")):
+                    # dice que lo ha hecho pero no ha usado ninguna herramienta: no se ha hecho nada
+                    avisado = True
+                    self.mensajes.append({"role": "user", "content": "OJO: no has usado ninguna herramienta, así que NO se "
+                                          "ha hecho nada. Hazlo ahora de verdad llamando a las herramientas."})
+                    continue
                 if not llamadas:
                     texto = re.sub(r"<think>.*?</think>", "", msg.get("content", ""), flags=re.S).strip()
                     self._final = texto or "Hecho."
