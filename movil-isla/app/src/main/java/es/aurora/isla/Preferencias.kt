@@ -34,9 +34,9 @@ object Preferencias {
         get() = !::p.isInitialized || p.getBoolean("tiempo", true)
         set(v) { p.edit().putBoolean("tiempo", v).apply() }
 
-    /** Pausar/quitar el temporizador de Samsung pulsando en el Reloj (apagado hasta que él diga que sí). */
+    /** Pausar/quitar el temporizador de Samsung pulsando en el Reloj (él dijo que sí el 6-dic). */
     var pulsarEnReloj: Boolean
-        get() = ::p.isInitialized && p.getBoolean("pulsar_reloj", false)
+        get() = !::p.isInitialized || p.getBoolean("pulsar_reloj", true)
         set(v) { p.edit().putBoolean("pulsar_reloj", v).apply() }
 
     var ondaCristal: Boolean

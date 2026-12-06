@@ -137,6 +137,7 @@ class Ajustes : Activity() {
         val g4 = caja()
         interruptor(g4, "Isla siempre visible (como en el PC)", Preferencias.siempreVisible, false) { Preferencias.siempreVisible = it; Centro.refrescar() }
         interruptor(g4, "Al tocarla: hora, fecha, tiempo y batería", Preferencias.tiempoEnIsla, false) { Preferencias.tiempoEnIsla = it }
+        interruptor(g4, "Pausar y quitar el temporizador desde la isla (abre el Reloj un momento y pulsa por ti)", Preferencias.pulsarEnReloj, false) { Preferencias.pulsarEnReloj = it }
         interruptor(g4, "Onda de cristal en la música", Preferencias.ondaCristal, false) { Preferencias.ondaCristal = it }
         interruptor(g4, "Esconder en juegos y vídeos a pantalla completa", Preferencias.esconderEnPantallaCompleta, true) { Preferencias.esconderEnPantallaCompleta = it }
 
