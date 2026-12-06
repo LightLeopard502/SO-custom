@@ -131,7 +131,7 @@ class Indicador(QObject):
         elif metodo == "powerProfileChanged" and args:
             self.isla.avisar(PERFILES.get(args[0], args[0]), "", "ajustes", "#7B4DFF", 1.6)
         elif metodo == "kbdLayoutChanged" and args:
-            self.isla.avisar("Teclado: " + args[0], "", "ajustes", "#7B4DFF", 1.4)
+            self.isla.avisar("Teclado", "", "teclado", "#7B4DFF", 1.4, dato=args[0])
         elif metodo == "showText" and len(args) > 1 and args[1]:
             self.isla.avisar(args[1], "", "ajustes", "#7B4DFF", 1.6)
 

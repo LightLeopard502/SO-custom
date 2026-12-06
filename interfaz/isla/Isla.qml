@@ -26,8 +26,16 @@ Item {
     property color tinte: isla.musica.color || "#8b5cff"
     Behavior on tinte { ColorAnimation { duration: 700; easing.type: Easing.InOutQuad } }
     readonly property color tinteClaro: Qt.lighter(tinte, 1.45)
+    // avisos: negro, blanco y dos grises; el color solo cuando significa algo
+    readonly property color gris1: Qt.rgba(1, 1, 1, 0.7)     // texto
+    readonly property color gris2: Qt.rgba(1, 1, 1, 0.45)    // hora, datos
+    readonly property color rojo: "#ff453a"
+    readonly property color verde: "#30d158"
     readonly property string vista: menuAbierto ? "menu" : vistaBase
     readonly property string vistaBase: (isla.estado === "musica" && abierta) ? "musicaGrande"
+                                  // mensajes: los botones solo salen con el ratón encima
+                                  : (isla.estado === "avisoBotones" && isla.aviso.alPasar && !encima) ? "aviso"
+                                  : (isla.estado === "iaLista" && encima) ? "iaListaBotones"
                                   : (isla.estado === "descarga" && abierta) ? "descargaGrande"
                                   : (isla.estado === "progreso" && abierta) ? "progresoGrande"
                                   : (isla.estado === "reposo" && encima && isla.mostrarEnReposo) ? "reposoEncima"
@@ -35,7 +43,7 @@ Item {
     // el contenido nuevo aparece cuando la pastilla ya ha empezado a cambiar de forma
     property string capa: vista
     onVistaChanged: { capa = ""; capaTimer.restart() }
-    Timer { id: capaTimer; interval: 190; onTriggered: raiz.capa = raiz.vista }
+    Timer { id: capaTimer; interval: 90; onTriggered: raiz.capa = raiz.vista }
 
     onEncimaChanged: {
         if (encima) { cierre.stop(); cierreMenu.stop()
@@ -48,37 +56,38 @@ Item {
     // pantalla, abajo redondeada. Pequeña (30 px) asoma un poco bajo la barra; al abrirse cuelga
     // hacia abajo como una tarjeta.
     readonly property var tam: ({
-        "reposo":        [190, 30, 15],
-        "reposoEncima":  [290, 30, 15],
-        "musica":        [300, 30, 15],
+        "reposo":        [180, 32, 16],
+        "reposoEncima":  [290, 32, 16],
+        "musica":        [300, 32, 16],
         "musicaGrande":  [470, 170, 36],
-        "aviso":         [440, 76, 30],
-        "volumen":       [310, 30, 15],
-        "descarga":      [340, 30, 15],
-        "descargaLista": [280, 30, 15],
+        "aviso":         [400, 74, 26],
+        "volumen":       [310, 32, 16],
+        "descarga":      [340, 32, 16],
+        "descargaLista": [280, 32, 16],
         // al pasar el ratón por una descarga o una tarea larga: tarjeta con la barra viva grande
         "descargaGrande": [520, 128, 30],
         "progresoGrande": [520, 128, 30],
-        "ia":            [310, 30, 15],
-        "iaLista":       [460, 80, 30],
-        "avisoBotones":  [470, 124, 32],
-        "copiado":       [330, 30, 15],
-        "llamada":       [250, 30, 15],
-        "progreso":      [350, 30, 15],
-        "foco":          [240, 30, 15],
-        "dictado":       [400, 36, 18],
-        "dictadoHecho":  [300, 30, 15],
-        "control":       [400, 30, 15],
-        "orden":         [420, 36, 18],
-        "ordenHecha":    [300, 30, 15],
+        "ia":            [310, 32, 16],
+        "iaLista":       [420, 92, 26],
+        "iaListaBotones": [420, 136, 26],
+        "avisoBotones":  [400, 118, 26],
+        "copiado":       [372, 32, 16],
+        "llamada":       [262, 32, 16],
+        "progreso":      [350, 32, 16],
+        "foco":          [240, 32, 16],
+        "dictado":       [312, 32, 16],
+        "dictadoHecho":  [260, 32, 16],
+        "control":       [330, 32, 16],
+        "orden":         [420, 32, 16],
+        "ordenHecha":    [300, 32, 16],
         "ordenConfirmar": [470, 128, 32],
         // tu móvil (puente_movil.py)
-        "movilCopiado":  [500, 86, 30],
-        "movilLlamada":  [600, 118, 36],
-        "movilSms":      [580, 138, 34],
-        "movilCodigo":   [470, 80, 30],
+        "movilCopiado":  [440, 78, 26],
+        "movilLlamada":  [440, 84, 28],
+        "movilSms":      [440, 132, 26],
+        "movilCodigo":   [392, 78, 26],
         "resumen":       [780, 372, 30],
-        "subtitulos":    [310, 30, 15],
+        "subtitulos":    [310, 32, 16],
         "oculta":        [50, 10, 5]
     })
     // barras de progreso con textura viva (Ajustes › Isla): estilo, movimiento, números que ruedan
@@ -104,17 +113,19 @@ Item {
     readonly property var t: oculta ? tam["oculta"]
                            : vista === "menu" ? [300, 22 + opciones.length * 32, 22]
                            : vista === "reposoEncima" && hayEntorno ? [420, 70, 26]
-                           : vista === "reposo" && soloOyente ? [menuTapa ? 56 : 76, 30, 15]
-                           : vista === "reposo" && nPuntos ? [(menuTapa ? 56 : 112) + nPuntos * 12, 30, 15]
-                           : vista === "reposo" && menuTapa ? [64, 30, 15]
+                           : vista === "reposo" && soloOyente ? [menuTapa ? 56 : 76, 32, 16]
+                           : vista === "reposo" && nPuntos ? [(menuTapa ? 56 : 112) + nPuntos * 12, 32, 16]
+                           : vista === "reposo" && menuTapa ? [64, 32, 16]
                            // órdenes por voz: el ancho se ajusta a lo que dice
                            : vista === "orden" && isla.orden.estado === "pensando"
-                             ? [Math.max(260, Math.min(480, medidaOrden.width + 84)), 30, 15]
+                             ? [Math.max(260, Math.min(480, medidaOrden.width + 84)), 32, 16]
                            : vista === "orden" && isla.orden.estado === "trabajando"
-                             ? [Math.max(380, Math.min(520, medidaOrden.width + 130)), 30, 15]
-                           : vista === "ordenHecha" ? [Math.max(220, Math.min(540, medidaHecha.width + 76)), 30, 15]
-                           : vista === "movilSms" && !isla.movil.puedeResponder ? [580, 96, 32]
-                           : vista === "resumenMini" ? [Math.max(200, Math.min(440, medidaMini.width + 84)), 30, 15]
+                             ? [Math.max(380, Math.min(520, medidaOrden.width + 130)), 32, 16]
+                           : vista === "ordenHecha" ? [Math.max(220, Math.min(540, medidaHecha.width + 76)), 32, 16]
+                           : vista === "movilSms" && !isla.movil.puedeResponder ? [440, 92, 26]
+                           // avisos pequeños: el ancho se ajusta a la frase y al dato
+                           : vista === "hecho" ? [Math.max(200, Math.min(480, medidaAviso.width + medidaDato.width + 64)), 32, 16]
+                           : vista === "resumenMini" ? [Math.max(200, Math.min(440, medidaMini.width + 84)), 32, 16]
                            : (tam[vista] || tam["reposo"])
 
     TextMetrics { id: medidaOrden; font.family: "Inter"; font.pixelSize: 14; font.weight: Font.Medium
@@ -138,11 +149,14 @@ Item {
         }
         return partes.join(" · ") || (r.noche ? "Mañana sin planes" : "Día libre")
     }
+    TextMetrics { id: medidaAviso; font.family: "Inter"; font.pixelSize: 13; font.weight: Font.Medium; text: isla.aviso.titulo || "" }
+    TextMetrics { id: medidaDato; font.family: "Inter"; font.pixelSize: 13; font.weight: Font.Medium; text: isla.aviso.dato || "" }
     TextMetrics { id: medidaHecha; font.family: "Inter"; font.pixelSize: 14; font.weight: Font.DemiBold
         text: isla.orden.texto || "" }
 
     // muelle con un rebote muy ligero (cambia de forma rápido y se asienta sin bailar)
-    component Muelle: NumberAnimation { duration: 400; easing.type: Easing.OutBack; easing.overshoot: 0.7 }
+    // muelle casi sin rebote (como un resorte bien amortiguado): llega rápido y se asienta
+    component Muelle: NumberAnimation { duration: 440; easing.type: Easing.OutBack; easing.overshoot: 0.3 }
 
     // brillo violeta del borde mientras Auraxia piensa
     Item { id: brillo; property real v: 0
@@ -186,23 +200,52 @@ Item {
         property string ultimo: ""
         onTipoChanged: if (tipo !== "") ultimo = tipo     // al fundirse sigue enseñando lo último
         readonly property bool aparte: tipo !== "" && raiz.vista === "musica" && !raiz.oculta
-        property real sep: aparte ? 1 : 0
-        Behavior on sep { NumberAnimation { duration: gotaMusica.aparte ? 720 : 420
-            easing.type: gotaMusica.aparte ? Easing.OutBack : Easing.InOutCubic; easing.overshoot: 1.25 } }
-        readonly property real lado: 30
+        // sep: 0 = dentro de la isla, 1 = separada. Se ve cómo se separa (1,5 s): se hincha,
+        // se estira despacio con el puente afinándose, y se rompe con un pequeño temblor.
+        // Al volver (1,1 s): se acerca, el puente vuelve a salir y se funde con la isla.
+        property real sep: 0
+        property real temblor: 0          // 0..1 al romperse el puente (la burbuja tiembla un poco)
+        property real retroceso: 0        // la isla se recoge un pelo al soltarla o al tragársela
+        onAparteChanged: {
+            if (aparte) { volver.stop(); separar.restart() } else { separar.stop(); volver.restart() }
+            // la zona de la ventana cubre la burbuja (si no, en X11 se recortaría al volver)
+            if (aparte) pastilla.ponerZona(raiz.t[0], raiz.t[1])
+        }
+        Component.onCompleted: if (aparte) sep = 1
+        SequentialAnimation {
+            id: separar
+            NumberAnimation { target: gotaMusica; property: "sep"; to: 0.35; duration: 350; easing.type: Easing.OutQuad }
+            NumberAnimation { target: gotaMusica; property: "sep"; to: 0.85; duration: 900; easing.type: Easing.InOutSine }
+            ParallelAnimation {
+                NumberAnimation { target: gotaMusica; property: "sep"; to: 1; duration: 250; easing.type: Easing.OutQuad }
+                NumberAnimation { target: gotaMusica; property: "temblor"; from: 1; to: 0; duration: 700; easing.type: Easing.Linear }
+                NumberAnimation { target: gotaMusica; property: "retroceso"; from: 1; to: 0; duration: 600; easing.type: Easing.Linear }
+            }
+        }
+        SequentialAnimation {
+            id: volver
+            NumberAnimation { target: gotaMusica; property: "sep"; to: 0.85; duration: 500; easing.type: Easing.InOutSine }
+            NumberAnimation { target: gotaMusica; property: "sep"; to: 0.35; duration: 350; easing.type: Easing.InOutSine }
+            NumberAnimation { target: gotaMusica; property: "sep"; to: 0; duration: 250; easing.type: Easing.OutQuad }
+            ScriptAction { script: pastilla.ponerZona(raiz.t[0], raiz.t[1]) }   // ya fundida: zona normal
+            NumberAnimation { target: gotaMusica; property: "retroceso"; from: 1; to: 0; duration: 600; easing.type: Easing.Linear }
+        }
+        // oscilaciones amortiguadas (como un muelle): la burbuja crece y encoge un 9 %, la isla 4 px
+        readonly property real escalaTemblor: 1 + 0.09 * temblor * temblor * Math.sin((1 - temblor) * 0.7 * 24)
+        readonly property real empuje: 4 * retroceso * retroceso * Math.sin((1 - retroceso) * 0.6 * 20)
+        readonly property real lado: 32
         readonly property real borde: pastilla.x + pastilla.width      // borde derecho de la isla
-        readonly property real hueco: 12
+        readonly property real hueco: 14
         visible: sep > 0.005
         anchors.fill: parent
-        // la zona del ratón también cubre la burbuja
-        onAparteChanged: pastilla.ponerZona(raiz.t[0], raiz.t[1])
         // puente líquido: une la isla y la burbuja por el medio; se adelgaza hasta romperse
         Shape {
             id: cuello
             readonly property real a: gotaMusica.borde - 10
             readonly property real b: gotaRect.x + 10
             readonly property real medio: gotaMusica.lado / 2
-            readonly property real grueso: gotaMusica.lado * 0.62 * Math.max(0, 1 - gotaMusica.sep / 0.7)
+            // el puente se afina mientras se estira y se rompe al llegar a 0,85
+            readonly property real grueso: gotaMusica.lado * 0.84 * Math.pow(Math.max(0, 1 - gotaMusica.sep / 0.85), 1.3)
             visible: grueso > 0.6 && b > a
             preferredRendererType: Shape.CurveRenderer
             opacity: pastilla.opacity
@@ -218,15 +261,18 @@ Item {
         }
         Rectangle {
             id: gotaRect
-            y: 0
-            x: gotaMusica.borde - width + (width + gotaMusica.hueco) * gotaMusica.sep
-            width: gotaMusica.lado; height: gotaMusica.lado
+            // al principio asoma más pequeña (70 %) desde dentro de la isla y crece mientras sale
+            readonly property real crece: 0.7 + 0.3 * Math.min(1, gotaMusica.sep / 0.3)
+            x: gotaMusica.borde - gotaMusica.lado / 2 + (gotaMusica.lado + gotaMusica.hueco) * gotaMusica.sep - width / 2
+            y: (gotaMusica.lado - height) / 2
+            width: gotaMusica.lado * crece; height: width
+            scale: gotaMusica.escalaTemblor
             radius: width / 2
             color: "#000000"
             opacity: pastilla.opacity
             Item {   // lo que lleva dentro (aparece cuando ya se ha separado)
                 anchors.fill: parent
-                opacity: Math.max(0, (gotaMusica.sep - 0.45) * 2)
+                opacity: Math.max(0, Math.min(1, (gotaMusica.sep - 0.88) * 8.3))
                 readonly property string t: gotaMusica.tipo || gotaMusica.ultimo
                 // anillo (descarga y tareas): pista gris y arco de color
                 Shape {
@@ -240,7 +286,7 @@ Item {
                         PathAngleArc { centerX: 11; centerY: 11; radiusX: 9.5; radiusY: 9.5; startAngle: 0; sweepAngle: 360 }
                     }
                     ShapePath {
-                        strokeColor: "#4fd3ff"; strokeWidth: 2.2; fillColor: "transparent"; capStyle: ShapePath.RoundCap
+                        strokeColor: "white"; strokeWidth: 2.2; fillColor: "transparent"; capStyle: ShapePath.RoundCap
                         PathAngleArc { centerX: 11; centerY: 11; radiusX: 9.5; radiusY: 9.5; startAngle: -90
                             sweepAngle: anillo.pct >= 0 ? Math.max(8, 360 * anillo.pct) : 100 }
                     }
@@ -273,7 +319,7 @@ Item {
                         model: 3
                         Rectangle {
                             required property int index
-                            width: 4; height: 4; radius: 2; color: "#b69cff"
+                            width: 4; height: 4; radius: 2; color: "white"
                             SequentialAnimation on opacity {
                                 running: gotaMusica.visible; loops: Animation.Infinite
                                 PauseAnimation { duration: index * 160 }
@@ -286,7 +332,7 @@ Item {
                 Item {   // Foco: luna
                     visible: parent.t === "foco"
                     anchors.centerIn: parent; width: 14; height: 14
-                    Rectangle { anchors.fill: parent; radius: 7; color: "#b69cff" }
+                    Rectangle { anchors.fill: parent; radius: 7; color: "#ff9f0a" }
                     Rectangle { x: 4.5; y: -2; width: 13; height: 13; radius: 6.5; color: "#000000" }
                 }
             }
@@ -300,8 +346,8 @@ Item {
         }
     }
 
-    Oreja { x: pastilla.x - 8 + (1 - pastilla.scale) * pastilla.width / 2 }
-    Oreja { derecha: true; x: pastilla.x + pastilla.width - (1 - pastilla.scale) * pastilla.width / 2 }
+    Oreja { x: pastilla.x - 8 + (1 - pastilla.scale) * pastilla.width / 2 - gotaMusica.empuje / 2 }
+    Oreja { derecha: true; x: pastilla.x + pastilla.width - (1 - pastilla.scale) * pastilla.width / 2 + gotaMusica.empuje / 2 }
 
     Rectangle {
         id: pastilla
@@ -311,9 +357,11 @@ Item {
         topLeftRadius: 0; topRightRadius: 0
         color: "#000000"
         // sin borde (es una muesca); solo el brillo violeta mientras Auraxia piensa
-        border.width: vista === "ia" ? 1.5 : 0
-        border.color: Qt.rgba(0.66, 0.55, 1, 0.45 + 0.5 * brillo.v)
+        border.width: vista === "ia" ? 1 : 0
+        border.color: Qt.rgba(1, 1, 1, 0.12 + 0.18 * brillo.v)
         transformOrigin: Item.Top     // al crecer con el ratón sigue pegada arriba
+        // al soltar la gota (o tragársela) la isla se estira y se recoge un pelo, como un líquido
+        transform: Scale { origin.x: pastilla.width / 2; xScale: 1 + gotaMusica.empuje / Math.max(1, pastilla.width) }
         clip: true
         opacity: raiz.oculta ? 0 : 1
         scale: zonaRaton.hovered && vista !== "musicaGrande" ? 1.03 : 1
@@ -328,7 +376,7 @@ Item {
         // y se ajusta al tamaño final cuando acaba la animación.
         function ponerZona(w, h) {
             if (raiz.oculta) { isla.zona(0, 0, 1, 1); return }      // escondida: no estorba al ratón
-            isla.zona((raiz.width - w) / 2 - 5, 0, w + 10 + (gotaMusica.aparte ? gotaMusica.lado + gotaMusica.hueco : 0), h + pastilla.y + 8)
+            isla.zona((raiz.width - w) / 2 - 5, 0, w + 10 + (gotaMusica.aparte || gotaMusica.sep > 0.005 ? gotaMusica.lado + gotaMusica.hueco + 8 : 0), h + pastilla.y + 8)
         }
         Connections {
             target: raiz
@@ -351,8 +399,8 @@ Item {
                 if (vista === "menu") return
                 if (vista === "reposo" || vista === "reposoEncima") isla.accion("abrir-auraxia")
                 else if (vista === "descargaLista") isla.accion("abrir-descarga")
-                else if (vista === "iaLista" || vista === "ia") isla.accion("abrir-auraxia")
-                else if (vista === "aviso" || vista === "avisoBotones" || vista === "copiado") isla.accion("cerrar")
+                else if (vista === "iaLista" || vista === "iaListaBotones" || vista === "ia") isla.accion("abrir-auraxia")
+                else if (vista === "aviso" || vista === "avisoBotones" || vista === "hecho" || vista === "copiado") isla.accion("cerrar")
                 else if (vista === "llamada") isla.accion("volver-llamada")
                 else if (vista === "dictado") isla.accion("parar-dictado")
                 else if (vista === "orden" && isla.orden.estado === "escuchando") isla.accion("parar-dictado")
@@ -366,14 +414,21 @@ Item {
 
         // ---------- capas de contenido (aparecen con fundido y un poco de zoom)
         component Capa: Item {
+            id: capaC
             property string nombre
+            readonly property bool activa: raiz.capa === nombre
             anchors.fill: parent
             visible: opacity > 0
-            opacity: raiz.capa === nombre ? 1 : 0
-            scale: raiz.capa === nombre ? 1 : 0.96
-            // el contenido nuevo entra cuando la cápsula ya va por la mitad; el viejo se va enseguida
-            Behavior on opacity { NumberAnimation { duration: raiz.capa === nombre ? 200 : 110; easing.type: Easing.InOutQuad } }
+            opacity: activa ? 1 : 0
+            scale: activa ? 1 : 0.965
+            transform: Translate { y: capaC.activa ? 0 : 4
+                Behavior on y { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } } }
+            // el contenido nuevo entra cuando la cápsula ya ha empezado a cambiar; el viejo se va enseguida
+            Behavior on opacity { NumberAnimation { duration: capaC.activa ? 260 : 120; easing.type: Easing.InOutQuad } }
             Behavior on scale { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
+            // desenfoque solo mientras entra o sale (luego no gasta nada)
+            layer.enabled: opacity > 0.01 && opacity < 0.99
+            layer.effect: MultiEffect { blurEnabled: true; blurMax: 14; blur: 1 - capaC.opacity }
         }
         // Pastilla o círculo vectorial con suavizado (nítido en la RTX y también sin gráfica)
         component Texto: Text {
@@ -437,6 +492,8 @@ Item {
                     "volumen": "M4 9.5 h3.5 L12 6 v12 L7.5 14.5 H4 Z",
                     "bajar":   "M12 4 v12 M7 11 l5 5 l5 -5 M5 20 h14",
                     "ok":      "M5 12.5 l4.5 4.5 L19 7.5",
+                    "okCirculo": "M21 12 A9 9 0 1 1 3 12 A9 9 0 1 1 21 12 Z M8 12.3 L10.7 15 L16 9.6",
+                    "teclado": "M4.5 6.5 H19.5 A1.5 1.5 0 0 1 21 8 V16 A1.5 1.5 0 0 1 19.5 17.5 H4.5 A1.5 1.5 0 0 1 3 16 V8 A1.5 1.5 0 0 1 4.5 6.5 Z M7 10 H7.1 M10.3 10 H10.4 M13.6 10 H13.7 M16.9 10 H17 M8 14 H16",
                     "ondasVol": "M15.5 9 a4.5 4.5 0 0 1 0 6 M18 6.5 a8 8 0 0 1 0 11",
                     "alerta":  "M12 7 v6 M12 17 v0.5",
                     "rayo":    "M13 2 L4 14 h7 l-1 8 l9 -12 h-7 Z",
@@ -537,7 +594,7 @@ Item {
                     Image { source: raiz.mariposa; width: 16; height: 16; sourceSize: Qt.size(64, 64); smooth: true; anchors.verticalCenter: parent.verticalCenter; mipmap: true }
                     Texto { id: preg; anchors.verticalCenter: parent.verticalCenter; text: "Pregúntale a Auraxia" }
                     Item { width: parent.width - 16 - preg.implicitWidth - atajo.implicitWidth - 16 - 1; height: 1 }
-                    Texto { id: atajo; anchors.verticalCenter: parent.verticalCenter; text: "Super+A"; color: "#a9a9c8"; font.pixelSize: 12 }
+                    Texto { id: atajo; anchors.verticalCenter: parent.verticalCenter; text: "Super+A"; color: Qt.rgba(1, 1, 1, 0.6); font.pixelSize: 12 }
                 }
                 Row {
                     visible: raiz.hayEntorno
@@ -549,7 +606,7 @@ Item {
                     }
                     Repeater {
                         model: isla.entorno.ciudades || []
-                        Texto { text: modelData.nombre + "  " + modelData.hora; font.pixelSize: 12; color: "#b9b9d6"
+                        Texto { text: modelData.nombre + "  " + modelData.hora; font.pixelSize: 12; color: Qt.rgba(1, 1, 1, 0.6)
                             anchors.verticalCenter: parent ? parent.verticalCenter : undefined }
                     }
                 }
@@ -615,7 +672,7 @@ Item {
                         width: parent.width - 66 - 16 - ondasG.width - 16
                         anchors.verticalCenter: parent.verticalCenter; spacing: 3
                         Texto { width: parent.width; text: isla.musica.titulo || ""; font.pixelSize: 16; font.weight: Font.DemiBold }
-                        Texto { width: parent.width; text: isla.musica.artista || ""; font.pixelSize: 14; color: "#a9a9c8"; font.weight: Font.Normal }
+                        Texto { width: parent.width; text: isla.musica.artista || ""; font.pixelSize: 14; color: Qt.rgba(1, 1, 1, 0.6); font.weight: Font.Normal }
                     }
                     Ondas { id: ondasG; alto: 24; barras: 6; anchors.verticalCenter: parent.verticalCenter }
                 }
@@ -630,7 +687,7 @@ Item {
                         onTriggered: progreso.pos = isla.posicion() }
                     // los dos tiempos con el mismo ancho fijo: así la barra queda centrada y alineada
                     // con la portada (izquierda) y con las ondas (derecha)
-                    Texto { width: 36; horizontalAlignment: Text.AlignLeft; text: progreso.mmss(progreso.pos); font.pixelSize: 11; color: "#8c8cab"; anchors.verticalCenter: parent.verticalCenter
+                    Texto { width: 36; horizontalAlignment: Text.AlignLeft; text: progreso.mmss(progreso.pos); font.pixelSize: 11; color: Qt.rgba(1, 1, 1, 0.5); anchors.verticalCenter: parent.verticalCenter
                         font.features: { "tnum": 1 } }
                     Rectangle {
                         width: parent.width - 2 * 36 - 2 * parent.spacing; height: 5; radius: 2.5; color: Qt.rgba(1, 1, 1, 0.18)
@@ -639,7 +696,7 @@ Item {
                             width: progreso.dur > 0 ? parent.width * Math.min(1, progreso.pos / progreso.dur) : 0
                             Behavior on width { NumberAnimation { duration: 900 } } }
                     }
-                    Texto { width: 36; horizontalAlignment: Text.AlignRight; text: progreso.dur > 0 ? "-" + progreso.mmss(progreso.dur - progreso.pos) : ""; font.pixelSize: 11; color: "#8c8cab"; anchors.verticalCenter: parent.verticalCenter
+                    Texto { width: 36; horizontalAlignment: Text.AlignRight; text: progreso.dur > 0 ? "-" + progreso.mmss(progreso.dur - progreso.pos) : ""; font.pixelSize: 11; color: Qt.rgba(1, 1, 1, 0.5); anchors.verticalCenter: parent.verticalCenter
                         font.features: { "tnum": 1 } }
                 }
                 Row {
@@ -670,80 +727,166 @@ Item {
             }
         }
 
-        component CabeceraAviso: Row {
-            spacing: 13
+        // ---------- avisos: negro, blanco y dos grises; el color solo cuando significa algo
+        // persona sin foto: círculo gris con sus iniciales (como un contacto) + icono pequeño de la app
+        component Avatar: Item {
+            property string iniciales: ""
+            property string app: ""
+            property real lado: 40
+            width: lado; height: lado
             Rectangle {
-                id: cuadro
-                width: isla.aviso.imagen ? 66 : 42; height: 42; radius: 12
-                anchors.verticalCenter: parent.verticalCenter
-                color: isla.aviso.color || "#8b5cff"
-                clip: true
-                Icono { anchors.centerIn: parent; lado: 22; visible: !isla.aviso.imagen
-                    que: ({"ok": "ok", "alerta": "alerta", "bolt": "rayo"})[isla.aviso.icono] || isla.aviso.icono || "rayo" }
-                Image { anchors.fill: parent; visible: !!isla.aviso.imagen; source: isla.aviso.imagen || ""
-                    fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 200 }
+                anchors.fill: parent; radius: width / 2
+                gradient: Gradient { GradientStop { position: 0; color: "#a3a8b5" } GradientStop { position: 1; color: "#7c818f" } }
+                Text { anchors.centerIn: parent; text: parent.parent.iniciales || "?"; color: "white"
+                    font.family: "Inter"; font.pixelSize: parent.parent.lado * 0.4; font.weight: Font.DemiBold }
             }
-            Column {
-                width: parent.width - cuadro.width - 13; anchors.verticalCenter: parent.verticalCenter; spacing: 3
-                Texto { width: parent.width; text: isla.aviso.titulo || ""; font.pixelSize: 14; font.weight: Font.DemiBold }
-                Texto { width: parent.width; text: isla.aviso.texto || ""; font.pixelSize: 13; color: "#c5c5df"; font.weight: Font.Normal
-                    visible: text !== "" }
+            Rectangle {   // insignia de la app, con un filo negro que la separa del círculo
+                visible: !!parent.app && insignia.status === Image.Ready
+                width: 21; height: 21; radius: 7; color: "#000000"
+                x: parent.width - 16; y: parent.height - 16
+                Image { id: insignia; anchors.centerIn: parent; width: 17; height: 17
+                    source: parent.parent.app ? "image://icono/" + parent.parent.app : ""; sourceSize: Qt.size(64, 64)
+                    smooth: true; mipmap: true }
             }
         }
+        // cuadrito gris con un icono de línea fina (o la fecha, en el calendario)
+        component Losa: Rectangle {
+            property string icono: ""
+            property color tinta: "white"
+            width: 40; height: 40; radius: 11; color: Qt.rgba(1, 1, 1, 0.1)
+            Icono { anchors.centerIn: parent; visible: parent.icono !== "calendario"; que: parent.icono; lado: 20; grosor: 1.7
+                tinta: parent.tinta }
+            Column {
+                visible: parent.icono === "calendario"; anchors.centerIn: parent; spacing: 0
+                Text { anchors.horizontalCenter: parent.horizontalCenter; color: "#ff6961"; font.family: "Inter"
+                    font.pixelSize: 10; font.weight: Font.Bold; font.letterSpacing: 0.6
+                    text: ["DOM", "LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB"][new Date(raiz.ahoraMin).getDay()] }
+                Text { anchors.horizontalCenter: parent.horizontalCenter; color: "white"; font.family: "Inter"
+                    font.pixelSize: 17; font.weight: Font.DemiBold; text: new Date(raiz.ahoraMin).getDate() }
+            }
+        }
+        component CabeceraAviso: Row {
+            spacing: 12
+            readonly property bool persona: !!isla.aviso.persona
+            readonly property bool imagen: !!isla.aviso.imagen
+            Item {
+                id: delante
+                width: parent.imagen ? 64 : 40; height: 40
+                Avatar { visible: parent.parent.persona; iniciales: isla.aviso.iniciales || ""; app: isla.aviso.app || "" }
+                Rectangle {
+                    visible: parent.parent.imagen && !parent.parent.persona
+                    anchors.fill: parent; radius: 8; clip: true; color: Qt.rgba(1, 1, 1, 0.08)
+                    Image { anchors.fill: parent; source: isla.aviso.imagen || ""; fillMode: Image.PreserveAspectCrop
+                        asynchronous: true; sourceSize.width: 256; smooth: true; mipmap: true }
+                    Rectangle { anchors.fill: parent; radius: 8; color: "transparent"; border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.15) }
+                }
+                Losa {
+                    visible: !parent.parent.persona && !parent.parent.imagen
+                    icono: ({"ok": "okCirculo", "alerta": "alerta", "bolt": "rayo"})[isla.aviso.icono] || isla.aviso.icono || "rayo"
+                    // rojo solo para lo urgente (batería baja, llamada perdida)
+                    tinta: ["#ef4444", "#ff3b30", "#ff453a"].indexOf(String(isla.aviso.color || "").toLowerCase()) >= 0 ? raiz.rojo : "white"
+                }
+            }
+            Column {
+                width: parent.width - delante.width - 12; spacing: 2; topPadding: 1
+                Item {
+                    width: parent.width; height: tituloA.implicitHeight
+                    Texto { id: tituloA; width: parent.width - (cuandoA.visible ? cuandoA.implicitWidth + 8 : 0)
+                        text: isla.aviso.titulo || ""; font.pixelSize: 15; font.weight: Font.DemiBold; font.letterSpacing: -0.15 }
+                    Texto { id: cuandoA; anchors.right: parent.right; anchors.baseline: tituloA.baseline
+                        visible: text !== ""; text: isla.aviso.cuando || ""; font.pixelSize: 12; color: raiz.gris2 }
+                }
+                Text { width: parent.width; text: isla.aviso.texto || ""; visible: text !== ""
+                    color: raiz.gris1; font.family: "Inter"; font.pixelSize: 14; lineHeight: 1.08
+                    wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight }
+            }
+        }
+        // botones: grises y del mismo ancho; como mucho uno en blanco (lo que vas a hacer)
         component BotonPastilla: Rectangle {
             property string texto
             property bool principal: false
             signal pulsado()
-            height: 30; radius: 15
+            height: 32; radius: 16
             width: Math.max(84, et.implicitWidth + 30)
-            color: principal ? (isla.aviso.color || "#8b5cff") : (sobreB.hovered ? Qt.rgba(1, 1, 1, 0.22) : Qt.rgba(1, 1, 1, 0.13))
-            scale: pulsaB.pressed ? 0.94 : 1
+            color: principal ? (sobreB.hovered ? "#e8e8ec" : "white")
+                             : (sobreB.hovered ? Qt.rgba(1, 1, 1, 0.2) : Qt.rgba(1, 1, 1, 0.12))
+            scale: pulsaB.pressed ? 0.96 : 1
             Behavior on scale { NumberAnimation { duration: 120 } }
-            Texto { id: et; anchors.centerIn: parent; text: parent.texto; font.pixelSize: 13; font.weight: Font.DemiBold }
+            Behavior on color { ColorAnimation { duration: 120 } }
+            Texto { id: et; anchors.centerIn: parent; text: parent.texto; font.pixelSize: 13; font.weight: Font.DemiBold
+                color: parent.principal ? "black" : "white" }
             HoverHandler { id: sobreB; cursorShape: Qt.PointingHandCursor }
             TapHandler { id: pulsaB; onTapped: parent.pulsado() }
         }
+        component FilaBotones: Row {
+            id: filaB
+            property var botones: []
+            property bool conPrincipal: false
+            signal pulsado(var boton)
+            spacing: 8
+            Repeater {
+                model: filaB.botones
+                BotonPastilla { texto: modelData.texto; principal: filaB.conPrincipal && index === 0
+                    width: (filaB.width - filaB.spacing * (filaB.botones.length - 1)) / Math.max(1, filaB.botones.length)
+                    onPulsado: filaB.pulsado(modelData) }
+            }
+        }
 
         Capa { nombre: "aviso"
-            CabeceraAviso { anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 18 }
+            CabeceraAviso { anchors.fill: parent; anchors.topMargin: 14; anchors.leftMargin: 14; anchors.rightMargin: 16 }
         }
 
         Capa { nombre: "avisoBotones"
             Item {
-                anchors.fill: parent; anchors.margins: 16; anchors.leftMargin: 18; anchors.rightMargin: 18
-                CabeceraAviso { width: parent.width; height: 48 }
-                Row {
-                    anchors.bottom: parent.bottom; anchors.right: parent.right; spacing: 8
-                    Repeater {
-                        model: isla.aviso.botones || []
-                        BotonPastilla { texto: modelData.texto; principal: index === 0
-                            onPulsado: isla.accion("boton:" + modelData.id) }
-                    }
+                anchors.fill: parent; anchors.topMargin: 14; anchors.leftMargin: 14; anchors.rightMargin: 14; anchors.bottomMargin: 14
+                CabeceraAviso { width: parent.width - 2; height: 48 }
+                FilaBotones {
+                    anchors.bottom: parent.bottom; width: parent.width
+                    botones: isla.aviso.botones || []; conPrincipal: !!isla.aviso.principal
+                    onPulsado: (b) => isla.accion("boton:" + b.id)
                 }
             }
         }
 
-        // «Copiado: ...» un momento
-        Capa { nombre: "copiado"
+        // aviso pequeño (sin botones): icono · frase · dato a la derecha (14 s, 80 %, 1:23...)
+        Capa { nombre: "hecho"
             Row {
-                anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 8
-                Icono { que: "copiar"; lado: 14; grosor: 2; tinta: "#c9b8ff"; anchors.verticalCenter: parent.verticalCenter }
-                Texto { width: parent.width - 22; anchors.verticalCenter: parent.verticalCenter
-                    text: "Copiado: " + (isla.aviso.texto || "") }
+                anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 13; spacing: 9
+                Icono { id: icoHecho; anchors.verticalCenter: parent.verticalCenter; lado: 16; grosor: 1.7
+                    que: ({"ok": "okCirculo", "bolt": "rayo", "whatsapp": "telefono"})[isla.aviso.icono] || isla.aviso.icono || "okCirculo"
+                    tinta: ["#ef4444", "#ff3b30", "#ff453a"].indexOf(String(isla.aviso.color || "").toLowerCase()) >= 0 ? raiz.rojo : "white" }
+                Texto { width: parent.width - 16 - datoHecho.implicitWidth - 18; anchors.verticalCenter: parent.verticalCenter
+                    text: isla.aviso.titulo || ""; font.weight: Font.DemiBold }
+                Texto { id: datoHecho; anchors.verticalCenter: parent.verticalCenter; text: isla.aviso.dato || ""
+                    color: raiz.gris2; font.weight: Font.DemiBold; font.features: { "tnum": 1 } }
             }
         }
 
-        // llamada en curso (WhatsApp o tu móvil): tiempo y, al tocar, vuelve a la llamada
+        // «Copiado»: lo copiado manda (en letra de código si lo parece); «Copiado» va a un lado
+        Capa { nombre: "copiado"
+            Row {
+                anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 13; spacing: 9
+                Icono { que: "copiar"; lado: 16; grosor: 1.7; tinta: Qt.rgba(1, 1, 1, 0.6); anchors.verticalCenter: parent.verticalCenter }
+                Text { width: parent.width - 16 - copiadoT.implicitWidth - 18; anchors.verticalCenter: parent.verticalCenter
+                    readonly property bool codigo: /[\/@$=_{}<>|\\]|^\S+\.\S+$|^(ssh|git|sudo|cd|npm|pip|docker) /.test(isla.aviso.texto || "")
+                    text: isla.aviso.texto || ""; color: "white"; elide: Text.ElideRight; maximumLineCount: 1
+                    font.family: codigo ? "JetBrains Mono" : "Inter"; font.pixelSize: codigo ? 12 : 13
+                    font.weight: codigo ? Font.Normal : Font.DemiBold }
+                Texto { id: copiadoT; anchors.verticalCenter: parent.verticalCenter; text: "Copiado"; color: raiz.gris2; font.weight: Font.DemiBold }
+            }
+        }
+
+        // llamada en curso (WhatsApp o tu móvil): quién, y el tiempo en verde; al tocar, vuelve a la llamada
         Capa { nombre: "llamada"
             Row {
-                anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 8
-                Rectangle { width: 18; height: 18; radius: 9; color: isla.llamada.app === "WhatsApp" || !isla.llamada.app ? "#25d366" : "#30c85a"; anchors.verticalCenter: parent.verticalCenter
-                    Icono { anchors.centerIn: parent; que: "telefono"; lado: 11; grosor: 2.2; tinta: "white" } }
-                Texto { id: llamadaT; anchors.verticalCenter: parent.verticalCenter; text: isla.llamada.app || "WhatsApp"; color: "#7ef0a8"
-                    elide: Text.ElideRight; width: Math.min(implicitWidth, 150) }
-                Item { width: parent.width - 18 - llamadaT.width - reloj.width - ondasL.width - 32; height: 1 }
-                Ondas { id: ondasL; alto: 11; barras: 4; activas: raiz.vista === "llamada"; tinta: "#7ef0a8"; anchors.verticalCenter: parent.verticalCenter }
-                Texto { id: reloj; anchors.verticalCenter: parent.verticalCenter; font.features: { "tnum": 1 }
+                anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 13; spacing: 9
+                Icono { anchors.verticalCenter: parent.verticalCenter; que: "telefono"; lado: 16; grosor: 1.7; tinta: raiz.verde }
+                Texto { id: llamadaT; anchors.verticalCenter: parent.verticalCenter; font.weight: Font.DemiBold
+                    text: isla.llamada.nombre || isla.llamada.app || "WhatsApp"
+                    width: parent.width - 16 - ondasL.width - reloj.width - 9 * 3 - 4 }
+                Ondas { id: ondasL; alto: 11; barras: 4; activas: raiz.vista === "llamada"; tinta: raiz.verde; anchors.verticalCenter: parent.verticalCenter }
+                Texto { id: reloj; anchors.verticalCenter: parent.verticalCenter; font.features: { "tnum": 1 }; color: raiz.verde
+                    font.weight: Font.DemiBold
                     property int seg: 0
                     text: Math.floor(seg / 60) + ":" + ("0" + (seg % 60)).slice(-2)
                     Timer { interval: 500; repeat: true; triggeredOnStart: true; running: raiz.vista === "llamada"
@@ -754,13 +897,10 @@ Item {
         // ---------- tu móvil (puente_movil.py) ----------
         component CuadroMovil: Rectangle {
             property string que: "movil"
-            property real lado: 46
-            width: lado; height: lado; radius: lado * 0.27
-            gradient: Gradient {
-                GradientStop { position: 0; color: "#46d97f" }
-                GradientStop { position: 1; color: "#1fae55" }
-            }
-            Icono { anchors.centerIn: parent; que: parent.que; lado: parent.lado * 0.5; grosor: 2; tinta: "white" }
+            property real lado: 40
+            width: lado; height: lado; radius: lado * 0.275
+            color: Qt.rgba(1, 1, 1, 0.1)
+            Icono { anchors.centerIn: parent; que: parent.que; lado: parent.lado * 0.5; grosor: 1.7; tinta: "white" }
         }
         component Tecla: Rectangle {
             property string texto
@@ -768,37 +908,36 @@ Item {
             color: Qt.rgba(1, 1, 1, 0.14); border.color: Qt.rgba(1, 1, 1, 0.10)
             Texto { id: tt; anchors.centerIn: parent; text: parent.texto; font.pixelSize: 12; font.weight: Font.DemiBold }
         }
-        component BotonRedondo: Column {
+        component BotonRedondo: Item {
             property string icono
-            property string texto
-            property color fondo: Qt.rgba(1, 1, 1, 0.14)
+            property string ayuda
+            property color fondo: Qt.rgba(1, 1, 1, 0.12)
             property real giro: 0
             property bool apagado: false
+            property real lado: 44
             signal pulsado()
-            spacing: 5
+            width: lado; height: lado
             opacity: apagado ? 0.4 : 1
+            anchors.verticalCenter: parent ? parent.verticalCenter : undefined
             Rectangle {
-                width: 44; height: 44; radius: 22; color: parent.fondo
-                anchors.horizontalCenter: parent.horizontalCenter
-                scale: pulsaR.pressed ? 0.9 : (sobreR.hovered ? 1.07 : 1)
+                anchors.fill: parent; radius: width / 2; color: parent.fondo
+                scale: pulsaR.pressed ? 0.9 : (sobreR.hovered ? 1.05 : 1)
                 Behavior on scale { NumberAnimation { duration: 120 } }
-                Icono { anchors.centerIn: parent; que: parent.parent.icono; lado: 21; grosor: 2; tinta: "white"
+                Icono { anchors.centerIn: parent; que: parent.parent.icono; lado: parent.width * 0.44; grosor: 1.8; tinta: "white"
                     rotation: parent.parent.giro }
                 HoverHandler { id: sobreR; cursorShape: Qt.PointingHandCursor }
                 TapHandler { id: pulsaR; onTapped: if (!parent.parent.apagado) parent.parent.pulsado() }
             }
-            Texto { anchors.horizontalCenter: parent.horizontalCenter; text: parent.texto; font.pixelSize: 11
-                color: Qt.rgba(1, 1, 1, 0.72) }
         }
 
         // «Copiado en tu S24 Ultra»: lo copiaste en el móvil y ya está en el PC
         Capa { nombre: "movilCopiado"
             Row {
-                anchors.fill: parent; anchors.leftMargin: 26; anchors.rightMargin: 26; anchors.topMargin: 8
-                spacing: 14
+                anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 18
+                spacing: 12
                 CuadroMovil { anchors.verticalCenter: parent.verticalCenter }
                 Column {
-                    width: parent.width - 46 - teclas.width - 28; anchors.verticalCenter: parent.verticalCenter; spacing: 5
+                    width: parent.width - 40 - teclas.width - 24; anchors.verticalCenter: parent.verticalCenter; spacing: 3
                     Texto { width: parent.width; text: isla.movil.titulo || ""; font.pixelSize: 15; font.weight: Font.DemiBold }
                     Texto { width: parent.width; text: isla.movil.texto || ""; font.family: "JetBrains Mono"
                         font.pixelSize: 12; color: Qt.rgba(1, 1, 1, 0.66) }
@@ -813,50 +952,35 @@ Item {
             }
         }
 
-        // te están llamando al móvil: Rechazar / Silenciar / Responder
+        // te están llamando al móvil: silenciar, colgar y coger (color solo en colgar y coger)
         Capa { nombre: "movilLlamada"
             Row {
-                anchors.fill: parent; anchors.leftMargin: 30; anchors.rightMargin: 28; anchors.topMargin: 6
-                spacing: 16
+                anchors.fill: parent; anchors.leftMargin: 18; anchors.rightMargin: 18
+                spacing: 13
                 Item {
-                    width: 62; height: 62; anchors.verticalCenter: parent.verticalCenter
-                    // ondas que laten mientras suena
-                    Repeater { model: 2
-                        Rectangle { anchors.centerIn: parent; width: 62; height: 62; radius: 31; color: "transparent"
-                            border.width: 2; border.color: "#34c759"
-                            property real f: 0
-                            scale: 1 + f * 0.38; opacity: (1 - f) * 0.55
-                            SequentialAnimation on f { running: raiz.vista === "movilLlamada" && !isla.movil.silenciada
-                                loops: Animation.Infinite
-                                PauseAnimation { duration: index * 700 }
-                                NumberAnimation { from: 0; to: 1; duration: 1400; easing.type: Easing.OutCubic } } } }
-                    Rectangle {
-                        anchors.fill: parent; radius: 31
-                        gradient: Gradient {
-                            GradientStop { position: 0; color: "#ff9a6b" }
-                            GradientStop { position: 1; color: "#e24c8a" }
-                        }
-                        Text { anchors.centerIn: parent; text: isla.movil.iniciales || "?"; color: "white"
-                            font.family: "Sora"; font.pixelSize: 22; font.weight: Font.DemiBold }
-                    }
+                    width: 48; height: 48; anchors.verticalCenter: parent.verticalCenter
+                    // halo blanco muy suave que respira mientras suena
+                    Rectangle { id: haloL; anchors.centerIn: parent; width: 48; height: 48; radius: 24; color: "transparent"
+                        border.color: "white"; property real f: 0
+                        border.width: 2 + f * 7; opacity: 0.16 * (1 - f); scale: 1 + f * 0.15
+                        NumberAnimation on f { running: raiz.vista === "movilLlamada" && !isla.movil.silenciada
+                            from: 0; to: 1; duration: 1600; loops: Animation.Infinite; easing.type: Easing.OutCubic } }
+                    Avatar { lado: 48; iniciales: isla.movil.iniciales || "?" }
                 }
                 Column {
-                    width: parent.width - 62 - botonesL.width - 32; anchors.verticalCenter: parent.verticalCenter; spacing: 5
-                    Text { width: parent.width; text: isla.movil.nombre || ""; color: "white"; elide: Text.ElideRight
-                        font.family: "Sora"; font.pixelSize: 19; font.weight: Font.DemiBold }
-                    Row { spacing: 6
-                        Icono { que: "movil"; lado: 13; grosor: 1.8; tinta: Qt.rgba(1, 1, 1, 0.62); anchors.verticalCenter: parent.verticalCenter }
-                        Texto { text: isla.movil.botones === false ? "Abre «Mi móvil» para contestar desde el PC"
-                                    : isla.movil.silenciada ? "Sin timbre · sigue en tu móvil" : "Llamada en tu móvil"
-                            font.pixelSize: 12; color: Qt.rgba(1, 1, 1, 0.62) } }
+                    width: parent.width - 48 - botonesL.width - 26; anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                    Texto { width: parent.width; text: isla.movil.nombre || ""; font.pixelSize: 17; font.weight: Font.DemiBold; font.letterSpacing: -0.2 }
+                    Texto { width: parent.width; font.pixelSize: 13; color: raiz.gris1; font.weight: Font.Normal
+                        text: isla.movil.botones === false ? "Abre «Mi móvil» para contestar desde el PC"
+                            : isla.movil.silenciada ? "Sin timbre, sigue sonando en tu móvil" : "Llamada en tu móvil" }
                 }
                 Row {
-                    id: botonesL; spacing: 16; anchors.verticalCenter: parent.verticalCenter
-                    BotonRedondo { icono: "telefono"; giro: 135; texto: "Rechazar"; fondo: "#ff3b30"; apagado: isla.movil.botones === false
-                        onPulsado: isla.accion("movil:rechazar") }
-                    BotonRedondo { icono: "sinTimbre"; texto: "Silenciar"; apagado: !!isla.movil.silenciada || isla.movil.botones === false
+                    id: botonesL; spacing: 10; anchors.verticalCenter: parent.verticalCenter
+                    BotonRedondo { lado: 36; icono: "sinTimbre"; ayuda: "Silenciar"; apagado: !!isla.movil.silenciada || isla.movil.botones === false
                         onPulsado: isla.accion("movil:silenciar") }
-                    BotonRedondo { icono: "telefono"; texto: "Responder"; fondo: "#34c759"; apagado: isla.movil.botones === false
+                    BotonRedondo { icono: "telefono"; giro: 135; ayuda: "Colgar"; fondo: raiz.rojo; apagado: isla.movil.botones === false
+                        onPulsado: isla.accion("movil:rechazar") }
+                    BotonRedondo { icono: "telefono"; ayuda: "Coger"; fondo: raiz.verde; apagado: isla.movil.botones === false
                         onPulsado: isla.accion("movil:responder") }
                 }
             }
@@ -865,32 +989,32 @@ Item {
         // SMS del móvil: se lee y se contesta aquí (Intro envía, Esc lo deja)
         Capa { nombre: "movilSms"
             Item {
-                anchors.fill: parent; anchors.leftMargin: 26; anchors.rightMargin: 26; anchors.topMargin: 18
+                anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 16; anchors.topMargin: 14
                 Row {
-                    id: cabSms; width: parent.width; spacing: 14
-                    CuadroMovil { que: "sms"; lado: 44 }
+                    id: cabSms; width: parent.width; spacing: 12
+                    Avatar { iniciales: isla.movil.iniciales || (isla.movil.titulo || "?").charAt(0).toUpperCase(); app: "aurora-movil" }
                     Column {
-                        width: parent.width - 58; spacing: 4
-                        Row { width: parent.width
-                            Texto { width: parent.width - horaSms.width; text: isla.movil.titulo || ""; font.pixelSize: 15; font.weight: Font.DemiBold }
-                            Texto { id: horaSms; text: "SMS · ahora"; font.pixelSize: 12; color: Qt.rgba(1, 1, 1, 0.5) } }
-                        Text { width: parent.width; text: isla.movil.texto || ""; color: Qt.rgba(1, 1, 1, 0.78)
-                            font.family: "Inter"; font.pixelSize: 13; wrapMode: Text.Wrap; maximumLineCount: 2
+                        width: parent.width - 52; spacing: 2
+                        Item { width: parent.width; height: tituloSms.implicitHeight
+                            Texto { id: tituloSms; width: parent.width - horaSms.implicitWidth - 8; text: isla.movil.titulo || ""; font.pixelSize: 15; font.weight: Font.DemiBold }
+                            Texto { id: horaSms; anchors.right: parent.right; anchors.baseline: tituloSms.baseline; text: "ahora"; font.pixelSize: 12; color: raiz.gris2 } }
+                        Text { width: parent.width; text: isla.movil.texto || ""; color: raiz.gris1
+                            font.family: "Inter"; font.pixelSize: 14; wrapMode: Text.Wrap; maximumLineCount: 2
                             elide: Text.ElideRight; lineHeight: 1.1 }
                     }
                 }
                 Row {
                     visible: !!isla.movil.puedeResponder
-                    anchors.left: parent.left; anchors.leftMargin: 58; anchors.right: parent.right
-                    anchors.bottom: parent.bottom; anchors.bottomMargin: 18; spacing: 10
+                    anchors.left: parent.left; anchors.leftMargin: 52; anchors.right: parent.right
+                    anchors.bottom: parent.bottom; anchors.bottomMargin: 14; spacing: 8
                     Rectangle {
                         width: parent.width - 48; height: 38; radius: 19
-                        color: Qt.rgba(1, 1, 1, 0.10); border.color: campoSms.activeFocus ? "#9a7bff" : Qt.rgba(1, 1, 1, 0.14)
+                        color: Qt.rgba(1, 1, 1, 0.10); border.color: campoSms.activeFocus ? Qt.rgba(1, 1, 1, 0.45) : Qt.rgba(1, 1, 1, 0.14)
                         TextInput {
                             id: campoSms
                             anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16
                             verticalAlignment: TextInput.AlignVCenter; clip: true
-                            color: "white"; font.family: "Inter"; font.pixelSize: 13; selectionColor: "#7b4dff"
+                            color: "white"; font.family: "Inter"; font.pixelSize: 13; selectionColor: "#5a5a66"
                             property bool avisado: false
                             onActiveFocusChanged: if (activeFocus && !avisado) { avisado = true; isla.accion("movil:escribiendo") }
                             onAccepted: if (text.trim() !== "") { isla.accion("movil:responder:" + text); text = ""; avisado = false }
@@ -901,8 +1025,8 @@ Item {
                         }
                     }
                     Rectangle {
-                        width: 38; height: 38; radius: 19; color: campoSms.text.trim() ? "#8b5cff" : Qt.rgba(1, 1, 1, 0.14)
-                        Icono { anchors.centerIn: parent; que: "subir"; lado: 18; grosor: 2.2; tinta: "white" }
+                        width: 38; height: 38; radius: 19; color: campoSms.text.trim() ? "white" : Qt.rgba(1, 1, 1, 0.14)
+                        Icono { anchors.centerIn: parent; que: "subir"; lado: 18; grosor: 2; tinta: campoSms.text.trim() ? "black" : "white" }
                         HoverHandler { cursorShape: Qt.PointingHandCursor }
                         TapHandler { onTapped: campoSms.accepted() }
                     }
@@ -910,44 +1034,36 @@ Item {
             }
         }
 
-        // código de verificación de un SMS, en grande y con «Copiar»
+        // código de verificación de un SMS: el número grande y fácil de leer
         Capa { nombre: "movilCodigo"
             Row {
-                anchors.fill: parent; anchors.leftMargin: 22; anchors.rightMargin: 22; anchors.topMargin: 6
-                spacing: 13
-                CuadroMovil { que: "sms"; lado: 40; anchors.verticalCenter: parent.verticalCenter }
+                anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14; anchors.topMargin: 2
+                spacing: 12
+                CuadroMovil { que: "sms"; anchors.verticalCenter: parent.verticalCenter }
                 Column {
-                    width: parent.width - 40 - botonCod.width - 26; anchors.verticalCenter: parent.verticalCenter; spacing: 2
-                    Texto { width: parent.width; text: isla.movil.origen || "Código"; font.pixelSize: 12; color: Qt.rgba(1, 1, 1, 0.6) }
-                    Text { text: isla.movil.codigo || ""; color: "white"; font.family: "JetBrains Mono"; font.pixelSize: 19
-                        font.weight: Font.DemiBold; font.letterSpacing: 2 }
+                    width: parent.width - 40 - botonCod.width - 24; anchors.verticalCenter: parent.verticalCenter; spacing: 0
+                    Texto { width: parent.width; text: isla.movil.origen || "Código"; font.pixelSize: 12; color: Qt.rgba(1, 1, 1, 0.55); font.weight: Font.Normal }
+                    Text { text: isla.movil.codigo || ""; color: "white"; font.family: "Inter"; font.pixelSize: 22
+                        font.weight: Font.DemiBold; font.letterSpacing: 1.5; font.features: { "tnum": 1 } }
                 }
-                Rectangle {
-                    id: botonCod; anchors.verticalCenter: parent.verticalCenter
-                    height: 30; radius: 15; width: filaCod.implicitWidth + 28; color: "#8b5cff"
-                    scale: pulsaCod.pressed ? 0.94 : 1
-                    Behavior on scale { NumberAnimation { duration: 120 } }
-                    Row { id: filaCod; anchors.centerIn: parent; spacing: 6
-                        Icono { que: "copiar"; lado: 14; grosor: 2; tinta: "white"; anchors.verticalCenter: parent.verticalCenter }
-                        Texto { text: "Copiar"; font.pixelSize: 13; font.weight: Font.DemiBold } }
-                    HoverHandler { cursorShape: Qt.PointingHandCursor }
-                    TapHandler { id: pulsaCod; onTapped: isla.accion("movil:copiar-codigo") }
-                }
+                BotonPastilla { id: botonCod; texto: "Copiar"; anchors.verticalCenter: parent.verticalCenter
+                    onPulsado: isla.accion("movil:copiar-codigo") }
             }
         }
 
         // tareas largas: git, instalaciones, Docker, GPU...
         Capa { nombre: "progreso"
             Row {
-                anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 9
-                Icono { que: isla.progreso.icono || "rayo"; lado: 14; grosor: 2; tinta: isla.progreso.icono === "gpu" ? "#76e39b" : "#7dd3fc"
+                anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 14; spacing: 9
+                Icono { que: isla.progreso.icono || "rayo"; lado: 16; grosor: 1.7; tinta: "white"
                     anchors.verticalCenter: parent.verticalCenter }
-                Texto { width: parent.width - 14 - derecha.width - 18; anchors.verticalCenter: parent.verticalCenter
-                    text: isla.progreso.texto || "" }
+                Texto { width: parent.width - 16 - derecha.width - 18; anchors.verticalCenter: parent.verticalCenter
+                    text: isla.progreso.texto || ""; font.weight: Font.DemiBold }
                 Row {
                     id: derecha; spacing: 8; anchors.verticalCenter: parent.verticalCenter
                     // con porcentaje (GPU): barra; sin él: tiempo que lleva + anillo que gira
-                    Texto { id: tiempoP; anchors.verticalCenter: parent.verticalCenter; color: "#8c8cab"; font.features: { "tnum": 1 }
+                    Texto { id: tiempoP; anchors.verticalCenter: parent.verticalCenter; color: isla.progreso.porcentaje >= 0 ? "white" : raiz.gris2
+                        font.weight: Font.DemiBold; font.features: { "tnum": 1 }
                         property int seg: 0
                         text: (isla.progreso.porcentaje >= 0) ? Math.round(isla.progreso.porcentaje) + " %"
                               : Math.floor(seg / 60) + ":" + ("0" + (seg % 60)).slice(-2)
@@ -962,93 +1078,85 @@ Item {
             }
         }
 
-        // dictado por voz (Super+D): micro rojo + onda con la voz real + tiempo
+        // dictado por voz (Super+D): micro en rojo + onda blanca con la voz real + tiempo
         Capa { nombre: "dictado"
             Row {
                 id: filaDict
-                anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 16; spacing: 10
+                anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 14; spacing: 9
                 readonly property bool escucha: isla.dictado.estado === "escuchando"
-                Forma {
-                    width: 24; height: 24; anchors.verticalCenter: parent.verticalCenter
-                    relleno: filaDict.escucha ? "#FF453A" : "transparent"
-                    Icono { anchors.centerIn: parent; visible: filaDict.escucha; que: "micro"; lado: 14; grosor: 2.2 }
-                    // escribiendo: anillo que gira
+                Item {
+                    width: 16; height: 16; anchors.verticalCenter: parent.verticalCenter
+                    Icono { anchors.centerIn: parent; visible: filaDict.escucha; que: "micro"; lado: 16; grosor: 1.7; tinta: raiz.rojo }
+                    // escribiendo: anillo fino que gira
                     Shape {
                         visible: !filaDict.escucha
-                        anchors.centerIn: parent; width: 18; height: 18
+                        anchors.centerIn: parent; width: 16; height: 16
                         preferredRendererType: Shape.CurveRenderer
-                        RotationAnimation on rotation { running: raiz.vista === "dictado"; from: 0; to: 360; duration: 1000; loops: Animation.Infinite }
-                        ShapePath { strokeColor: Qt.rgba(1, 1, 1, 0.2); strokeWidth: 2.4; fillColor: "transparent"
-                            PathAngleArc { centerX: 9; centerY: 9; radiusX: 7.5; radiusY: 7.5; startAngle: 0; sweepAngle: 360 } }
-                        ShapePath { strokeColor: "#A58BFF"; strokeWidth: 2.4; fillColor: "transparent"; capStyle: ShapePath.RoundCap
-                            PathAngleArc { centerX: 9; centerY: 9; radiusX: 7.5; radiusY: 7.5; startAngle: -90; sweepAngle: 110 } }
+                        RotationAnimation on rotation { running: raiz.vista === "dictado" && !filaDict.escucha; from: 0; to: 360; duration: 1000; loops: Animation.Infinite }
+                        ShapePath { strokeColor: Qt.rgba(1, 1, 1, 0.2); strokeWidth: 2; fillColor: "transparent"
+                            PathAngleArc { centerX: 8; centerY: 8; radiusX: 6.5; radiusY: 6.5; startAngle: 0; sweepAngle: 360 } }
+                        ShapePath { strokeColor: "white"; strokeWidth: 2; fillColor: "transparent"; capStyle: ShapePath.RoundCap
+                            PathAngleArc { centerX: 8; centerY: 8; radiusX: 6.5; radiusY: 6.5; startAngle: -90; sweepAngle: 110 } }
                     }
-                    SequentialAnimation on scale { running: raiz.vista === "dictado" && filaDict.escucha; loops: Animation.Infinite
-                        NumberAnimation { to: 1.08; duration: 700; easing.type: Easing.InOutSine }
-                        NumberAnimation { to: 1.0; duration: 700; easing.type: Easing.InOutSine } }
                 }
-                Texto { id: dictT; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 14; font.weight: Font.DemiBold
-                    text: filaDict.escucha ? "Escuchando…" : "Escribiendo…" }
-                // onda: cada barra es el volumen real del micro (cian → violeta → magenta)
+                Texto { id: dictT; visible: !filaDict.escucha; anchors.verticalCenter: parent.verticalCenter; font.weight: Font.DemiBold
+                    text: "Escribiendo…" }
+                // onda: cada barra es el volumen real del micro
                 Item {
-                    width: parent.width - 24 - dictT.implicitWidth - dictS.implicitWidth - 30; height: 24
+                    width: parent.width - 16 - (dictT.visible ? dictT.implicitWidth + 9 : 0) - dictS.implicitWidth - 18; height: 18
                     anchors.verticalCenter: parent.verticalCenter
-                    opacity: filaDict.escucha ? 1 : 0.25
+                    visible: filaDict.escucha
                     Row {
-                        anchors.centerIn: parent; spacing: 3
+                        anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter; spacing: 2
                         Repeater {
-                            model: 16
+                            model: 26
                             Rectangle {
                                 required property int index
                                 readonly property var nv: isla.dictado.niveles || []
-                                width: 3.5; radius: 1.75; antialiasing: true; anchors.verticalCenter: parent.verticalCenter
-                                height: 4 + 20 * Math.min(1, nv.length ? (nv[index % nv.length] || 0) : 0)
+                                width: 2.4; radius: 1.2; antialiasing: true; anchors.verticalCenter: parent.verticalCenter
+                                color: "white"
+                                height: 3 + 13 * Math.min(1, nv.length ? (nv[index % nv.length] || 0) : 0)
                                 Behavior on height { NumberAnimation { duration: 90; easing.type: Easing.OutQuad } }
-                                gradient: Gradient {
-                                    GradientStop { position: 0; color: "#3FE0FF" }
-                                    GradientStop { position: 0.55; color: "#8B5CFF" }
-                                    GradientStop { position: 1; color: "#E040FB" }
-                                }
                             }
                         }
                     }
                 }
-                Texto { id: dictS; anchors.verticalCenter: parent.verticalCenter; color: "#9a9ab5"; font.pixelSize: 12
+                Item { visible: !filaDict.escucha; width: parent.width - 16 - dictT.implicitWidth - dictS.implicitWidth - 27; height: 1 }
+                Texto { id: dictS; anchors.verticalCenter: parent.verticalCenter; color: raiz.gris2; font.weight: Font.DemiBold
                     font.features: { "tnum": 1 }
                     text: { const s = isla.dictado.seg || 0; return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2) } }
             }
         }
         Capa { nombre: "dictadoHecho"
             Row {
-                anchors.centerIn: parent; spacing: 9
-                Forma { width: 18; height: 18; anchors.verticalCenter: parent.verticalCenter
-                    horizontal: true; colores: ["#3FE0FF", "#8B5CFF"]
-                    Icono { anchors.centerIn: parent; que: "ok"; lado: 12; grosor: 2.6 } }
-                Texto { anchors.verticalCenter: parent.verticalCenter
+                anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 13; spacing: 9
+                Icono { anchors.verticalCenter: parent.verticalCenter; que: "okCirculo"; lado: 16; grosor: 1.7 }
+                Texto { anchors.verticalCenter: parent.verticalCenter; font.weight: Font.DemiBold; width: parent.width - 25
                     text: (isla.dictado.palabras || 0) === 0 ? "No he oído nada"
-                          : "Escrito · " + isla.dictado.palabras + (isla.dictado.palabras === 1 ? " palabra" : " palabras") }
+                          : isla.dictado.palabras === 1 ? "1 palabra escrita" : isla.dictado.palabras + " palabras escritas" }
             }
         }
 
-        // Auraxia usando el PC: mariposa que late + «Parar»
+        // botón de parar: círculo blanco con un cuadrado negro (como al grabar)
+        component BotonParar: Rectangle {
+            signal pulsado()
+            width: 20; height: 20; radius: 10
+            color: pulsaP.pressed ? "#d0d0d6" : "white"
+            scale: sobreP.hovered ? 1.08 : 1
+            Behavior on scale { NumberAnimation { duration: 120 } }
+            Rectangle { anchors.centerIn: parent; width: 7; height: 7; radius: 1.5; color: "black" }
+            HoverHandler { id: sobreP; cursorShape: Qt.PointingHandCursor }
+            TapHandler { id: pulsaP; onTapped: parent.pulsado() }
+        }
+        // Auraxia usando el PC: mariposa + frase + parar
         Capa { nombre: "control"
             Row {
-                anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 14; spacing: 9
+                anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 6; spacing: 9
                 Image { source: raiz.mariposa; width: 16; height: 16; sourceSize: Qt.size(64, 64); smooth: true; mipmap: true
-                    anchors.verticalCenter: parent.verticalCenter
-                    SequentialAnimation on opacity { running: raiz.vista === "control"; loops: Animation.Infinite
-                        NumberAnimation { to: 0.45; duration: 650; easing.type: Easing.InOutSine }
-                        NumberAnimation { to: 1; duration: 650; easing.type: Easing.InOutSine } } }
-                Texto { width: parent.width - 16 - parar.width - 18; anchors.verticalCenter: parent.verticalCenter
+                    anchors.verticalCenter: parent.verticalCenter }
+                Texto { width: parent.width - 16 - 20 - 18; anchors.verticalCenter: parent.verticalCenter; font.weight: Font.DemiBold
                     text: isla.control.texto || "Auraxia está usando el PC" }
-                Forma {
-                    id: parar; width: pararT.implicitWidth + 20; height: 22
-                    anchors.verticalCenter: parent.verticalCenter
-                    relleno: pulsaParar.pressed ? "#5b3fc4" : (hoverParar.hovered ? "#4a3596" : Qt.rgba(165/255, 139/255, 1, 0.22))
-                    Texto { id: pararT; anchors.centerIn: parent; text: "Parar"; color: "#d6caff"; font.pixelSize: 12; font.weight: Font.DemiBold }
-                    HoverHandler { id: hoverParar }
-                    TapHandler { id: pulsaParar; onTapped: isla.accion("parar-control") }
-                }
+                BotonParar { anchors.verticalCenter: parent.verticalCenter; onPulsado: isla.accion("parar-control") }
             }
         }
 
@@ -1065,7 +1173,7 @@ Item {
                     anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 16; spacing: 10
                     Item {
                         width: 24; height: 24; anchors.verticalCenter: parent.verticalCenter
-                        Forma { anchors.fill: parent; relleno: Qt.rgba(139/255, 92/255, 1, 0.35)
+                        Forma { anchors.fill: parent; relleno: Qt.rgba(1, 1, 1, 0.14)
                             radio: 12; opacity: 0.8
                             SequentialAnimation on opacity { running: raiz.vista === "orden" && filaOrden.visible; loops: Animation.Infinite
                                 NumberAnimation { to: 0.3; duration: 700; easing.type: Easing.InOutSine }
@@ -1076,7 +1184,7 @@ Item {
                                 NumberAnimation { to: 1.1; duration: 700; easing.type: Easing.InOutSine }
                                 NumberAnimation { to: 1.0; duration: 700; easing.type: Easing.InOutSine } } }
                     }
-                    Texto { id: ordenT; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 14; font.weight: Font.DemiBold
+                    Texto { id: ordenT; anchors.verticalCenter: parent.verticalCenter; font.weight: Font.DemiBold
                         text: isla.orden.titulo || "Te escucho…" }
                     Item {
                         width: parent.width - 24 - ordenT.implicitWidth - ordenS.implicitWidth - 30; height: 24
@@ -1088,19 +1196,15 @@ Item {
                                 Rectangle {
                                     required property int index
                                     readonly property var nv: isla.orden.niveles || []
-                                    width: 3.5; radius: 1.75; antialiasing: true; anchors.verticalCenter: parent.verticalCenter
-                                    height: 4 + 20 * Math.min(1, nv.length ? (nv[index % nv.length] || 0) : 0)
+                                    width: 2.4; radius: 1.2; antialiasing: true; anchors.verticalCenter: parent.verticalCenter
+                                    height: 3 + 13 * Math.min(1, nv.length ? (nv[index % nv.length] || 0) : 0)
                                     Behavior on height { NumberAnimation { duration: 90; easing.type: Easing.OutQuad } }
-                                    gradient: Gradient {
-                                        GradientStop { position: 0; color: "#3FE0FF" }
-                                        GradientStop { position: 0.55; color: "#8B5CFF" }
-                                        GradientStop { position: 1; color: "#E040FB" }
-                                    }
+                                    color: "white"
                                 }
                             }
                         }
                     }
-                    Texto { id: ordenS; anchors.verticalCenter: parent.verticalCenter; color: "#9a9ab5"; font.pixelSize: 12
+                    Texto { id: ordenS; anchors.verticalCenter: parent.verticalCenter; color: raiz.gris2; font.weight: Font.DemiBold
                         font.features: { "tnum": 1 }
                         text: { const s = isla.orden.seg || 0; return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2) } }
                 }
@@ -1114,33 +1218,23 @@ Item {
                         RotationAnimation on rotation { running: raiz.vista === "orden"; from: 0; to: 360; duration: 1000; loops: Animation.Infinite }
                         ShapePath { strokeColor: Qt.rgba(1, 1, 1, 0.2); strokeWidth: 2.4; fillColor: "transparent"
                             PathAngleArc { centerX: 9; centerY: 9; radiusX: 7.5; radiusY: 7.5; startAngle: 0; sweepAngle: 360 } }
-                        ShapePath { strokeColor: "#A58BFF"; strokeWidth: 2.4; fillColor: "transparent"; capStyle: ShapePath.RoundCap
+                        ShapePath { strokeColor: "white"; strokeWidth: 2; fillColor: "transparent"; capStyle: ShapePath.RoundCap
                             PathAngleArc { centerX: 9; centerY: 9; radiusX: 7.5; radiusY: 7.5; startAngle: -90; sweepAngle: 110 } }
                     }
                     Texto { width: parent.width - 28; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight
-                        font.pixelSize: 14; color: "#d8d6ee"
+                        color: raiz.gris1
                         text: isla.orden.texto ? "«" + isla.orden.texto + "»" : "Pensando…" }
                 }
                 // órdenes largas: Auraxia hace los pasos con la IA del PC; «Parar» lo corta
                 Row {
                     visible: parent.est === "trabajando"
-                    anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 14; spacing: 9
+                    anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 6; spacing: 9
                     Image { source: raiz.mariposa; width: 16; height: 16; sourceSize: Qt.size(64, 64); smooth: true; mipmap: true
-                        anchors.verticalCenter: parent.verticalCenter
-                        SequentialAnimation on opacity { running: raiz.vista === "orden"; loops: Animation.Infinite
-                            NumberAnimation { to: 0.45; duration: 650; easing.type: Easing.InOutSine }
-                            NumberAnimation { to: 1; duration: 650; easing.type: Easing.InOutSine } } }
+                        anchors.verticalCenter: parent.verticalCenter }
                     Texto { width: parent.width - 16 - pararO.width - 18; anchors.verticalCenter: parent.verticalCenter
-                        elide: Text.ElideRight; font.pixelSize: 14; font.weight: Font.DemiBold
+                        elide: Text.ElideRight; font.weight: Font.DemiBold
                         text: isla.orden.texto || "Auraxia está en ello…" }
-                    Forma {
-                        id: pararO; width: pararOT.implicitWidth + 20; height: 22
-                        anchors.verticalCenter: parent.verticalCenter
-                        relleno: pulsaPararO.pressed ? "#5b3fc4" : (hoverPararO.hovered ? "#4a3596" : Qt.rgba(165/255, 139/255, 1, 0.22))
-                        Texto { id: pararOT; anchors.centerIn: parent; text: "Parar"; color: "#d6caff"; font.pixelSize: 12; font.weight: Font.DemiBold }
-                        HoverHandler { id: hoverPararO; cursorShape: Qt.PointingHandCursor }
-                        TapHandler { id: pulsaPararO; onTapped: isla.accion("parar-orden") }
-                    }
+                    BotonParar { id: pararO; anchors.verticalCenter: parent.verticalCenter; onPulsado: isla.accion("parar-orden") }
                 }
             }
         }
@@ -1150,6 +1244,7 @@ Item {
                 anchors.centerIn: parent; spacing: 9
                 readonly property string ico: isla.orden.icono || "ok"
                 readonly property bool fallo: isla.orden.estado === "error"
+                // (el icono de «hecho» es un círculo con visto, de línea fina)
                 readonly property bool conApp: !fallo && !!isla.orden.app
                 readonly property bool appVisible: conApp && icoApp.status === Image.Ready
                 Image { id: icoApp; visible: parent.conApp && status === Image.Ready; width: 20; height: 20
@@ -1158,11 +1253,9 @@ Item {
                     smooth: true; mipmap: true }
                 Image { visible: !parent.fallo && parent.ico === "auraxia"; width: 18; height: 18; anchors.verticalCenter: parent.verticalCenter
                     source: raiz.mariposa; sourceSize: Qt.size(72, 72); smooth: true; mipmap: true }
-                Forma { visible: !parent.appVisible && (parent.fallo || parent.ico !== "auraxia")
-                    width: 18; height: 18; anchors.verticalCenter: parent.verticalCenter
-                    horizontal: true
-                    colores: parent.fallo ? ["#FF9F0A", "#FF9F0A"] : ["#3FE0FF", "#8B5CFF"]
-                    Icono { anchors.centerIn: parent; grosor: 2.4
+                Item { visible: !parent.appVisible && (parent.fallo || parent.ico !== "auraxia")
+                    width: 16; height: 16; anchors.verticalCenter: parent.verticalCenter
+                    Icono { anchors.centerIn: parent; grosor: 1.7; tinta: parent.parent.fallo ? "#ff9f0a" : "white"
                         readonly property string q: parent.parent.fallo ? "alerta"
                             : ({"siguiente": "sig", "anterior": "ant", "pausa": "pausa", "play": "play", "musica": "musica",
                                 "mudo": "mudo", "volumen": "volumen", "brillo": "sol", "oscuro": "luna", "claro": "sol",
@@ -1170,16 +1263,16 @@ Item {
                                 "wifi": "wifi", "bluetooth": "bluetooth", "candado": "candado", "escribir": "escribir",
                                 "reloj": "reloj", "apagar": "apagar", "reiniciar": "reiniciar", "salir": "apagar",
                                 "no": "cerrar", "papelera": "borrar", "ajustes": "ajustes", "cerrar": "cerrar"})[parent.parent.ico] || "ok"
-                        que: q
-                        lado: (q === "sig" || q === "ant" || q === "play" || q === "pausa") ? 10 : 12 }
+                        que: q === "ok" ? "okCirculo" : q
+                        lado: (q === "sig" || q === "ant" || q === "play" || q === "pausa") ? 12 : 16 }
                 }
-                Texto { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 14; font.weight: Font.DemiBold
+                Texto { anchors.verticalCenter: parent.verticalCenter; font.weight: Font.DemiBold
                     text: { const t = isla.orden.texto || ""; const i = t.indexOf(" · "); return i > 0 ? t.slice(0, i) : t } }
                 // «Siguiente · Canción — Artista»: lo que suena, más suave
-                Texto { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 14; color: "#a9a9c8"
+                Texto { anchors.verticalCenter: parent.verticalCenter; color: raiz.gris2; font.weight: Font.DemiBold
                     readonly property string t: isla.orden.texto || ""
                     visible: t.indexOf(" · ") > 0
-                    text: visible ? "· " + t.slice(t.indexOf(" · ") + 3) : "" }
+                    text: visible ? t.slice(t.indexOf(" · ") + 3) : "" }
             }
         }
         // antes de algo serio (apagar, borrar, enviar...): pregunta; se responde con la voz o los botones
@@ -1195,13 +1288,9 @@ Item {
                 readonly property bool rojo: ["apagar", "reiniciar", "borrar"].indexOf(isla.confirmar.icono || "") >= 0
                 Row {
                     spacing: 13; width: parent.width
-                    Forma {
-                        id: cuadroC; width: 42; height: 42; radio: 12
-                        relleno: conf.rojo ? "#FF453A" : "#8b5cff"
-                        Icono { anchors.centerIn: parent; lado: 22; grosor: 2.4; que: isla.confirmar.icono || "alerta" }
-                    }
+                    Losa { id: cuadroC; icono: isla.confirmar.icono || "alerta"; tinta: conf.rojo ? raiz.rojo : "white" }
                     Column {
-                        width: parent.width - 42 - 13; anchors.verticalCenter: parent.verticalCenter; spacing: 4
+                        width: parent.width - 40 - 13; anchors.verticalCenter: parent.verticalCenter; spacing: 4
                         Texto { width: parent.width; elide: Text.ElideRight; text: isla.confirmar.pregunta || "¿Lo hago?"
                             font.pixelSize: 15; font.weight: Font.DemiBold }
                         Row {
@@ -1210,17 +1299,17 @@ Item {
                                 SequentialAnimation on opacity { running: raiz.vista === "ordenConfirmar"; loops: Animation.Infinite
                                     NumberAnimation { to: 0.4; duration: 650; easing.type: Easing.InOutSine }
                                     NumberAnimation { to: 1; duration: 650; easing.type: Easing.InOutSine } } }
-                            Texto { text: "Di «sí» o pulsa un botón"; font.pixelSize: 13; font.weight: Font.Normal; color: "#c5c5df" }
+                            Texto { text: "Di «sí» o pulsa un botón"; font.pixelSize: 13; font.weight: Font.Normal; color: raiz.gris1 }
                         }
                     }
                 }
                 // cuenta atrás: si no respondes, no se hace
                 Column {
                     anchors.left: parent.left; anchors.bottom: parent.bottom; anchors.bottomMargin: 2; spacing: 5
-                    Texto { text: "Se cancela en " + Math.ceil(conf.quedan) + " s"; font.pixelSize: 11; color: "#8c8cab"
+                    Texto { text: "Se cancela en " + Math.ceil(conf.quedan) + " s"; font.pixelSize: 11; color: raiz.gris2
                         font.features: { "tnum": 1 } }
                     Forma { width: 150; height: 4; radio: 2; relleno: Qt.rgba(1, 1, 1, 0.14)
-                        Forma { width: Math.max(4, 150 * conf.quedan / conf.total); height: 4; radio: 2; relleno: "#c5c5df" } }
+                        Forma { width: Math.max(4, 150 * conf.quedan / conf.total); height: 4; radio: 2; relleno: raiz.gris1 } }
                 }
                 Row {
                     anchors.bottom: parent.bottom; anchors.right: parent.right; spacing: 8
@@ -1235,11 +1324,13 @@ Item {
             signal pulsado()
             height: 30; radio: 15
             width: Math.max(96, etC.implicitWidth + 36)
-            relleno: principal ? ((["apagar", "reiniciar", "borrar"].indexOf(isla.confirmar.icono || "") >= 0) ? "#FF453A" : "#8b5cff")
-                               : (sobreC.hovered ? Qt.rgba(1, 1, 1, 0.22) : Qt.rgba(1, 1, 1, 0.13))
+            readonly property bool peligro: (["apagar", "reiniciar", "borrar"].indexOf(isla.confirmar.icono || "") >= 0)
+            relleno: principal ? (peligro ? "#FF453A" : "white")
+                               : (sobreC.hovered ? Qt.rgba(1, 1, 1, 0.2) : Qt.rgba(1, 1, 1, 0.12))
             scale: pulsaC.pressed ? 0.94 : 1
             Behavior on scale { NumberAnimation { duration: 120 } }
-            Texto { id: etC; anchors.centerIn: parent; text: parent.texto; font.pixelSize: 13; font.weight: Font.DemiBold }
+            Texto { id: etC; anchors.centerIn: parent; text: parent.texto; font.pixelSize: 13; font.weight: Font.DemiBold
+                color: parent.principal && !parent.peligro ? "black" : "white" }
             HoverHandler { id: sobreC; cursorShape: Qt.PointingHandCursor }
             TapHandler { id: pulsaC; onTapped: parent.pulsado() }
         }
@@ -1248,7 +1339,7 @@ Item {
         Capa { nombre: "foco"
             Row {
                 id: filaFoco
-                anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 8
+                anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 14; spacing: 9
                 property int quedan: 0
                 // el Foco es naranja; los modos de Aurora traen su nombre y su color (examen, concentración)
                 readonly property color color: isla.foco.color || "#ff9f0a"
@@ -1257,15 +1348,16 @@ Item {
                 Shape {
                     width: 16; height: 16; anchors.verticalCenter: parent.verticalCenter
                     preferredRendererType: Shape.CurveRenderer
-                    ShapePath { strokeColor: Qt.rgba(filaFoco.color.r, filaFoco.color.g, filaFoco.color.b, 0.25); strokeWidth: 2.6; fillColor: "transparent"
+                    ShapePath { strokeColor: Qt.rgba(filaFoco.color.r, filaFoco.color.g, filaFoco.color.b, 0.25); strokeWidth: 2; fillColor: "transparent"
                         PathAngleArc { centerX: 8; centerY: 8; radiusX: 6.5; radiusY: 6.5; startAngle: 0; sweepAngle: 360 } }
-                    ShapePath { strokeColor: filaFoco.color; strokeWidth: 2.6; fillColor: "transparent"; capStyle: ShapePath.RoundCap
+                    ShapePath { strokeColor: filaFoco.color; strokeWidth: 2; fillColor: "transparent"; capStyle: ShapePath.RoundCap
                         PathAngleArc { centerX: 8; centerY: 8; radiusX: 6.5; radiusY: 6.5; startAngle: -90
                             sweepAngle: -360 * filaFoco.quedan / Math.max(1, isla.foco.total || 1500) } }
                 }
-                Texto { id: focoT; text: isla.foco.nombre || "Foco"; color: Qt.lighter(filaFoco.color, 1.35); anchors.verticalCenter: parent.verticalCenter }
+                Texto { id: focoT; text: isla.foco.nombre || "Foco"; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
                 Item { width: parent.width - 16 - focoT.implicitWidth - focoR.width - 26; height: 1 }
                 Texto { id: focoR; anchors.verticalCenter: parent.verticalCenter; font.features: { "tnum": 1 }
+                    color: filaFoco.color; font.weight: Font.DemiBold
                     text: {
                         var s = parent.quedan, h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60)
                         return (h > 0 ? h + ":" + ("0" + m).slice(-2) : m) + ":" + ("0" + (s % 60)).slice(-2)
@@ -1322,8 +1414,8 @@ Item {
         Capa { nombre: "descarga"
             Row {
                 anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 9
-                Icono { que: "bajar"; lado: 14; tinta: "#7dd3fc"; anchors.verticalCenter: parent.verticalCenter }
-                Texto { width: parent.width - 14 - 9 - 64 - 9 - tamD.width - 9
+                Icono { que: "bajar"; lado: 16; grosor: 1.7; tinta: "white"; anchors.verticalCenter: parent.verticalCenter }
+                Texto { width: parent.width - 16 - 9 - 64 - 9 - tamD.width - 9; font.weight: Font.DemiBold
                     anchors.verticalCenter: parent.verticalCenter
                     text: "Descargando " + (isla.descarga.nombre || "") }
                 // barra viva (con el % si el navegador lo dice; si no, un trozo que va y viene)
@@ -1332,7 +1424,7 @@ Item {
                     estilo: raiz.estiloBarra; vivo: raiz.barraViva
                     valor: raiz.pctDescarga >= 0 ? raiz.pctDescarga / 100 : -1 }
                 Item { id: tamD; width: raiz.pctDescarga >= 0 ? pctD.implicitWidth : tamDT.implicitWidth; height: parent.height
-                    Texto { id: tamDT; visible: raiz.pctDescarga < 0; text: isla.descarga.tam || ""; color: "#8c8cab"; anchors.verticalCenter: parent.verticalCenter }
+                    Texto { id: tamDT; visible: raiz.pctDescarga < 0; text: isla.descarga.tam || ""; color: Qt.rgba(1, 1, 1, 0.5); anchors.verticalCenter: parent.verticalCenter }
                     A.Rodillo { id: pctD; visible: raiz.pctDescarga >= 0; anchors.verticalCenter: parent.verticalCenter
                         valor: Math.max(0, raiz.pctDescarga); rueda: raiz.barraRueda
                         familia: "Inter"; tam: 13; opacidadPc: 0.55 } }
@@ -1344,7 +1436,7 @@ Item {
         component TarjetaProgreso: Item {
             id: tp
             property string icono: "bajar"
-            property color tinta: "#7dd3fc"
+            property color tinta: "white"
             property string titulo
             property string detalle
             property real pct: -1
@@ -1362,7 +1454,7 @@ Item {
                 Column {
                     width: parent.width - 34 - 24 - pctG.width; anchors.verticalCenter: parent.verticalCenter; spacing: 2
                     Texto { width: parent.width; text: tp.titulo; font.pixelSize: 15; font.weight: Font.DemiBold }
-                    Texto { width: parent.width; text: tp.detalle; font.pixelSize: 13; color: "#8c8cab" }
+                    Texto { width: parent.width; text: tp.detalle; font.pixelSize: 13; color: Qt.rgba(1, 1, 1, 0.5) }
                 }
                 Item { width: pctG.implicitWidth; height: 30; anchors.verticalCenter: parent.verticalCenter
                     A.Rodillo { id: pctG; visible: tp.pct >= 0; anchors.verticalCenter: parent.verticalCenter
@@ -1406,7 +1498,7 @@ Item {
             TarjetaProgreso {
                 id: tarjP
                 nombreCapa: "progresoGrande"
-                icono: isla.progreso.icono || "rayo"; tinta: isla.progreso.icono === "gpu" ? "#76e39b" : "#7dd3fc"
+                icono: isla.progreso.icono || "rayo"; tinta: "white"
                 titulo: isla.progreso.texto || ""
                 property int seg: 0
                 Timer { interval: 1000; repeat: true; triggeredOnStart: true; running: raiz.vista === "progresoGrande"
@@ -1421,15 +1513,16 @@ Item {
             Row {
                 anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 9
                 // el círculo aparece con un rebote y el visto se dibuja de izquierda a derecha
-                Rectangle { id: bolaOk; width: 16; height: 16; radius: 8; color: "#34d399"; anchors.verticalCenter: parent.verticalCenter
-                    A.Visto { id: vistoOk; anchors.centerIn: parent; lado: 11; tinta: "#04120c"; grosor: 2.4 }
+                Rectangle { id: bolaOk; width: 16; height: 16; radius: 8; color: "transparent"; border.width: 1.6; border.color: "white"
+                    anchors.verticalCenter: parent.verticalCenter
+                    A.Visto { id: vistoOk; anchors.centerIn: parent; lado: 10; tinta: "white"; grosor: 1.7 }
                     Connections { target: raiz
                         function onVistaChanged() { if (raiz.vista === "descargaLista") { aparecerOk.restart(); vistoOk.dibujar() } } }
-                    NumberAnimation { id: aparecerOk; target: bolaOk; property: "scale"; from: 0.4; to: 1; duration: 380
-                        easing.type: Easing.OutBack; easing.overshoot: 2.2 } }
+                    NumberAnimation { id: aparecerOk; target: bolaOk; property: "scale"; from: 0.7; to: 1; duration: 320
+                        easing.type: Easing.OutCubic } }
                 Texto { width: parent.width - 16 - 9 - 9 - abrirT.width; anchors.verticalCenter: parent.verticalCenter
-                    text: "Descarga completa" }
-                Texto { id: abrirT; text: "Abrir"; color: "#a9a9c8"; anchors.verticalCenter: parent.verticalCenter }
+                    text: "Descarga completa"; font.weight: Font.DemiBold }
+                Texto { id: abrirT; text: "Abrir"; color: raiz.gris2; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
             }
         }
 
@@ -1441,35 +1534,48 @@ Item {
                 Item {
                     width: parent.width - 17 - 9 - 9 - puntos.width; height: parent.height
                     Texto { id: pensandoT; anchors.verticalCenter: parent.verticalCenter; width: parent.width
-                        text: isla.ia.parcial ? "…" + isla.ia.parcial : "Auraxia está pensando…"; color: "#9a9ac0"
+                        text: isla.ia.parcial ? "…" + isla.ia.parcial : "Auraxia está pensando…"; color: Qt.rgba(1, 1, 1, 0.55)
                         horizontalAlignment: isla.ia.parcial ? Text.AlignRight : Text.AlignLeft
                         elide: isla.ia.parcial ? Text.ElideLeft : Text.ElideRight
                         SequentialAnimation on color { running: raiz.vista === "ia"; loops: Animation.Infinite
                             ColorAnimation { to: "#ffffff"; duration: 800; easing.type: Easing.InOutSine }
-                            ColorAnimation { to: "#9a9ac0"; duration: 800; easing.type: Easing.InOutSine } } }
+                            ColorAnimation { to: Qt.rgba(1, 1, 1, 0.55); duration: 800; easing.type: Easing.InOutSine } } }
                     clip: true
                 }
                 // anillo de puntos que da vueltas mientras piensa
-                A.AnilloPuntos { id: puntos; lado: 16; tinta: "#c9b8ff"; activo: raiz.vista === "ia"
+                A.AnilloPuntos { id: puntos; lado: 16; tinta: "white"; activo: raiz.vista === "ia"
                     anchors.verticalCenter: parent.verticalCenter }
             }
         }
 
-        Capa { nombre: "iaLista"
+        // respuesta de Auraxia: se lee como un mensaje; con el ratón encima, Copiar y Seguir en Auraxia
+        component TarjetaIA: Item {
+            property bool botones: false
+            anchors.fill: parent; anchors.topMargin: 14; anchors.leftMargin: 14; anchors.rightMargin: 16; anchors.bottomMargin: 14
             Row {
-                anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 13
-                Image { source: raiz.mariposa; width: 36; height: 36; sourceSize: Qt.size(144, 144); smooth: true; mipmap: true
-                    anchors.verticalCenter: parent.verticalCenter; fillMode: Image.PreserveAspectFit }
+                width: parent.width; spacing: 12
+                Item { width: 40; height: 40
+                    Image { anchors.centerIn: parent; source: raiz.mariposa; width: 28; height: 28; sourceSize: Qt.size(112, 112)
+                        smooth: true; mipmap: true; fillMode: Image.PreserveAspectFit } }
                 Column {
-                    width: parent.width - 49 - copiarB.width - 13; anchors.verticalCenter: parent.verticalCenter; spacing: 3
-                    Texto { width: parent.width; text: "Auraxia"; font.pixelSize: 14; font.weight: Font.DemiBold }
-                    Texto { width: parent.width; text: isla.ia.texto || "Respuesta lista. Pulsa para verla."; font.pixelSize: 13; color: "#c5c5df"; font.weight: Font.Normal
-                        wrapMode: Text.WordWrap; maximumLineCount: 2 }
+                    width: parent.width - 52; spacing: 2; topPadding: 1
+                    Item { width: parent.width; height: tituloIA.implicitHeight
+                        Texto { id: tituloIA; text: "Auraxia"; font.pixelSize: 15; font.weight: Font.DemiBold; font.letterSpacing: -0.15 }
+                        Texto { anchors.right: parent.right; anchors.baseline: tituloIA.baseline; text: "ahora"; font.pixelSize: 12; color: raiz.gris2 } }
+                    Text { width: parent.width; text: isla.ia.texto || "Respuesta lista. Pulsa para verla."
+                        color: raiz.gris1; font.family: "Inter"; font.pixelSize: 14; lineHeight: 1.08
+                        wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight }
                 }
-                BotonPastilla { id: copiarB; texto: "Copiar"; anchors.verticalCenter: parent.verticalCenter; width: 78
-                    onPulsado: isla.accion("copiar-ia") }
+            }
+            FilaBotones {
+                visible: parent.botones
+                anchors.bottom: parent.bottom; width: parent.width + 2
+                botones: [{ "texto": "Copiar", "id": "copiar-ia" }, { "texto": "Seguir en Auraxia", "id": "abrir-auraxia" }]
+                onPulsado: (b) => isla.accion(b.id)
             }
         }
+        Capa { nombre: "iaLista"; TarjetaIA {} }
+        Capa { nombre: "iaListaBotones"; TarjetaIA { botones: true } }
 
         // ---------- subtítulos en directo puestos (aurora-subtitulos): CC · EN→ES con ondas
         Capa { nombre: "subtitulos"
@@ -1489,7 +1595,7 @@ Item {
                             width: 3; radius: 1.5; anchors.verticalCenter: parent.verticalCenter
                             property real f: 0.35
                             height: 4 + 10 * f
-                            gradient: Gradient { GradientStop { position: 0; color: "#3FE0FF" } GradientStop { position: 1; color: "#B45CFF" } }
+                            color: "white"
                             SequentialAnimation on f { running: raiz.vista === "subtitulos"; loops: Animation.Infinite
                                 PauseAnimation { duration: index * 70 }
                                 NumberAnimation { to: 1; duration: 380 + index * 23; easing.type: Easing.InOutSine }
@@ -1588,7 +1694,7 @@ Item {
                                 spacing: 10; width: parent.width
                                 Rectangle { width: 3.5; radius: 2; height: evC.height; color: modelData.color || "#3F8CFF" }
                                 Texto { width: 46; text: modelData.hora; font.family: "JetBrains Mono"; font.pixelSize: 13
-                                    font.weight: Font.DemiBold; color: "#c5c5df" }
+                                    font.weight: Font.DemiBold; color: Qt.rgba(1, 1, 1, 0.7) }
                                 Column {
                                     id: evC; width: parent.width - 3.5 - 46 - 20; spacing: 2
                                     Texto { width: parent.width; text: modelData.titulo; font.pixelSize: 13; maximumLineCount: 2
