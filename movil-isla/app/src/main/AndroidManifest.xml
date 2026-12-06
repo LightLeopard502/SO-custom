@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Opcional: solo para que las ondas sigan el ritmo real de la música -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Opcional: solo para el tiempo al tocar la isla (ubicación aproximada, Open-Meteo) -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Para que el mapa 3D de la navegación siga tu posición -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+
+    <application
+        android:label="Isla"
+        android:icon="@mipmap/ic_isla"
+        android:roundIcon="@mipmap/ic_isla"
+        android:theme="@style/Tema.Isla"
+        android:supportsRtl="false">
+
+        <activity
+            android:name=".Ajustes"
+            android:exported="true"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- La isla en sí: una capa encima de todo, alrededor de la cámara -->
+        <service
+            android:name=".IslaServicio"
+            android:exported="false"
+            android:label="Isla"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accesibilidad" />
+        </service>
+
+        <!-- Lee los avisos (mensajes, llamadas, temporizador, navegación) y la música -->
+        <service
+            android:name=".Avisos"
+            android:exported="false"
+            android:label="Isla"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+        <receiver android:name=".Pruebas$Receptor" android:exported="false" />
+    </application>
+</manifest>
