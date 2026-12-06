@@ -36,7 +36,6 @@ class Avisos : NotificationListenerService() {
         sesiones = msm
         val yo = ComponentName(this, Avisos::class.java)
         activeNotifications?.forEach { leer(it) }
-        vigilarLlamadas()
         msm.addOnActiveSessionsChangedListener({ elegirSesion(it) }, yo)
         elegirSesion(msm.getActiveSessions(yo))
     }
@@ -114,13 +113,13 @@ class Avisos : NotificationListenerService() {
         val continuo = n.flags and Notification.FLAG_ONGOING_EVENT != 0
 
         // Llamadas (Teléfono de Samsung o de Google)
-        if (n.category == Notification.CATEGORY_CALL) {
+        if (n.category == Notification.CATEGORY_CALL) return   // las llamadas ya no van en la isla (él lo pidió, 6-dic)
+        if (false) {
             val tipo = ex.getInt("android.callType", 0)          // 1 entrante, 2 en curso, 3 filtrando
             val coger = pi(ex, "android.answerIntent") ?: accion(n, "responder", "contestar", "answer", "aceptar")
             val colgar = pi(ex, "android.hangUpIntent") ?: pi(ex, "android.declineIntent")
                 ?: accion(n, "rechazar", "decline", "colgar", "finalizar", "end", "hang up")
             val persona = ex.getParcelable("android.callPerson", android.app.Person::class.java)?.name?.toString()
-            vigilarLlamadas()
             // ¿está sonando? Lo más fiable es preguntar al teléfono (permiso «Teléfono»); si no, mirar si
             // el aviso ofrece «Responder» (una llamada ya cogida no lo ofrece). El cronómetro del aviso no vale:
             // el Teléfono de Samsung lo pone también mientras suena.

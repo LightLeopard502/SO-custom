@@ -10,7 +10,6 @@ object Preferencias {
     /** Interruptores de «Qué sale en la isla» (todo encendido de serie). */
     val opciones = listOf(
         "musica" to "Música",
-        "llamada" to "Llamadas",
         "temporizador" to "Temporizadores",
         "nav" to "Navegación (Google Maps, Waze)",
         "mensaje" to "Avisos de mensajes",

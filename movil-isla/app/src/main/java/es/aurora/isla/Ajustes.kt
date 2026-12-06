@@ -67,7 +67,7 @@ class Ajustes : Activity() {
         paso(g1, "1. Permitir ajustes restringidos",
             "Android bloquea los permisos 2 y 3 en apps instaladas desde un APK. En la pantalla que se abre: toca ⋮ (arriba a la derecha) › «Permitir ajustes restringidos». Si no sale el ⋮, intenta antes el paso 2 y vuelve.",
             null) { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
-        paso(g1, "2. Leer los avisos", "Para mensajes, llamadas, temporizador, navegación y música.", Avisos.permitido(this)) {
+        paso(g1, "2. Leer los avisos", "Para mensajes, temporizador, navegación y música.", Avisos.permitido(this)) {
             val i = Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
                 .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, ComponentName(this, Avisos::class.java).flattenToString())
             try { startActivity(i) } catch (_: Exception) { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
@@ -84,24 +84,18 @@ class Ajustes : Activity() {
         paso(g1, "5. Ondas al ritmo real (opcional)", "Android lo llama «micrófono», pero solo escucha el sonido que sale del móvil para ver el ritmo. No graba nada. Sin esto, las ondas se mueven igual pero sin seguir la canción.", Musica.hayPermiso(this), ultimo = false) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 7)
         }
-        paso(g1, "6. Coger y colgar desde la isla", "Permiso «Teléfono»: para saber si una llamada suena y poder cogerla o colgarla desde la isla. No lee tus llamadas ni tus contactos.", checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == android.content.pm.PackageManager.PERMISSION_GRANTED && Telefono.hayPermiso(this)) {
-            requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.ANSWER_PHONE_CALLS), 9)
-        }
-        paso(g1, "6b. Que la llamada no te abra la pantalla entera", "Con el móvil desbloqueado: en la pantalla que se abre busca «Mostrar llamadas mientras usas apps» (o parecido) y elige la ventana emergente pequeña. Con el móvil bloqueado Android siempre enseña la pantalla entera, como el iPhone.", null) {
-            try { startActivity(Intent(android.telecom.TelecomManager.ACTION_SHOW_CALL_SETTINGS)) } catch (_: Exception) {}
-        }
-        paso(g1, "7. Ubicación: tiempo y calle en 3D", "Para el tiempo al tocar la isla y para que el mapa 3D de la navegación siga por dónde vas. Elige «Precisa» y «Mientras se usa la app». No sale del móvil (al tiempo solo va la zona, redondeada).", checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+        paso(g1, "6. Ubicación: tiempo y calle en 3D", "Para el tiempo al tocar la isla y para que el mapa 3D de la navegación siga por dónde vas. Elige «Precisa» y «Mientras se usa la app». No sale del móvil (al tiempo solo va la zona, redondeada).", checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 8)
         }
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED)
-            paso(g1, "7b. Que el mapa 3D se mueva con otras apps abiertas", "La isla dibuja el mapa mientras usas otras apps (Google Maps incluida), y Android eso lo llama «en segundo plano». En la pantalla que se abre elige «Permitir siempre».", checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            paso(g1, "6b. Que el mapa 3D se mueva con otras apps abiertas", "La isla dibuja el mapa mientras usas otras apps (Google Maps incluida), y Android eso lo llama «en segundo plano». En la pantalla que se abre elige «Permitir siempre».", checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
                 requestPermissions(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION), 10)
             }
-        paso(g1, "8. Que los mensajes no salgan dos veces", "Android no deja a otra app quitar la ventanita de WhatsApp. En la pantalla que se abre: Categorías de notificaciones › cada tipo de mensaje › apaga «Mostrar como ventana emergente». Siguen sonando y en la cortina; arriba solo sale la isla.", null) {
+        paso(g1, "7. Que los mensajes no salgan dos veces", "Android no deja a otra app quitar la ventanita de WhatsApp. En la pantalla que se abre: Categorías de notificaciones › cada tipo de mensaje › apaga «Mostrar como ventana emergente». Siguen sonando y en la cortina; arriba solo sale la isla.", null) {
             val i = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, "com.whatsapp")
             try { startActivity(i) } catch (_: Exception) {}
         }
-        paso(g1, "9. Quitar la pastilla de One UI junto a la hora", "Good Lock › QuickStar › Indicator Icons › apaga «Ongoing activities». Así la música sale solo en la isla.", null, ultimo = true) {
+        paso(g1, "8. Quitar la pastilla de One UI junto a la hora", "Good Lock › QuickStar › Indicator Icons › apaga «Ongoing activities». Así la música sale solo en la isla.", null, ultimo = true) {
             val i = packageManager.getLaunchIntentForPackage("com.samsung.android.goodlock")
                 ?: Intent(Intent.ACTION_VIEW, Uri.parse("samsungapps://ProductDetail/com.samsung.android.goodlock"))
             try { startActivity(i) } catch (_: Exception) {}
@@ -112,7 +106,6 @@ class Ajustes : Activity() {
         val fila1 = filaBotones(g2)
         prueba(fila1, "Música") { Pruebas.musica(this, 0) }
         prueba(fila1, "Otra canción") { Pruebas.musica(this, 1) }
-        prueba(fila1, "Te llaman") { Pruebas.entrante(this) }
         val fila2 = filaBotones(g2)
         prueba(fila2, "Temporizador") { Pruebas.temporizador() }
         prueba(fila2, "Mensaje") { Pruebas.mensaje() }
