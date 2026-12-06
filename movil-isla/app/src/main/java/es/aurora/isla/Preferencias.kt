@@ -24,6 +24,16 @@ object Preferencias {
         get() = !::p.isInitialized || p.getBoolean("esconder_completa", true)
         set(v) { p.edit().putBoolean("esconder_completa", v).apply() }
 
+    /** Como en el PC: la isla se ve siempre (una pastilla negra alrededor de la cámara). */
+    var siempreVisible: Boolean
+        get() = !::p.isInitialized || p.getBoolean("siempre_visible", true)
+        set(v) { p.edit().putBoolean("siempre_visible", v).apply() }
+
+    /** Al tocar la isla sin nada: hora, fecha, tiempo y batería. */
+    var tiempoEnIsla: Boolean
+        get() = !::p.isInitialized || p.getBoolean("tiempo", true)
+        set(v) { p.edit().putBoolean("tiempo", v).apply() }
+
     var ondaCristal: Boolean
         get() = !::p.isInitialized || p.getBoolean("onda_cristal", true)
         set(v) { p.edit().putBoolean("onda_cristal", v).apply() }

@@ -89,10 +89,13 @@ class IslaVista(ctx: Context, private val alCambiarZona: (RectF, Boolean) -> Uni
             momento is Cosa.Carga -> Vista("carga", momento, false)
             momento is Cosa.Sonido -> Vista("sonido", momento, false)
             principal != null -> Vista(principal.clave + if (abierta) "G" else "", principal, abierta)
+            Preferencias.siempreVisible && abierta && Preferencias.tiempoEnIsla -> Vista("infoG", null, true)
+            Preferencias.siempreVisible -> Vista("isla", null, false)
             else -> Vista("reposo", null, false)
         }
-        if (principal == null) abierta = false
-        if (v.clave == "reposo") { abierta = false; botonesMensaje = false }
+        if (principal == null && !Preferencias.siempreVisible) abierta = false
+        if (v.clave == "reposo" || v.clave == "isla") { abierta = false; botonesMensaje = false }
+        if (v.clave == "infoG") { Tiempo.actualizar(context); removeCallbacks(cerrarInfo); postDelayed(cerrarInfo, 7000) }
         gota = if (!escondida && !v.grande && v.clave != "reposo" && momento == null) segunda else if (!escondida && momento != null && !v.grande) principal else null
         if (gota != null && (gota as Cosa).clave == v.cosa?.clave) gota = segunda
 
@@ -100,7 +103,8 @@ class IslaVista(ctx: Context, private val alCambiarZona: (RectF, Boolean) -> Uni
         val familiaVieja = actual.clave.removeSuffix("G").removeSuffix("B")
         if (v.clave == actual.clave) { actual = v; invalidar(); return }   // mismo contenido con datos nuevos
         // Como el iPhone: entre dos cosas distintas, primero se recoge en una pastilla y luego se abre.
-        if (familiaNueva != familiaVieja && actual.clave != "reposo" && v.clave != "reposo" && pendiente == null) {
+        val quieta = setOf("reposo", "isla", "infoG")
+        if (familiaNueva != familiaVieja && actual.clave !in quieta && v.clave !in quieta && pendiente == null) {
             pendiente = v; pendienteEn = SystemClock.uptimeMillis()
             cambiar(Vista("pastilla", null, false))
         } else if (pendiente != null) {
@@ -115,16 +119,19 @@ class IslaVista(ctx: Context, private val alCambiarZona: (RectF, Boolean) -> Uni
         if (v.clave == "reposo") { mW.ir(camR * 2); mH.ir(camR * 2); mR.ir(camR); mTop.ir(camY - camR) }
         else { mW.ir(w); mH.ir(h); mR.ir(r); mTop.ir(camY - dp(H) / 2) }
         // al cerrarse va un poco más firme; al abrirse, con el rebote del iPhone
-        val cerrando = v.clave == "reposo" || v.clave == "pastilla"
+        val cerrando = v.clave == "reposo" || v.clave == "pastilla" || v.clave == "isla"
         for (m in listOf(mW, mH, mR, mTop)) { m.respuesta = if (cerrando) 0.36f else 0.5f; m.amortiguacion = if (cerrando) 0.82f else 0.68f }
         avisarZona()
     }
 
     private fun medidas(v: Vista): Triple<Float, Float, Float> {
-        val ancho = min(dp(372f), (if (anchoPantalla > 0f) anchoPantalla else resources.displayMetrics.widthPixels.toFloat()) - dp(12f))
+        // tarjetas: mismo margen a los dos lados que la barra de arriba (12 dp)
+        val ancho = min(dp(372f), (if (anchoPantalla > 0f) anchoPantalla else resources.displayMetrics.widthPixels.toFloat()) - dp(24f))
         val c = dp(H); val rc = c / 2
         return when (v.clave) {
             "pastilla" -> Triple(dp(110f), c, rc)
+            "isla" -> Triple(dp(96f), c, rc)
+            "infoG" -> Triple(ancho, dp(112f), dp(32f))
             "musica" -> Triple(dp(176f), c, rc)
             "llamada" -> Triple(dp(186f), c, rc)
             "temporizador" -> Triple(dp(168f), c, rc)
@@ -134,7 +141,7 @@ class IslaVista(ctx: Context, private val alCambiarZona: (RectF, Boolean) -> Uni
             "mensaje" -> Triple(ancho, dp(116f), dp(32f))
             "mensajeB" -> Triple(ancho, dp(166f), dp(32f))
             "entrante" -> Triple(ancho, dp(86f), dp(32f))
-            "llamadaG" -> Triple(ancho, dp(118f), dp(32f))
+            "llamadaG" -> Triple(ancho, dp(134f), dp(32f))
             "musicaG" -> Triple(ancho, dp(184f), dp(34f))
             "temporizadorG" -> Triple(ancho, dp(92f), dp(32f))
             "navG" -> Triple(ancho, dp(100f), dp(32f))
@@ -174,7 +181,8 @@ class IslaVista(ctx: Context, private val alCambiarZona: (RectF, Boolean) -> Uni
         mueve = mGs.paso(dt) or mueve
         Musica.paso(ahora / 1000f)
         val vivo = actual.cosa is Cosa.Musica && (actual.cosa as Cosa.Musica).sonando ||
-            actual.cosa is Cosa.Llamada || actual.cosa is Cosa.Temporizador || g is Cosa.Temporizador || g is Cosa.Musica
+            actual.cosa is Cosa.Llamada || actual.cosa is Cosa.Temporizador || g is Cosa.Temporizador || g is Cosa.Musica ||
+            actual.clave == "infoG"
         val transicion = ahora - cambioEn < 500
         invalidate()
         if (!mueve && pendiente == null && !transicion) avisarZonaFinal()
@@ -234,9 +242,9 @@ class IslaVista(ctx: Context, private val alCambiarZona: (RectF, Boolean) -> Uni
             val t = (ahora - cambioEn) / 1000f
             anterior?.let { a ->
                 val ko = (t / 0.14f).coerceIn(0f, 1f)
-                if (ko < 1f && a.clave != "reposo" && a.clave != "pastilla") contenido(c, a, (1 - ko), 1f, false)
+                if (ko < 1f && a.cosa != null || ko < 1f && a.clave == "infoG") contenido(c, a, (1 - ko), 1f, false)
             }
-            if (actual.clave != "reposo" && actual.clave != "pastilla") {
+            if (actual.cosa != null || actual.clave == "infoG") {
                 val ki = Dibujo.salida(((t - 0.06f) / 0.3f))
                 if (ki > 0f) contenido(c, actual, ki, Dibujo.mezcla(0.88f, 1f, ki), true)
             }
@@ -283,7 +291,7 @@ class IslaVista(ctx: Context, private val alCambiarZona: (RectF, Boolean) -> Uni
             is Cosa.Mensaje -> mensaje(c, k, x, y, w, v.clave == "mensajeB", vivo)
             is Cosa.Carga -> carga(c, k, x, y, w)
             is Cosa.Sonido -> sonido(c, k, x, y, w)
-            null -> {}
+            null -> if (v.clave == "infoG") info(c, x, y, w, vivo)
         }
         desenfoque(0f)
         c.restoreToCount(capa)
@@ -449,17 +457,19 @@ class IslaVista(ctx: Context, private val alCambiarZona: (RectF, Boolean) -> Uni
         avatar(c, l.nombre, x + dp(37f), y + dp(63f), dp(38f))
         texto(c, l.nombre, x + dp(66f), y + dp(60f), 15f, 600, Color.WHITE, maxAncho = w - dp(90f))
         texto(c, "móvil", x + dp(66f), y + dp(77f), 12.5f, 500, GRIS)
-        boton(c, "Abrir", x + dp(16f), y + dp(90f), dp(90f), dp(28f).coerceAtMost(dp(30f)), GRIS2, Color.WHITE) { lanzar(l.abrir) }
-        rel.color = ROJO; val bx = x + w - dp(16f) - dp(64f); rect.set(bx, y + dp(90f), bx + dp(64f), y + dp(118f) - dp(2f))
-        c.drawRoundRect(rect, dp(14f), dp(14f), rel)
-        icono(c, "colgar", bx + dp(23f), y + dp(95f), dp(18f), Color.WHITE, 2f)
+        // botones dentro de la tarjeta, con el mismo margen abajo que a los lados
+        val by = y + dp(90f); val bh = dp(30f)
+        boton(c, "Abrir", x + dp(20f), by, dp(96f), bh, GRIS2, Color.WHITE) { lanzar(l.abrir) }
+        rel.color = ROJO; val bx = x + w - dp(20f) - dp(68f); rect.set(bx, by, bx + dp(68f), by + bh)
+        c.drawRoundRect(rect, bh / 2, bh / 2, rel)
+        icono(c, "colgar", bx + dp(25f), by + dp(6f), dp(18f), Color.WHITE, 2f)
         toques += RectF(rect) to { lanzar(l.colgar) }
     }
 
     private fun musicaGrande(c: Canvas, m: Cosa.Musica, x: Float, y: Float, w: Float, vivo: Boolean) {
         val h = dp(184f)
         // fondo teñido con el color de la portada
-        rel.shader = LinearGradient(0f, y, 0f, y + h, intArrayOf(Dibujo.conAlfa(m.colores[1], 0.33f), Dibujo.conAlfa(m.colores[2], 0.13f), 0), floatArrayOf(0f, .55f, 1f), Shader.TileMode.CLAMP)
+        rel.shader = LinearGradient(0f, y, 0f, y + h, intArrayOf(Dibujo.conAlfa(m.colores[1], 0.48f), Dibujo.conAlfa(m.colores[2], 0.2f), Dibujo.conAlfa(m.colores[2], 0.05f)), floatArrayOf(0f, .55f, 1f), Shader.TileMode.CLAMP)
         rect.set(x, y, x + w, y + h); c.drawRect(rect, rel); rel.shader = null
         // onda de cristal: cada golpe lanza un anillo de luz desde el botón de pausa
         if (vivo && Preferencias.ondaCristal && m.sonando) ondaCristal(c, m.colores[0], camX, y + dp(152f), x, y, w, h)
@@ -530,9 +540,9 @@ class IslaVista(ctx: Context, private val alCambiarZona: (RectF, Boolean) -> Uni
 
     private fun temporizadorGrande(c: Canvas, t: Cosa.Temporizador, x: Float, y: Float, w: Float, vivo: Boolean) {
         rel.color = Dibujo.conAlfa(NAR, 0.24f); c.drawCircle(x + dp(38f), y + dp(46f), dp(22f), rel)
-        pRelleno.color = NAR; controlRelleno(c, if (t.enPausa) "play" else "pausa", x + dp(38f), y + dp(46f), dp(20f)) { lanzar(t.pausar) }
+        pRelleno.color = NAR; controlRelleno(c, if (t.enPausa) "play" else "pausa", x + dp(38f), y + dp(46f), dp(20f)) { lanzar(t.pausar ?: t.abrir) }
         pRelleno.color = Color.WHITE
-        redondo(c, "x", x + dp(92f), y + dp(46f), dp(44f), GRIS2, Color.WHITE) { lanzar(t.cancelar) }
+        redondo(c, "x", x + dp(92f), y + dp(46f), dp(44f), GRIS2, Color.WHITE) { lanzar(t.cancelar ?: t.abrir) }
         texto(c, t.etiqueta, x + w - dp(22f), y + dp(34f), 12f, 500, Dibujo.conAlfa(NAR, 0.85f), derecha = true, maxAncho = w / 2)
         texto(c, mmss(t.restante() + 999), x + w - dp(22f), y + dp(72f), 36f, 300, NAR, derecha = true)
         if (vivo) toques += RectF(x + dp(120f), y, x + w, y + dp(92f)) to { lanzar(t.abrir) }
@@ -551,6 +561,45 @@ class IslaVista(ctx: Context, private val alCambiarZona: (RectF, Boolean) -> Uni
         toques += RectF(x, y, x + w, y + dp(100f)) to { lanzar(n.abrir) }
     }
 
+    // ---------------------------------------------------------------- isla sin nada: hora, fecha, tiempo y batería
+    private val fFecha = java.text.SimpleDateFormat("EEEE, d 'de' MMMM", java.util.Locale("es", "ES"))
+    private fun info(c: Canvas, x: Float, y: Float, w: Float, vivo: Boolean) {
+        val ahora = java.util.Date()
+        val bm = context.getSystemService(android.os.BatteryManager::class.java)
+        val pct = bm?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: 0
+        val cargando = bm?.isCharging == true
+        // cabecera: fecha y batería
+        texto(c, fFecha.format(ahora).replaceFirstChar { it.uppercase() }, x + dp(20f), y + dp(23f), 11.5f, 550, GRIS, maxAncho = w - dp(110f))
+        val colB = if (cargando) VERDE else if (pct <= 15) ROJO else Color.WHITE
+        val bx = x + w - dp(20f) - dp(22f); val byy = y + dp(13.5f)
+        lin.color = Dibujo.conAlfa(colB, 0.5f); lin.strokeWidth = dp(1.1f)
+        rect.set(bx, byy, bx + dp(19f), byy + dp(10f)); c.drawRoundRect(rect, dp(3f), dp(3f), lin)
+        rel.color = colB; rect.set(bx + dp(1.6f), byy + dp(1.6f), bx + dp(1.6f) + dp(15.8f) * pct / 100f, byy + dp(8.4f)); c.drawRoundRect(rect, dp(1.6f), dp(1.6f), rel)
+        rect.set(bx + dp(19.8f), byy + dp(3.2f), bx + dp(21.2f), byy + dp(6.8f)); c.drawRoundRect(rect, dp(0.7f), dp(0.7f), rel)
+        texto(c, "$pct %", bx - dp(6f), y + dp(23f), 11.5f, 600, if (cargando) VERDE else GRIS, derecha = true)
+        // hora grande
+        val hora = android.text.format.DateFormat.getTimeFormat(context).format(ahora)
+        texto(c, hora, x + dp(19f), y + dp(88f), 44f, 250, Color.WHITE)
+        // tiempo
+        val d = Tiempo.dato
+        val der = x + w - dp(20f)
+        if (d != null) {
+            val tg = "${d.grados}°"
+            val anchoG = ancho(tg, 34f, 300)
+            texto(c, tg, der, y + dp(74f), 34f, 300, Color.WHITE, derecha = true)
+            icono(c, d.icono, der - anchoG - dp(34f), y + dp(46f), dp(28f), Color.WHITE, 1.7f)
+            texto(c, "${d.texto} · ${d.max}° / ${d.min}°", der, y + dp(94f), 12f, 500, GRIS, derecha = true, maxAncho = w / 2)
+        } else {
+            val msg = if (Tiempo.hayPermiso(context)) "Buscando el tiempo…" else "Toca para ver el tiempo"
+            icono(c, "solNube", der - dp(28f), y + dp(46f), dp(28f), GRIS, 1.7f)
+            texto(c, msg, der, y + dp(94f), 12f, 500, GRIS, derecha = true, maxAncho = w / 2)
+            if (vivo && !Tiempo.hayPermiso(context)) toques += RectF(x + w / 2, y, x + w, y + dp(112f)) to {
+                try { context.startActivity(android.content.Intent(context, Ajustes::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
+                cerrar()
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- gota
     private fun contenidoGota(c: Canvas, g: Cosa, cx: Float, cy: Float, a: Float) {
         val capa = c.saveLayerAlpha(cx - dp(H), cy - dp(H), cx + dp(H), cy + dp(H), (a * 255).toInt())
@@ -559,8 +608,9 @@ class IslaVista(ctx: Context, private val alCambiarZona: (RectF, Boolean) -> Uni
                 val r = dp(8.5f)
                 lin.color = Dibujo.conAlfa(NAR, 0.28f); lin.strokeWidth = dp(2.6f); c.drawCircle(cx, cy, r, lin)
                 lin.color = NAR; rect.set(cx - r, cy - r, cx + r, cy + r)
-                val total = max(1L, g.restante() + 60_000L)
-                c.drawArc(rect, -90f, 360f * g.restante() / total.toFloat(), false, lin)
+                val barrido = if (g.cronometro) 360f * (g.restante() % 60_000L) / 60_000f
+                    else 360f * g.restante() / max(1L, g.restante() + 60_000L).toFloat()
+                c.drawArc(rect, -90f, barrido, false, lin)
             }
             is Cosa.Musica -> { portada(c, g, cx - dp(10f), cy - dp(10f), dp(20f), dp(6f)) }
             is Cosa.Llamada -> icono(c, "tel", cx - dp(7.5f), cy - dp(7.5f), dp(15f), VERDE, 2f)
@@ -582,6 +632,7 @@ class IslaVista(ctx: Context, private val alCambiarZona: (RectF, Boolean) -> Uni
         } catch (_: Exception) { try { pi.send() } catch (_: Exception) {} }
         abierta = false; Centro.refrescar()
     }
+    private val cerrarInfo = Runnable { if (actual.clave == "infoG") cerrar() }
     private fun abrir() { abierta = true; performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK); Centro.refrescar() }
     private fun abrirApp(m: Cosa.Musica) {
         val pi = Musica.controlador?.sessionActivity
@@ -614,12 +665,18 @@ class IslaVista(ctx: Context, private val alCambiarZona: (RectF, Boolean) -> Uni
                 removeCallbacks(largo)
                 if (arrastrandoBarra) { buscar(x, true); arrastrandoBarra = false; return true }
                 val dy = y - bajoY
+                if (dy > dp(24f) && !actual.grande) {   // deslizar hacia abajo sobre la isla: baja la cortina como siempre
+                    IslaServicio.instancia?.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS); return true
+                }
                 if (dy < -dp(24f)) {   // deslizar hacia arriba: recoger
                     if (actual.cosa is Cosa.Mensaje) Centro.cerrarMomento() else cerrar(); return true
                 }
                 if (SystemClock.uptimeMillis() - bajoEn < 450 && hypot(x - bajoX, y - bajoY) < dp(10f)) {
                     toques.firstOrNull { it.first.contains(x, y) }?.second?.invoke()
-                        ?: run { if (!actual.grande && actual.clave != "reposo") abrir() }
+                        ?: run {
+                            if (actual.clave == "infoG") cerrar()
+                            else if (!actual.grande && actual.clave != "reposo") abrir()
+                        }
                 }
             }
             MotionEvent.ACTION_CANCEL -> removeCallbacks(largo)

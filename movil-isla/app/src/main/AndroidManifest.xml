@@ -6,6 +6,11 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Opcional: solo para el tiempo al tocar la isla (ubicación aproximada, Open-Meteo) -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Solo para saber si una llamada suena o ya está cogida -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <application
         android:label="Isla"

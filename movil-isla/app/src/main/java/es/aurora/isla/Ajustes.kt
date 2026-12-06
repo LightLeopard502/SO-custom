@@ -84,7 +84,13 @@ class Ajustes : Activity() {
         paso(g1, "5. Ondas al ritmo real (opcional)", "Android lo llama «micrófono», pero solo escucha el sonido que sale del móvil para ver el ritmo. No graba nada. Sin esto, las ondas se mueven igual pero sin seguir la canción.", Musica.hayPermiso(this), ultimo = false) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 7)
         }
-        paso(g1, "6. Quitar la pastilla de One UI junto a la hora", "Good Lock › QuickStar › Indicator Icons › apaga «Ongoing activities». Así la música sale solo en la isla.", null, ultimo = true) {
+        paso(g1, "6. Llamadas bien en la isla", "Permiso «Teléfono»: solo para saber si una llamada está sonando o ya la has cogido. No lee tus llamadas ni tus contactos.", checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE), 9)
+        }
+        paso(g1, "7. El tiempo en la isla (opcional)", "Para ver el tiempo al tocar la isla. Usa tu ubicación aproximada y Open-Meteo (gratis, sin cuenta).", Tiempo.hayPermiso(this)) {
+            requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), 8)
+        }
+        paso(g1, "8. Quitar la pastilla de One UI junto a la hora", "Good Lock › QuickStar › Indicator Icons › apaga «Ongoing activities». Así la música sale solo en la isla.", null, ultimo = true) {
             val i = packageManager.getLaunchIntentForPackage("com.samsung.android.goodlock")
                 ?: Intent(Intent.ACTION_VIEW, Uri.parse("samsungapps://ProductDetail/com.samsung.android.goodlock"))
             try { startActivity(i) } catch (_: Exception) {}
@@ -104,7 +110,11 @@ class Ajustes : Activity() {
         prueba(fila3, "Cargando") { Centro.momento(Cosa.Carga(82, true), 3200) }
         prueba(fila3, "Silencio") { Centro.momento(Cosa.Sonido(AudioManager.RINGER_MODE_SILENT), 2200) }
         prueba(fila3, "Quitar todo") { Pruebas.quitar() }
-        nota2(g2, "Con «Música» y «Temporizador» a la vez verás la gota. Toca la isla para abrirla y desliza hacia arriba para cerrarla. Mantén pulsado un mensaje para ver los botones.")
+        val fila4 = filaBotones(g2)
+        prueba(fila4, "Cronómetro") { Pruebas.cronometro() }
+        prueba(fila4, "Tocar la isla") { Pruebas.quitar(); IslaServicio.instancia?.abrirInfo() }
+        prueba(fila4, "Datos del Reloj") { verReloj() }
+        nota2(g2, "Con «Música» y «Temporizador» a la vez verás la gota. Toca la isla para abrirla y desliza hacia arriba para cerrarla; hacia abajo baja la cortina. Mantén pulsado un mensaje para ver los botones. Si el temporizador del Reloj no sale bien, pulsa «Datos del Reloj» y mándame una captura.")
 
         grupo("QUÉ SALE EN LA ISLA")
         val g3 = caja()
@@ -114,6 +124,8 @@ class Ajustes : Activity() {
 
         grupo("ASPECTO")
         val g4 = caja()
+        interruptor(g4, "Isla siempre visible (como en el PC)", Preferencias.siempreVisible, false) { Preferencias.siempreVisible = it; Centro.refrescar() }
+        interruptor(g4, "Al tocarla: hora, fecha, tiempo y batería", Preferencias.tiempoEnIsla, false) { Preferencias.tiempoEnIsla = it }
         interruptor(g4, "Onda de cristal en la música", Preferencias.ondaCristal, false) { Preferencias.ondaCristal = it }
         interruptor(g4, "Esconder en juegos y vídeos a pantalla completa", Preferencias.esconderEnPantallaCompleta, true) { Preferencias.esconderEnPantallaCompleta = it }
 
@@ -169,7 +181,9 @@ class Ajustes : Activity() {
     }
     private fun prueba(f: LinearLayout, t: String, accion: () -> Unit) {
         val b = Button(this).apply {
-            text = t; isAllCaps = false; textSize = 13.5f; setTextColor(tx)
+            text = t; isAllCaps = false; textSize = 13f; setTextColor(tx)
+            minWidth = 0; minimumWidth = 0; minHeight = 0; minimumHeight = 0
+            setPadding(dp(2), 0, dp(2), 0); maxLines = 1; stateListAnimator = null
             background = GradientDrawable().apply { setColor(if (oscuro) 0x1FFFFFFF else 0x0F000000); cornerRadius = 17 * d }
             setOnClickListener {
                 if (!IslaServicio.activo(this@Ajustes)) { nota("Primero activa el paso 3."); return@setOnClickListener }
@@ -177,6 +191,16 @@ class Ajustes : Activity() {
             }
         }
         f.addView(b, LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(4), 0, dp(4), 0) })
+    }
+    private fun verReloj() {
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Último aviso del Reloj")
+            .setMessage(Diagnostico.reloj)
+            .setPositiveButton("Copiar") { _, _ ->
+                getSystemService(android.content.ClipboardManager::class.java)
+                    .setPrimaryClip(android.content.ClipData.newPlainText("Reloj", Diagnostico.reloj))
+            }
+            .setNegativeButton("Cerrar", null).show()
     }
     private fun nota2(g: LinearLayout, s: String) = g.addView(TextView(this).apply { text = s; setTextColor(gris); textSize = 12.5f; setPadding(dp(16), dp(10), dp(16), dp(14)) })
 }
@@ -207,6 +231,7 @@ object Pruebas {
     }
     fun temporizador() = Centro.poner(Cosa.Temporizador("Temporizador · pasta", System.currentTimeMillis() + 5 * 60_000, 0, false, null, null, null))
     fun mensaje() = Centro.momento(Cosa.Mensaje("Laura", "¿Te viene bien a las 6 para lo de la web? Te paso el logo luego", "WhatsApp", "com.whatsapp", null, null, null), 4500)
+    fun cronometro() = Centro.poner(Cosa.Temporizador("Cronómetro", System.currentTimeMillis() - 41_000, 0, false, null, null, null, cronometro = true))
     fun navegacion() = Centro.poner(Cosa.Navegacion("400 m", "Calle de Alcalá", "Llegada 13:52", null, null))
     fun quitar() { listOf("musica", "llamada", "temporizador", "nav").forEach { Centro.quitar(it) }; Centro.cerrarMomento(); Musica.parar() }
 

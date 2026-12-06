@@ -29,6 +29,7 @@ object Musica {
     /** 9 niveles (0..1) de graves a agudos, suavizados. */
     val niveles = FloatArray(9) { 0.3f }
     private val crudo = FloatArray(9)
+    private val bruto = FloatArray(9)
 
     data class Golpe(val t: Long, val fuerte: Boolean, val fuerza: Float)
     private val golpes = ArrayDeque<Golpe>()
@@ -39,6 +40,10 @@ object Musica {
     private fun golpe(fuerte: Boolean, fuerza: Float) = synchronized(golpes) { golpes.addLast(Golpe(SystemClock.uptimeMillis(), fuerte, fuerza)) }
 
     private var mediaGraves = 0f
+    private var pico = 1f                 // el nivel más alto reciente: cada móvil da el sonido a un volumen distinto
+    @Volatile private var ultimaSenal = 0L  // última vez que el Visualizer dio sonido de verdad
+    /** true si el ritmo real llega; si el móvil devuelve silencio (algunos Samsung), se usa el inventado. */
+    val oyendo get() = real && SystemClock.uptimeMillis() - ultimaSenal < 1500
     private var ultimoGolpe = 0L
     private var ultimoSimulado = 0L
 
@@ -74,8 +79,13 @@ object Musica {
             val hasta = min(n - 1, (2.0 * Math.pow(1.75, i.toDouble() + 1)).toInt().coerceAtLeast(b + 1))
             var s = 0f; var k = 0
             while (b <= hasta) { s += hypot(fft[2 * b].toFloat(), fft[2 * b + 1].toFloat()); b++; k++ }
-            crudo[i] = (s / max(1, k) / 48f).coerceIn(0f, 1f)
+            bruto[i] = s / max(1, k)
         }
+        val maxBruto = bruto.max()
+        val ahora0 = SystemClock.uptimeMillis()
+        if (maxBruto > 1.5f) ultimaSenal = ahora0 else return   // silencio: no tocar nada (paso() usará el ritmo inventado)
+        pico = max(pico * 0.997f, maxBruto).coerceAtLeast(6f)
+        for (i in 0 until 9) crudo[i] = Math.pow((bruto[i] / pico).toDouble(), 0.75).toFloat().coerceIn(0f, 1f)
         val graves = (crudo[0] + crudo[1]) / 2
         val medios = (crudo[4] + crudo[5]) / 2
         val ahora = SystemClock.uptimeMillis()
@@ -90,7 +100,7 @@ object Musica {
     /** Llamar en cada fotograma: suaviza los niveles y, sin permiso, se inventa el ritmo. */
     fun paso(t: Float) {
         if (!sonando) { for (i in niveles.indices) niveles[i] += (0.18f - niveles[i]) * 0.15f; return }
-        if (!real) {
+        if (!oyendo) {
             for (i in crudo.indices) crudo[i] = (0.28f + 0.72f * abs(sin(t * 6.1f + i * 1.9f) * cos(t * 2.7f + i * 0.8f))).toFloat()
             val ahora = SystemClock.uptimeMillis()
             if (ahora - ultimoSimulado >= 500) { ultimoSimulado = ahora; val n = (ahora / 500) % 4; golpe(n % 2 == 0L, if (n % 2 == 0L) 1f else .6f) }

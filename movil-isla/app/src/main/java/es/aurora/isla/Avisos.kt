@@ -25,6 +25,9 @@ class Avisos : NotificationListenerService() {
     private var sesiones: MediaSessionManager? = null
     private var controlador: MediaController? = null
     private val llamadaDe = mutableMapOf<String, String>()   // clave del aviso -> "llamada"/"temporizador"/"nav"
+    /** Apps que tienen ahora su aviso de música (Spotify, YouTube Music...). Si cierras la app, el aviso
+     *  se va y la música sale de la isla aunque Android deje la sesión en pausa por ahí. */
+    private val avisoMusica = mutableMapOf<String, String>()   // clave del aviso -> paquete
 
     override fun onListenerConnected() {
         Centro.app = applicationContext
@@ -32,20 +35,66 @@ class Avisos : NotificationListenerService() {
         val msm = getSystemService(MediaSessionManager::class.java)
         sesiones = msm
         val yo = ComponentName(this, Avisos::class.java)
+        activeNotifications?.forEach { leer(it) }
+        vigilarLlamadas()
         msm.addOnActiveSessionsChangedListener({ elegirSesion(it) }, yo)
         elegirSesion(msm.getActiveSessions(yo))
-        activeNotifications?.forEach { leer(it) }
     }
 
     override fun onListenerDisconnected() {
+        vigilante?.let { try { getSystemService(android.telephony.TelephonyManager::class.java).unregisterTelephonyCallback(it) } catch (_: Exception) {} }
+        vigilante = null
         controlador?.unregisterCallback(cb); controlador = null
         Centro.quitar("musica")
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) = leer(sbn, nuevo = true)
 
+    private val cogidaEn = mutableMapOf<String, Long>()
+    private var vigilante: android.telephony.TelephonyCallback? = null
+
+    /** Cuando suena / la coges / cuelgas, vuelve a leer el aviso de la llamada al momento. */
+    private fun vigilarLlamadas() {
+        if (vigilante != null || checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        try {
+            val cb = object : android.telephony.TelephonyCallback(), android.telephony.TelephonyCallback.CallStateListener {
+                override fun onCallStateChanged(estado: Int) {
+                    activeNotifications?.filter { it.notification.category == Notification.CATEGORY_CALL }?.forEach { leer(it) }
+                }
+            }
+            getSystemService(android.telephony.TelephonyManager::class.java).registerTelephonyCallback(mainExecutor, cb)
+            vigilante = cb
+        } catch (_: Exception) {}
+    }
+
+    /** true = está sonando, false = hay llamada cogida o ninguna, null = sin permiso para saberlo. */
+    @Suppress("DEPRECATION")
+    private fun estadoTelefono(): Boolean? {
+        if (checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) != android.content.pm.PackageManager.PERMISSION_GRANTED) return null
+        return try {
+            val tm = getSystemService(android.telecom.TelecomManager::class.java)
+            val t = getSystemService(android.telephony.TelephonyManager::class.java)
+            when (t.callStateForSubscription) {
+                android.telephony.TelephonyManager.CALL_STATE_RINGING -> true
+                android.telephony.TelephonyManager.CALL_STATE_OFFHOOK -> false
+                else -> if (tm.isInCall) false else null
+            }
+        } catch (_: Exception) { null }
+    }
+
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        cogidaEn.remove(sbn.key)
         llamadaDe.remove(sbn.key)?.let { Centro.quitar(it) }
+        if (avisoMusica.remove(sbn.key) != null) refrescarSesion()
+    }
+
+    private fun esMusica(n: Notification): Boolean =
+        n.extras.getString(Notification.EXTRA_TEMPLATE)?.contains("MediaStyle") == true ||
+            n.extras.containsKey(Notification.EXTRA_MEDIA_SESSION)
+
+    private fun refrescarSesion() {
+        val msm = sesiones ?: return
+        try { elegirSesion(msm.getActiveSessions(ComponentName(this, Avisos::class.java))) } catch (_: Exception) { publicarMusica() }
     }
 
     // ---------------------------------------------------------------- avisos
@@ -54,7 +103,11 @@ class Avisos : NotificationListenerService() {
         val ex = n.extras
         val paquete = sbn.packageName
         if (paquete == packageName) return
-        if (ex.getString(Notification.EXTRA_TEMPLATE)?.contains("MediaStyle") == true) return  // la música va por la sesión
+        if (esMusica(n)) {   // la música va por la sesión; aquí solo apuntamos que la app sigue abierta
+            val nueva = avisoMusica.put(sbn.key, paquete) == null
+            if (nueva && sesiones != null) refrescarSesion()
+            return
+        }
 
         val titulo = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         val texto = (ex.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: ex.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
@@ -67,28 +120,58 @@ class Avisos : NotificationListenerService() {
             val colgar = pi(ex, "android.hangUpIntent") ?: pi(ex, "android.declineIntent")
                 ?: accion(n, "rechazar", "decline", "colgar", "finalizar", "end", "hang up")
             val persona = ex.getParcelable("android.callPerson", android.app.Person::class.java)?.name?.toString()
-            val entrante = tipo == 1 || (tipo == 0 && coger != null && !ex.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
+            vigilarLlamadas()
+            // ¿está sonando? Lo más fiable es preguntar al teléfono (permiso «Teléfono»); si no, mirar si
+            // el aviso ofrece «Responder» (una llamada ya cogida no lo ofrece). El cronómetro del aviso no vale:
+            // el Teléfono de Samsung lo pone también mientras suena.
+            val suena = estadoTelefono()
+            val entrante = when (suena) {
+                true -> true
+                false -> false
+                null -> tipo == 1 || (tipo == 0 && coger != null) || accion(n, "responder", "contestar", "answer") != null
+            }
+            val ahora = System.currentTimeMillis()
+            if (entrante) cogidaEn.remove(sbn.key) else cogidaEn.getOrPut(sbn.key) { ahora }
+            // empieza a contar cuando la coges (no cuando empezó a sonar)
+            val desde = if (entrante) 0L else maxOf(cogidaEn[sbn.key] ?: ahora, n.`when`.takeIf { it in 1..ahora && tipo == 2 } ?: 0L)
             Centro.poner(Cosa.Llamada(
                 nombre = persona ?: titulo.ifBlank { "Llamada" }, entrante = entrante,
-                desde = if (entrante) 0 else n.`when`.takeIf { it > 0 } ?: System.currentTimeMillis(),
+                desde = desde,
                 coger = if (entrante) coger else null, colgar = colgar, abrir = n.contentIntent ?: n.fullScreenIntent))
             llamadaDe[sbn.key] = "llamada"; return
         }
 
-        // Temporizador del Reloj
-        if (continuo && (paquete == "com.sec.android.app.clockpackage" || paquete == "com.google.android.deskclock") &&
-            (ex.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER) || Regex("""\d+:\d\d""").containsMatchIn(titulo + texto))) {
-            val cuentaAtras = ex.getBoolean("android.chronometerCountDown", false)
-            val enPausa = !ex.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)
-            val restante = tiempoEn(titulo + " " + texto)
-            if (cuentaAtras || enPausa) {
+        // Temporizador y cronómetro del Reloj (Samsung o Google)
+        if (paquete == "com.sec.android.app.clockpackage" || paquete == "com.google.android.deskclock") {
+            Diagnostico.apuntar(sbn)
+            val todo = "$titulo $texto ${ex.getCharSequence(Notification.EXTRA_SUB_TEXT) ?: ""}".lowercase()
+            val nombres = n.actions?.map { it.title?.toString()?.lowercase().orEmpty() }.orEmpty()
+            val esCrono = n.channelId?.contains("stopwatch", true) == true || "cronómetro" in todo || "cronometro" in todo ||
+                "stopwatch" in todo || nombres.any { "vuelta" in it || "lap" in it }
+            val esTempo = n.channelId?.contains("timer", true) == true || "temporizador" in todo || "timer" in todo ||
+                ex.getBoolean("android.chronometerCountDown", false)
+            val hayTiempo = ex.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER) || Regex("""\d+:\d\d""").containsMatchIn(todo) || n.`when` > 0
+            if ((esCrono || esTempo) && hayTiempo && (continuo || esCrono || esTempo)) {
+                // ¿en pausa? lo dice el texto o el botón que ofrece («Reanudar» = está parado; «Pausar» = va)
+                val ofrecePausar = nombres.any { it.startsWith("paus") || it == "pause" || it == "parar" || it == "stop" }
+                val ofreceSeguir = nombres.any { "reanud" in it || "continu" in it || "resume" in it || "iniciar" in it || "start" in it }
+                val enPausa = "pausa" in todo || "paused" in todo || (ofreceSeguir && !ofrecePausar)
+                val antes = Centro.activa("temporizador") as? Cosa.Temporizador
+                val leido = tiempoEn("$titulo $texto").takeIf { it > 0 } ?: antes?.restante() ?: 0L
+                val ahora = System.currentTimeMillis()
+                val crono = esCrono && !ex.getBoolean("android.chronometerCountDown", false)
+                // el Reloj guarda en «when» el momento de inicio (cronómetro) o de fin (temporizador)
+                val base = when {
+                    enPausa -> 0L
+                    crono -> if (n.`when` in 1..ahora) n.`when` else ahora - leido
+                    else -> if (n.`when` > ahora) n.`when` else ahora + leido
+                }
                 Centro.poner(Cosa.Temporizador(
-                    etiqueta = if (titulo.contains(":")) "Temporizador" else titulo.ifBlank { "Temporizador" },
-                    terminaEn = if (cuentaAtras) n.`when` else System.currentTimeMillis() + restante,
-                    restanteMs = restante, enPausa = enPausa,
-                    pausar = accion(n, "pausa", "pause", "reanudar", "resume", "continuar"),
-                    cancelar = accion(n, "cancelar", "cancel", "eliminar", "descartar", "delete", "stop", "detener"),
-                    abrir = n.contentIntent))
+                    etiqueta = if (crono) "Cronómetro" else titulo.takeIf { it.isNotBlank() && !Regex("""\d:\d""").containsMatchIn(it) } ?: "Temporizador",
+                    terminaEn = base, restanteMs = leido, enPausa = enPausa,
+                    pausar = accion(n, "pausa", "pause", "reanudar", "resume", "continuar", "iniciar", "start", "parar", "stop"),
+                    cancelar = accion(n, "restablecer", "reset", "cancelar", "cancel", "eliminar", "descartar", "delete", "detener", "borrar"),
+                    abrir = n.contentIntent, cronometro = crono))
                 llamadaDe[sbn.key] = "temporizador"; return
             }
         }
@@ -143,7 +226,8 @@ class Avisos : NotificationListenerService() {
     }
 
     private fun elegirSesion(lista: List<MediaController>?) {
-        val l = lista.orEmpty()
+        // solo cuentan las apps con su aviso de música puesto (si la cierras, desaparece)
+        val l = lista.orEmpty().filter { it.packageName in avisoMusica.values }
         val elegido = l.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: l.firstOrNull()
         if (elegido?.sessionToken == controlador?.sessionToken) { publicarMusica(); return }
         controlador?.unregisterCallback(cb)
@@ -159,7 +243,7 @@ class Avisos : NotificationListenerService() {
         val c = controlador
         val md = c?.metadata
         val est = c?.playbackState
-        if (c == null || md == null || est == null ||
+        if (c == null || md == null || est == null || c.packageName !in avisoMusica.values ||
             est.state == PlaybackState.STATE_NONE || est.state == PlaybackState.STATE_STOPPED || est.state == PlaybackState.STATE_ERROR) {
             Centro.quitar("musica"); Musica.parar(); return
         }
@@ -187,7 +271,11 @@ class Avisos : NotificationListenerService() {
         val p = Palette.from(b).maximumColorCount(16).generate()
         val vivos = listOfNotNull(p.vibrantSwatch, p.lightVibrantSwatch, p.darkVibrantSwatch, p.mutedSwatch, p.lightMutedSwatch, p.dominantSwatch)
             .map { it.rgb }.distinct()
-        val base = vivos.ifEmpty { listOf(0xFFB0B0B8.toInt()) }
+        // portada en blanco y negro (o casi): tonos plata en vez de inventarse un color
+        val conColor = listOfNotNull(p.vibrantSwatch, p.lightVibrantSwatch, p.darkVibrantSwatch, p.mutedSwatch, p.dominantSwatch)
+            .filter { it.hsl[1] > 0.18f && it.hsl[2] in 0.12f..0.9f }.sortedByDescending { it.population }
+        if (conColor.isEmpty()) return intArrayOf(0xFFF2F2F7.toInt(), 0xFFC4C4CC.toInt(), 0xFF9A9AA4.toInt())
+        val base = (conColor.map { it.rgb } + vivos).distinct()
         return IntArray(3) { Dibujo.avivar(base[it % base.size]) }
     }
 

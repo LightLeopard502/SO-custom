@@ -29,8 +29,14 @@ sealed class Cosa(val clave: String) {
     data class Temporizador(
         val etiqueta: String, val terminaEn: Long, val restanteMs: Long, val enPausa: Boolean,
         val pausar: PendingIntent?, val cancelar: PendingIntent?, val abrir: PendingIntent?,
+        /** Cronómetro (cuenta hacia arriba): terminaEn es cuándo empezó y restanteMs lo que lleva si está en pausa. */
+        val cronometro: Boolean = false,
     ) : Cosa("temporizador") {
-        fun restante(): Long = if (enPausa) restanteMs else (terminaEn - System.currentTimeMillis()).coerceAtLeast(0)
+        fun restante(): Long = when {
+            enPausa -> restanteMs
+            cronometro -> (System.currentTimeMillis() - terminaEn).coerceAtLeast(0)
+            else -> (terminaEn - System.currentTimeMillis()).coerceAtLeast(0)
+        }
     }
 
     data class Navegacion(

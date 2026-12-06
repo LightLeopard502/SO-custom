@@ -83,6 +83,7 @@ class IslaServicio : AccessibilityService() {
         anchoPantalla = ancho; v.anchoPantalla = ancho
     }
     private var anchoPantalla = 0f
+    fun abrirInfo() { vista?.let { it.abierta = true; Centro.refrescar() } }
     private var barraVista = false
 
     private fun moverVentana(z: RectF, tocable: Boolean) {
