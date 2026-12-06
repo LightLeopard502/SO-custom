@@ -14,7 +14,7 @@ Item {
     property url fondo: ""
     property real picoX: width / 2            // dónde está el widget (para el piquito)
     property bool conPico: true
-    readonly property real radio: 24
+    property real radio: 24
     readonly property real alturaPico: conPico ? 8 : 0
     readonly property bool conEfectos: GraphicsInfo.api !== GraphicsInfo.Software
     property real anchoContenido: 300

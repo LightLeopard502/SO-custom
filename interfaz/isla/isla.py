@@ -148,13 +148,31 @@ def copiar_texto(texto):
 
 
 def tema_oscuro_ahora():
+    """¿El sistema está en modo oscuro ahora? Se mira el color real de las ventanas
+    ([Colors:Window] BackgroundNormal de kdeglobals); si no está, el tema global y el esquema."""
+    grupos = {}
     try:
+        grupo = ""
         for linea in (Path.home() / ".config/kdeglobals").read_text(errors="ignore").splitlines():
-            if linea.startswith("ColorScheme="):
-                return "oscuro" in linea.lower() or "dark" in linea.lower()
+            linea = linea.strip()
+            if linea.startswith("[") and linea.endswith("]"):
+                grupo = linea[1:-1]
+            elif "=" in linea:
+                k, v = linea.split("=", 1)
+                grupos.setdefault(grupo, {})[k.strip()] = v.strip()
     except OSError:
+        return False
+    fondo = grupos.get("Colors:Window", {}).get("BackgroundNormal", "")
+    try:
+        r, g, b = (int(x) for x in fondo.split(",")[:3])
+        return 0.299 * r + 0.587 * g + 0.114 * b < 128
+    except ValueError:
         pass
-    return False
+    tema = grupos.get("KDE", {}).get("LookAndFeelPackage", "").lower()
+    if tema.startswith("org.aurora."):
+        return tema.endswith("oscuro")
+    esquema = grupos.get("General", {}).get("ColorScheme", "").lower()
+    return "oscuro" in esquema or "dark" in esquema
 
 CACHE_PORTADA = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "aurora" / "portada.json"
 
