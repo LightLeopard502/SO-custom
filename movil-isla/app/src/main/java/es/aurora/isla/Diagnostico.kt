@@ -25,11 +25,25 @@ object Diagnostico {
         sb.append("when: ").append(if (n.`when` > 0) f.format(Date(n.`when`)) else "0").append('\n')
         sb.append("Vista propia: ").append(n.contentView != null || n.bigContentView != null).append('\n')
         sb.append("Botones: ").append(n.actions?.joinToString { "«${it.title}»" } ?: "ninguno").append('\n')
-        for (k in ex.keySet().sorted()) {
-            val v = try { @Suppress("DEPRECATION") ex.get(k) } catch (_: Exception) { "?" }
-            if (v is CharSequence || v is Number || v is Boolean) sb.append(k).append(" = ").append(v.toString().take(80)).append('\n')
-        }
+        volcar(ex, "", sb, 0)
+        n.publicVersion?.let { sb.append("-- versión pública --\n"); volcar(it.extras, "  ", sb, 0) }
         reloj = sb.toString()
     }
+    @Suppress("DEPRECATION")
+    private fun volcar(b: android.os.Bundle, pre: String, sb: StringBuilder, nivel: Int) {
+        for (k in b.keySet().sorted()) {
+            val v = try { b.get(k) } catch (_: Exception) { "?" }
+            when (v) {
+                null -> sb.append(pre).append(k).append(" = null\n")
+                is CharSequence, is Number, is Boolean -> sb.append(pre).append(k).append(" = ").append(v.toString().take(80)).append('\n')
+                is android.os.Bundle -> { sb.append(pre).append(k).append(" = {\n"); if (nivel < 3) volcar(v, "$pre  ", sb, nivel + 1); sb.append(pre).append("}\n") }
+                is Array<*> -> sb.append(pre).append(k).append(" = [").append(v.size).append(" × ").append(v.firstOrNull()?.javaClass?.simpleName).append("]\n")
+                is LongArray -> sb.append(pre).append(k).append(" = ").append(v.joinToString(prefix = "[", postfix = "]")).append('\n')
+                is IntArray -> sb.append(pre).append(k).append(" = ").append(v.joinToString(prefix = "[", postfix = "]")).append('\n')
+                else -> sb.append(pre).append(k).append(" = (").append(v.javaClass.simpleName).append(") ").append(v.toString().take(60)).append('\n')
+            }
+        }
+    }
+
     fun anotar(linea: String) { reloj += linea + "\n" }
 }

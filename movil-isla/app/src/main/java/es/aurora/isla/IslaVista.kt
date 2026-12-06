@@ -390,7 +390,7 @@ class IslaVista(ctx: Context, private val alCambiarZona: (RectF, Boolean) -> Uni
     }
     private fun temporizador(c: Canvas, t: Cosa.Temporizador, x: Float, y: Float, w: Float) {
         icono(c, "crono", x + dp(10f), y + dp(7f), dp(16f), NAR, 2f)
-        texto(c, mmss(t.restante() + 999), x + w - dp(11f), y + dp(20f), 13.5f, 600, NAR, derecha = true)
+        texto(c, if (t.sinTiempo) "En marcha" else mmss(t.restante() + 999), x + w - dp(11f), y + dp(20f), 13.5f, 600, NAR, derecha = true)
         toques += RectF(x, y, x + w, y + dp(H)) to { abrir() }
     }
     private fun nav(c: Canvas, n: Cosa.Navegacion, x: Float, y: Float, w: Float) {
@@ -563,7 +563,8 @@ class IslaVista(ctx: Context, private val alCambiarZona: (RectF, Boolean) -> Uni
         pRelleno.color = Color.WHITE
         redondo(c, "x", x + dp(92f), y + dp(46f), dp(44f), GRIS2, Color.WHITE) { lanzar(t.cancelar ?: t.abrir) }
         texto(c, t.etiqueta, x + w - dp(22f), y + dp(34f), 12f, 500, Dibujo.conAlfa(NAR, 0.85f), derecha = true, maxAncho = w / 2)
-        texto(c, mmss(t.restante() + 999), x + w - dp(22f), y + dp(72f), 36f, 300, NAR, derecha = true)
+        if (t.sinTiempo) texto(c, "En marcha", x + w - dp(22f), y + dp(68f), 24f, 400, NAR, derecha = true)
+        else texto(c, mmss(t.restante() + 999), x + w - dp(22f), y + dp(72f), 36f, 300, NAR, derecha = true)
         if (vivo) toques += RectF(x + dp(120f), y, x + w, y + dp(92f)) to { lanzar(t.abrir) }
     }
 

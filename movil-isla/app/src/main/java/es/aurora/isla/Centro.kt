@@ -31,6 +31,8 @@ sealed class Cosa(val clave: String) {
         val pausar: PendingIntent?, val cancelar: PendingIntent?, val abrir: PendingIntent?,
         /** Cronómetro (cuenta hacia arriba): terminaEn es cuándo empezó y restanteMs lo que lleva si está en pausa. */
         val cronometro: Boolean = false,
+        /** El Reloj no dice cuánto queda (Samsung a veces): se enseña «En marcha» en vez de un 0:00 falso. */
+        val sinTiempo: Boolean = false,
     ) : Cosa("temporizador") {
         fun restante(): Long = when {
             enPausa -> restanteMs

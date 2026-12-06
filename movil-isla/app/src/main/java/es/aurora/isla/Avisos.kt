@@ -162,7 +162,15 @@ class Avisos : NotificationListenerService() {
                     .mapNotNull { ex.getCharSequence(it)?.toString() }.joinToString(" ")
                 val ahora = System.currentTimeMillis()
                 // el Reloj de Samsung pinta el tiempo en una vista propia: la abrimos y leemos su reloj
-                val propia = VistaReloj.leer(this, n)
+                // si el Reloj programa el final como «alarma» del sistema, de ahí sale la hora exacta a la que acaba
+                val alarma = try {
+                    getSystemService(android.app.AlarmManager::class.java).nextAlarmClock
+                        ?.takeIf { it.showIntent?.creatorPackage == paquete && it.triggerTime > System.currentTimeMillis() && it.triggerTime - System.currentTimeMillis() < 24 * 3600_000L }
+                        ?.triggerTime
+                } catch (_: Exception) { null }
+                Diagnostico.anotar("Alarma del sistema: " + (alarma?.let { ((it - System.currentTimeMillis()) / 1000).toString() + " s" } ?: "nada"))
+                val propia = VistaReloj.leer(this, n)?.let { if (it.finMs == null && alarma != null) it.copy(finMs = alarma) else it }
+                    ?: alarma?.let { VistaReloj.Lectura(it, null, null) }
                 Diagnostico.anotar("Vista propia: " + (propia?.toString() ?: "nada"))
                 val delTexto = tiempoEn(textos).takeIf { it > 0 } ?: propia?.textoMs ?: 0L
                 val leido = delTexto.takeIf { it > 0 } ?: antes?.restante() ?: 0L
@@ -187,7 +195,10 @@ class Avisos : NotificationListenerService() {
                     terminaEn = base, restanteMs = leido, enPausa = enPausa,
                     pausar = accion(n, "pausa", "pause", "reanudar", "resume", "continuar", "iniciar", "start", "parar", "stop"),
                     cancelar = accion(n, "restablecer", "reset", "cancelar", "cancel", "eliminar", "descartar", "delete", "detener", "borrar"),
-                    abrir = n.contentIntent, cronometro = crono))
+                    abrir = n.contentIntent, cronometro = crono,
+                    sinTiempo = !crono && !enPausa && propia?.finMs == null && delTexto == 0L &&
+                        !(ex.getBoolean("android.chronometerCountDown", false) && n.`when` > ahora) && n.`when` <= ahora &&
+                        (antes == null || antes.sinTiempo || antes.cronometro)))
                 llamadaDe[sbn.key] = "temporizador"; return
             }
         }

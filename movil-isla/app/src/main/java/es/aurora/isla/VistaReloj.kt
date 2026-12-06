@@ -19,7 +19,8 @@ object VistaReloj {
     }
 
     fun leer(c: Context, n: Notification): Lectura? {
-        val vistas = listOfNotNull(n.bigContentView, n.contentView, n.headsUpContentView)
+        val vistas = listOfNotNull(n.bigContentView, n.contentView, n.headsUpContentView,
+            n.publicVersion?.contentView, n.publicVersion?.bigContentView) + vistasEn(n.extras, 0)
         for (rv in vistas) {
             try {
                 val v = rv.apply(c, FrameLayout(c))
@@ -42,6 +43,18 @@ object VistaReloj {
             } catch (_: Throwable) {}
         }
         return null
+    }
+
+    @Suppress("DEPRECATION")
+    private fun vistasEn(b: android.os.Bundle, nivel: Int): List<android.widget.RemoteViews> {
+        val r = mutableListOf<android.widget.RemoteViews>()
+        for (k in b.keySet()) {
+            when (val v = try { b.get(k) } catch (_: Exception) { null }) {
+                is android.widget.RemoteViews -> r += v
+                is android.os.Bundle -> if (nivel < 3) r += vistasEn(v, nivel + 1)
+            }
+        }
+        return r
     }
 
     private fun recorrer(v: View, f: (View) -> Unit) {
