@@ -1,0 +1,134 @@
+package es.aurora.isla
+
+import android.accessibilityservice.AccessibilityService
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.graphics.PixelFormat
+import android.graphics.RectF
+import android.media.AudioManager
+import android.os.BatteryManager
+import android.view.Gravity
+import android.view.WindowInsets
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
+
+/**
+ * Servicio de accesibilidad: solo sirve para poder dibujar la isla encima de todo (también de la
+ * barra de arriba). No lee la pantalla (canRetrieveWindowContent=false).
+ */
+class IslaServicio : AccessibilityService() {
+
+    private lateinit var wm: WindowManager
+    private var vista: IslaVista? = null
+    private var lp: WindowManager.LayoutParams? = null
+    private val oyente: () -> Unit = { vista?.recalcular() }
+
+    override fun onServiceConnected() {
+        instancia = this
+        Centro.app = applicationContext
+        Preferencias.iniciar(this)
+        wm = getSystemService(WindowManager::class.java)
+        crearVista()
+        Centro.escuchar(oyente)
+        registerReceiver(sistema, IntentFilter().apply {
+            addAction(Intent.ACTION_POWER_CONNECTED)
+            addAction(AudioManager.RINGER_MODE_CHANGED_ACTION)
+            addAction(Intent.ACTION_CONFIGURATION_CHANGED)
+        })
+    }
+
+    private fun crearVista() {
+        val v = IslaVista(this) { zona, tocable -> moverVentana(zona, tocable) }
+        val p = WindowManager.LayoutParams(
+            1, 1,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
+                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+            PixelFormat.TRANSLUCENT)
+        p.gravity = Gravity.TOP or Gravity.START
+        p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        p.fitInsetsTypes = 0
+        p.title = "Isla"
+        vista = v; lp = p
+        // pantalla completa: si la barra de arriba se esconde (vídeos, juegos), la isla también
+        v.setOnApplyWindowInsetsListener { _, ins ->
+            if (Preferencias.esconderEnPantallaCompleta) v.escondida = !ins.isVisible(WindowInsets.Type.statusBars())
+            ins
+        }
+        wm.addView(v, p)
+        colocarCamara()
+        v.recalcular()
+    }
+
+    /** Busca el agujero de la cámara en la pantalla real. */
+    private fun colocarCamara() {
+        val v = vista ?: return
+        val met = wm.currentWindowMetrics
+        val ancho = met.bounds.width().toFloat()
+        val d = resources.displayMetrics.density
+        val rec = met.windowInsets.displayCutout?.boundingRectTop
+        if (rec != null && !rec.isEmpty) {
+            v.ponerCamara(rec.exactCenterX(), rec.exactCenterY(), minOf(rec.width(), rec.height()) / 2f)
+        } else v.ponerCamara(ancho / 2, 19f * d, 5.5f * d)
+        anchoPantalla = ancho; v.anchoPantalla = ancho
+    }
+    private var anchoPantalla = 0f
+
+    private fun moverVentana(z: RectF, tocable: Boolean) {
+        val v = vista ?: return; val p = lp ?: return
+        val x = z.left.toInt().coerceAtLeast(0)
+        val r = z.right.toInt().coerceAtMost(if (anchoPantalla > 0) anchoPantalla.toInt() else z.right.toInt())
+        p.x = x; p.y = 0
+        p.width = (r - x).coerceAtLeast(1); p.height = z.bottom.toInt().coerceAtLeast(1)
+        p.flags = if (tocable) p.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+                  else p.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        try { wm.updateViewLayout(v, p) } catch (_: Exception) {}
+        v.ponerOrigenVentana(p.x.toFloat(), 0f)
+    }
+
+    private val sistema = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            when (i.action) {
+                Intent.ACTION_POWER_CONNECTED -> {
+                    val bm = getSystemService(BatteryManager::class.java)
+                    val pct = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+                    val corriente = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
+                    Centro.momento(Cosa.Carga(pct, kotlin.math.abs(corriente) > 2_000_000), 3200)
+                }
+                AudioManager.RINGER_MODE_CHANGED_ACTION -> {
+                    val modo = i.getIntExtra(AudioManager.EXTRA_RINGER_MODE, AudioManager.RINGER_MODE_NORMAL)
+                    if (!primeraVez) Centro.momento(Cosa.Sonido(modo), 2200)
+                    primeraVez = false
+                }
+                Intent.ACTION_CONFIGURATION_CHANGED -> colocarCamara()
+            }
+        }
+    }
+    private var primeraVez = true  // el aviso de modo de sonido llega nada más registrarse: ese no se enseña
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+    override fun onInterrupt() {}
+
+    override fun onDestroy() {
+        Centro.dejar(oyente)
+        try { unregisterReceiver(sistema) } catch (_: Exception) {}
+        vista?.let { try { wm.removeView(it) } catch (_: Exception) {} }
+        vista = null; instancia = null
+        super.onDestroy()
+    }
+
+    companion object {
+        var instancia: IslaServicio? = null
+        fun activo(c: Context): Boolean {
+            val s = android.provider.Settings.Secure.getString(c.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+            return s.contains(c.packageName + "/") && s.contains("IslaServicio")
+        }
+    }
+}
