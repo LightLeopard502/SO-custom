@@ -90,7 +90,11 @@ class Ajustes : Activity() {
         paso(g1, "7. El tiempo en la isla (opcional)", "Para ver el tiempo al tocar la isla. Usa tu ubicación aproximada y Open-Meteo (gratis, sin cuenta).", Tiempo.hayPermiso(this)) {
             requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), 8)
         }
-        paso(g1, "8. Quitar la pastilla de One UI junto a la hora", "Good Lock › QuickStar › Indicator Icons › apaga «Ongoing activities». Así la música sale solo en la isla.", null, ultimo = true) {
+        paso(g1, "8. Que los mensajes no salgan dos veces", "Android no deja a otra app quitar la ventanita de WhatsApp. En la pantalla que se abre: Categorías de notificaciones › cada tipo de mensaje › apaga «Mostrar como ventana emergente». Siguen sonando y en la cortina; arriba solo sale la isla.", null) {
+            val i = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, "com.whatsapp")
+            try { startActivity(i) } catch (_: Exception) {}
+        }
+        paso(g1, "9. Quitar la pastilla de One UI junto a la hora", "Good Lock › QuickStar › Indicator Icons › apaga «Ongoing activities». Así la música sale solo en la isla.", null, ultimo = true) {
             val i = packageManager.getLaunchIntentForPackage("com.samsung.android.goodlock")
                 ?: Intent(Intent.ACTION_VIEW, Uri.parse("samsungapps://ProductDetail/com.samsung.android.goodlock"))
             try { startActivity(i) } catch (_: Exception) {}
