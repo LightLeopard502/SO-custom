@@ -18,8 +18,20 @@ import time
 import unicodedata
 from pathlib import Path
 
+try:
+    import memoria                      # lo que Auraxia acaba de hacer (para «ábrelo», «el archivo que acabas de crear»)
+except ImportError:                     # pragma: no cover
+    memoria = None
 HOME = Path.home()
 NULO = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL, "start_new_session": True}
+
+
+def anotar(tipo, texto, **datos):
+    if memoria is not None:
+        try:
+            memoria.anotar(tipo, texto, **datos)
+        except Exception:
+            pass
 
 
 def sin_acentos(t):
@@ -169,10 +181,17 @@ def crear_archivo(donde, nombre, contenido="", abrir_luego=False):
     if ext in ("docx", "odt", "xlsx", "ods") and not contenido:
         if not _ofimatica(ruta, ext):
             ruta.touch()
+    elif ext in ("docx", "xlsx") and contenido:          # un Word/Excel de verdad, con el texto dentro
+        ruta.touch()
+        try:
+            (_escribir_docx if ext == "docx" else _escribir_xlsx)(ruta, contenido, True)
+        except RuntimeError:
+            ruta.write_text(contenido)
     else:
         ruta.write_text(contenido or "")
     if abrir_luego:
         lanzar("xdg-open", str(ruta))
+    anotar("archivo_creado", f"Archivo «{ruta.name}» creado en {bonito(base)}", ruta=ruta)
     return f"Archivo «{ruta.name}» creado en {bonito(base)}", ruta
 
 
@@ -183,11 +202,13 @@ def crear_carpeta(donde, nombre, abrir_luego=False):
     if ruta.is_dir():
         if abrir_luego:
             lanzar("xdg-open", str(ruta))
+        anotar("carpeta_creada", f"Carpeta «{nombre}» (ya existía) en {bonito(base)}", ruta=ruta)
         return f"La carpeta «{nombre}» ya estaba en {bonito(base)}", ruta
     ruta = libre(ruta)
     ruta.mkdir(parents=True)
     if abrir_luego:
         lanzar("xdg-open", str(ruta))
+    anotar("carpeta_creada", f"Carpeta «{ruta.name}» creada en {bonito(base)}", ruta=ruta)
     return f"Carpeta «{ruta.name}» creada en {bonito(base)}", ruta
 
 
@@ -248,12 +269,9 @@ def ultimo_de(donde="descargas"):
 def mover(origen, destino=None, nuevo_nombre=None):
     """Mueve y/o cambia el nombre de un archivo o carpeta. Nunca pisa nada (si existe, «x (2)»).
     destino: carpeta («Documentos», «Documentos/Clientes», ruta) o None para dejarlo donde está."""
-    o = Path(os.path.expanduser(str(origen)))
-    if not o.exists():
-        hallados = buscar_archivos(str(origen), maximo=1, carpetas=True)
-        if not hallados:
-            raise RuntimeError(f"No encuentro «{origen}»")
-        o = hallados[0]
+    o = origen if isinstance(origen, Path) and origen.exists() else ruta_de(origen)
+    if o is None or not o.exists():
+        raise RuntimeError(f"No encuentro «{origen}»")
     base = resolver_carpeta(destino) if destino else o.parent
     base.mkdir(parents=True, exist_ok=True)
     nombre = nombre_dicho(nuevo_nombre) if nuevo_nombre else o.name
@@ -262,15 +280,19 @@ def mover(origen, destino=None, nuevo_nombre=None):
     final = libre(base / nombre)
     shutil.move(str(o), str(final))
     if nuevo_nombre and not destino:
+        anotar("movido", f"«{o.name}» renombrado a «{final.name}»", ruta=final, antes=o)
         return f"«{o.name}» ahora se llama «{final.name}»", final
+    anotar("movido", f"«{final.name}» movido a {bonito(base)}", ruta=final, antes=o)
     return f"«{final.name}» movido a {bonito(base)}", final
 
 
+NO_BORRO = ("Borrar no lo hago yo: por seguridad, Auraxia no elimina nada. "
+            "Si quieres quitarlo, mándalo tú a la papelera desde el explorador (tecla Supr).")
+
+
 def a_papelera(ruta):
-    r = subprocess.run(["gio", "trash", str(ruta)], capture_output=True, text=True)
-    if r.returncode != 0:
-        raise RuntimeError(r.stderr.strip() or "No se ha podido mover a la papelera")
-    return f"«{Path(ruta).name}» a la papelera"
+    """Auraxia NO borra nada (decisión del usuario): solo lo explica."""
+    raise RuntimeError(NO_BORRO)
 
 
 # ------------------------------------------------------------------------------------ terminal a la vista
@@ -292,6 +314,7 @@ def terminal(comando, carpeta_=None):
         sal = Path(tempfile.mkstemp(prefix="aurora-terminal-", suffix=".txt")[1])
         dentro = (f"echo -e '\\e[2m$ '{shlex.quote(comando)}'\\e[0m'; {{ {comando} ; }} 2>&1 | tee {shlex.quote(str(sal))}; "
                   f"echo '__AURORA_FIN__' >> {shlex.quote(str(sal))}; exec bash")
+    anotar("terminal", f"Terminal abierta con: {comando}", carpeta=str(donde))
     if os.path.basename(term) == "konsole":
         lanzar(term, "--workdir", str(donde), "-e", "bash", "-lc", dentro)
     else:
@@ -432,6 +455,7 @@ def buscar_app(que, minimo=40):
 
 
 def abrir_app(info):
+    anotar("app_abierta", f"App {info['nombre']} abierta", app=info["nombre"])
     f = str(info["archivo"])
     for lanz in ("gtk-launch", "kioclient6", "kioclient", "gio"):
         exe = shutil.which(lanz)
@@ -533,6 +557,7 @@ def recordatorio(segundos, texto):
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode != 0:
         raise RuntimeError("No he podido poner el recordatorio")
+    anotar("recordatorio", f"Recordatorio dentro de {segundos // 60} min: {texto}")
     return True
 
 
@@ -556,6 +581,224 @@ def duracion_dicha(t):
     if total and re.search(r"\bhoras? y media\b", t):
         total += 1800
     return int(total) or None
+
+
+
+# ------------------------------------------------------------------------------------ dentro de los archivos
+COPIAS = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share") / "aurora" / "auraxia" / "copias"
+
+
+def ruta_de(que):
+    """Ruta exacta de lo dicho: una ruta, «el archivo que acabas de crear»/«eso» (memoria) o un nombre a buscar."""
+    q = str(que or "").strip().strip('"\'«»')
+    if q:
+        p = Path(os.path.expanduser(q))
+        if p.is_absolute() and p.exists():
+            return p
+        if p.is_absolute() and not p.exists() and len(p.parts) > 2:
+            hallados = buscar_archivos(p.name, maximo=1, carpetas=True)
+            if hallados:
+                return hallados[0]
+    if memoria is not None and (not q or memoria.tiene_referencia(q) or
+                                re.fullmatch(r"(?:eso|esto|el|ella|lo|la|ultimo|anterior)", sin_acentos(q))):
+        ev = memoria.que_referencia(q)
+        if ev:
+            return Path(ev["ruta"])
+    if q:
+        primero, _, resto = q.replace("\\", "/").rpartition("/")
+        if primero:
+            p = resolver_carpeta(primero) / resto
+            if p.exists():
+                return p
+        hallados = buscar_archivos(q, maximo=1, carpetas=True)
+        if hallados:
+            return hallados[0]
+    return None
+
+
+def _copia_seguridad(ruta):
+    """Antes de cambiar lo que pone un archivo, guarda cómo estaba (nada se pierde)."""
+    try:
+        COPIAS.mkdir(parents=True, exist_ok=True)
+        dest = COPIAS / f"{time.strftime('%Y%m%d-%H%M%S')}-{ruta.name}"
+        shutil.copy2(ruta, dest)
+        viejas = sorted(COPIAS.iterdir(), key=lambda p: p.stat().st_mtime)
+        for v in viejas[:-200]:               # solo las copias de Auraxia, nunca archivos del usuario
+            v.unlink()
+        return dest
+    except OSError:
+        return None
+
+
+def escribir_en_archivo(que, texto, modo="anadir"):
+    """Escribe texto DENTRO de un archivo que ya existe (txt, md, py, docx, xlsx…).
+    modo: «anadir» (al final, por defecto) o «reemplazar» (cambia todo; antes guarda una copia)."""
+    ruta = ruta_de(que)
+    if ruta is None or not ruta.exists():
+        raise RuntimeError(f"No encuentro el archivo «{que}»")
+    if ruta.is_dir():
+        raise RuntimeError(f"«{ruta.name}» es una carpeta, no un archivo")
+    texto = str(texto or "")
+    reemplazar = sin_acentos(modo).startswith(("reempl", "sustit", "cambi", "sobre"))
+    ext = ruta.suffix.lower()
+    if ruta.stat().st_size and reemplazar:
+        _copia_seguridad(ruta)
+    if ext == ".docx":
+        _escribir_docx(ruta, texto, reemplazar)
+    elif ext == ".xlsx":
+        _escribir_xlsx(ruta, texto, reemplazar)
+    elif ext in (".pdf", ".odt", ".ods", ".pptx", ".png", ".jpg", ".jpeg", ".zip", ".mp3", ".mp4"):
+        raise RuntimeError(f"No sé escribir dentro de un {ext}: ábrelo y escribo en la app")
+    else:
+        previo = "" if reemplazar else ruta.read_text(errors="ignore")
+        sep = "\n" if previo and not previo.endswith("\n") else ""
+        ruta.write_text(previo + sep + texto + ("" if texto.endswith("\n") else "\n"))
+    que_hizo = "cambiado el contenido de" if reemplazar else "escrito en"
+    anotar("escrito", f"He {que_hizo} «{ruta.name}»: {texto[:80]}", ruta=ruta)
+    return f"Escrito en «{ruta.name}»" if not reemplazar else f"Contenido de «{ruta.name}» cambiado", ruta
+
+
+def _escribir_docx(ruta, texto, reemplazar):
+    try:
+        import docx                                   # python3-docx
+    except ImportError:
+        docx = None
+    if docx is not None:
+        try:
+            doc = docx.Document(str(ruta)) if ruta.stat().st_size and not reemplazar else docx.Document()
+        except Exception:
+            doc = docx.Document()
+        for linea in texto.split("\n"):
+            doc.add_paragraph(linea)
+        doc.save(str(ruta))
+        return
+    # sin python3-docx: con LibreOffice (pierde el formato que tuviera, que en uno nuevo no hay)
+    soffice = shutil.which("soffice") or shutil.which("libreoffice")
+    if not soffice:
+        raise RuntimeError("Falta python3-docx para escribir en documentos de Word")
+    with tempfile.TemporaryDirectory() as tmp:
+        previo = ""
+        if ruta.stat().st_size and not reemplazar:
+            subprocess.run([soffice, "--headless", "--convert-to", "txt:Text", "--outdir", tmp, str(ruta)],
+                           capture_output=True, timeout=60)
+            t = Path(tmp) / (ruta.stem + ".txt")
+            previo = t.read_text(errors="ignore") if t.exists() else ""
+        f = Path(tmp) / (ruta.stem + ".txt")
+        f.write_text((previo.rstrip("\n") + "\n" if previo.strip() else "") + texto)
+        subprocess.run([soffice, "--headless", "--convert-to", "docx:MS Word 2007 XML", "--outdir", tmp, str(f)],
+                       capture_output=True, timeout=60)
+        hecho = Path(tmp) / (ruta.stem + ".docx")
+        if not hecho.exists():
+            raise RuntimeError("LibreOffice no ha podido guardar el documento")
+        shutil.move(str(hecho), str(ruta))
+
+
+def _escribir_xlsx(ruta, texto, reemplazar):
+    try:
+        import openpyxl                               # python3-openpyxl
+    except ImportError:
+        raise RuntimeError("Falta python3-openpyxl para escribir en hojas de Excel")
+    try:
+        libro = openpyxl.load_workbook(str(ruta)) if ruta.stat().st_size and not reemplazar else openpyxl.Workbook()
+    except Exception:
+        libro = openpyxl.Workbook()
+    hoja = libro.active
+    if reemplazar:
+        hoja.delete_rows(1, hoja.max_row)
+    vacia = hoja.max_row == 1 and all(c.value is None for c in hoja[1])
+    for i, linea in enumerate(l for l in texto.split("\n") if l.strip()):
+        celdas = [c.strip() for c in re.split(r"\t|;|\s*,\s*|\s*\|\s*", linea)]
+        celdas = [float(c.replace(",", ".")) if re.fullmatch(r"-?\d+(?:[.,]\d+)?", c) else c for c in celdas]
+        if vacia and i == 0:
+            for j, v in enumerate(celdas, 1):
+                hoja.cell(row=1, column=j, value=v)
+        else:
+            hoja.append(celdas)
+    libro.save(str(ruta))
+
+
+def leer_archivo(que, maximo=6000):
+    """Lo que pone un archivo (texto, código, docx, xlsx, pdf…). Devuelve (texto, ruta)."""
+    ruta = ruta_de(que)
+    if ruta is None or not ruta.exists():
+        raise RuntimeError(f"No encuentro el archivo «{que}»")
+    if ruta.is_dir():
+        hijos = sorted(ruta.iterdir(), key=lambda p: p.name.lower())
+        return "Carpeta con: " + ", ".join(p.name + ("/" if p.is_dir() else "") for p in hijos[:80]) or "(vacía)", ruta
+    ext = ruta.suffix.lower()
+    texto = ""
+    if ext == ".docx":
+        try:
+            import docx
+            texto = "\n".join(p.text for p in docx.Document(str(ruta)).paragraphs)
+        except Exception:
+            texto = ""
+    elif ext == ".xlsx":
+        try:
+            import openpyxl
+            hoja = openpyxl.load_workbook(str(ruta), read_only=True, data_only=True).active
+            texto = "\n".join(" | ".join("" if v is None else str(v) for v in fila)
+                              for fila in hoja.iter_rows(values_only=True))
+        except Exception:
+            texto = ""
+    elif ext == ".pdf" and shutil.which("pdftotext"):
+        texto = sh("pdftotext", "-l", "15", str(ruta), "-", t=20)
+    else:
+        try:
+            datos = ruta.read_bytes()[:200000]
+            if b"\0" in datos[:4000]:
+                return f"«{ruta.name}» no es un archivo de texto ({ruta.stat().st_size // 1024} KB)", ruta
+            texto = datos.decode("utf-8", errors="ignore")
+        except OSError as e:
+            raise RuntimeError(str(e))
+    anotar("leido", f"He leído «{ruta.name}»", ruta=ruta)
+    texto = texto.strip()
+    if len(texto) > maximo:
+        texto = texto[:maximo] + "\n[...]"
+    return texto or "(está vacío)", ruta
+
+
+def copiar(que, destino=None, nuevo_nombre=None):
+    """Copia un archivo o carpeta (nunca pisa nada). Devuelve (texto, ruta de la copia)."""
+    o = ruta_de(que)
+    if o is None or not o.exists():
+        raise RuntimeError(f"No encuentro «{que}»")
+    base = resolver_carpeta(destino) if destino else o.parent
+    base.mkdir(parents=True, exist_ok=True)
+    nombre = nombre_dicho(nuevo_nombre) if nuevo_nombre else o.name
+    if nuevo_nombre and o.suffix and not Path(nombre).suffix:
+        nombre += o.suffix
+    final = libre(base / nombre)
+    if o.is_dir():
+        shutil.copytree(o, final)
+    else:
+        shutil.copy2(o, final)
+    anotar("copiado", f"Copia de «{o.name}» en {bonito(base)} como «{final.name}»", ruta=final, antes=o)
+    return f"Copia de «{o.name}» en {bonito(base)}", final
+
+
+def portapapeles(texto=None):
+    """Sin texto: lo que hay copiado. Con texto: lo copia para pegarlo con Ctrl+V."""
+    if texto is None:
+        return sh("wl-paste", "--no-newline", t=3) or sh("xclip", "-o", "-selection", "clipboard", t=3)
+    for cmd in (["wl-copy"], ["xclip", "-selection", "clipboard"]):
+        if shutil.which(cmd[0]):
+            try:
+                subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                 start_new_session=True).communicate(texto.encode(), timeout=3)
+                anotar("portapapeles", f"Copiado al portapapeles: {texto[:60]}")
+                return "Copiado: ya puedes pegarlo con Ctrl+V"
+            except (OSError, subprocess.SubprocessError):
+                continue
+    raise RuntimeError("No he podido usar el portapapeles")
+
+
+def abrir_ruta(ruta):
+    """Abre un archivo o carpeta con su app y lo apunta en la memoria."""
+    ruta = Path(ruta)
+    lanzar("xdg-open", str(ruta))
+    anotar("abierto", f"Abierto «{ruta.name}»", ruta=ruta)
+    return f"Abierto «{ruta.name}»"
 
 
 # ------------------------------------------------------------------------------------ ajustes

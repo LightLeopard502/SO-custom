@@ -371,7 +371,7 @@ modulo_interfaz() {
                  ydotool tesseract-ocr tesseract-ocr-spa tesseract-ocr-eng \
                  python3-pyqt6.qtsvg qml6-module-qtquick-controls qml6-module-qtquick-dialogs \
                  qml6-module-qtquick-layouts qt6-style-kvantum qt6-l10n-tools \
-                 poppler-utils xclip
+                 poppler-utils xclip python3-docx python3-openpyxl
 
     # 2) Archivos de Aurora en el sistema (para todos los usuarios del PC)
     info "Copiando temas, iconos, fondo, widgets y Auraxia..."
