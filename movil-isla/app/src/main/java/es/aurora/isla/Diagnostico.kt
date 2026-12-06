@@ -31,4 +31,5 @@ object Diagnostico {
         }
         reloj = sb.toString()
     }
+    fun anotar(linea: String) { reloj += linea + "\n" }
 }

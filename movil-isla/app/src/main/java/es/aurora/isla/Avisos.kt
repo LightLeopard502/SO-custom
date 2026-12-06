@@ -160,13 +160,18 @@ class Avisos : NotificationListenerService() {
                 val textos = listOf(Notification.EXTRA_TITLE, Notification.EXTRA_TEXT, Notification.EXTRA_SUB_TEXT, Notification.EXTRA_INFO_TEXT,
                     Notification.EXTRA_BIG_TEXT, Notification.EXTRA_TITLE_BIG, Notification.EXTRA_SUMMARY_TEXT)
                     .mapNotNull { ex.getCharSequence(it)?.toString() }.joinToString(" ")
-                val delTexto = tiempoEn(textos)
-                val leido = delTexto.takeIf { it > 0 } ?: antes?.restante() ?: 0L
                 val ahora = System.currentTimeMillis()
+                // el Reloj de Samsung pinta el tiempo en una vista propia: la abrimos y leemos su reloj
+                val propia = VistaReloj.leer(this, n)
+                Diagnostico.anotar("Vista propia: " + (propia?.toString() ?: "nada"))
+                val delTexto = tiempoEn(textos).takeIf { it > 0 } ?: propia?.textoMs ?: 0L
+                val leido = delTexto.takeIf { it > 0 } ?: antes?.restante() ?: 0L
                 val crono = esCrono && !ex.getBoolean("android.chronometerCountDown", false)
                 // el Reloj guarda en «when» el momento de inicio (cronómetro) o de fin (temporizador)
                 val base = when {
                     enPausa -> 0L
+                    propia?.finMs != null && !crono -> propia.finMs
+                    propia?.inicioMs != null && crono -> propia.inicioMs
                     crono -> if (n.`when` in 1..ahora) n.`when` else ahora - leido
                     // cuenta atrás: «when» solo vale si el Reloj dice que es el final; si no, el tiempo del texto
                     ex.getBoolean("android.chronometerCountDown", false) && n.`when` > ahora -> n.`when`
