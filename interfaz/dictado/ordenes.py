@@ -446,11 +446,225 @@ def frase_archivo_existente(t):
             "nombre": m.group(3), "carpeta": m.group(4)}
 
 
+# --------------------------------------------------------------------------- memoria: «ábrelo», «el archivo que acabas de crear»
+def _memoria():
+    _cargar_control()
+    import memoria
+    return memoria
+
+
+_REFOBJ = (r"(?:(?:el|ese|este|dicho|la|esa|esta|mi)\s+(?:ultim[oa]\s+)?(?:archivo|fichero|documento|nota|txt|word|excel|texto|lista|script|pdf)"
+           r"(?:\s+(?:que (?:acabas de|has) (?:crear|creado|hacer|hecho|mover|movido|copiar|copiado|abrir|abierto|renombrar|renombrado)|"
+           r"de antes|anterior|nuev[oa]|recien creado))?|el|ella|eso|esto|lo que acabas de crear)")
+_PONER = r"(?:escribe|escribeme|pon|ponme|anade|anademe|apunta|mete|agrega|copia)"
+
+
+def _ruta_ref(texto, carpeta=False):
+    """El archivo/carpeta al que se refiere, sacado de la memoria (o error claro)."""
+    ev = _memoria().que_referencia(texto + (" carpeta" if carpeta else ""))
+    if not ev:
+        raise RuntimeError("No sé a qué archivo te refieres: no he creado ni tocado ninguno hace poco")
+    return Path(ev["ruta"])
+
+
+def _orig(texto, al, m, g):
+    """El trozo del grupo g con mayúsculas y tildes del original (al y texto tienen la misma longitud)."""
+    return texto[m.start(g):m.end(g)].strip().strip("«»\"'“”")
+
+
+def interpretar_referencia(texto):
+    """Órdenes que hablan de algo de antes. Devuelve una Accion, o None si no es de este tipo."""
+    texto = unicodedata.normalize("NFC", texto)
+    al = _alineado(texto)                    # misma longitud que el original (para sacar el contenido tal cual)
+    ini = len(al) - len(al.lstrip())
+    fin = len(al.rstrip())
+    texto, al = texto[ini:fin], al[ini:fin]
+    t = al
+    mem = _memoria()
+    if not mem.tiene_referencia(texto) and not re.match(r"^(?:y\s+)?(?:dentro|ahi dentro|en ella)\b|^(?:y\s+)?" + _PONER +
+                                                     r"(?:le)?\s+(?:dentro|ahi dentro)\b", t):
+        return None
+    ac = _acciones()
+
+    # borrar: nunca
+    if re.match(r"^(?:borra|borrame|elimina|eliminame|quita|tira|manda a la papelera)(?:lo|la|los|las)?\b", t):
+        def no():
+            raise RuntimeError(ac.NO_BORRO)
+        return Accion("", no, "no")
+
+    # escribir dentro: «en el archivo que acabas de crear escribe X», «escribe X en él», «escribe dentro: X»
+    for patron, g in ((r"^(?:y\s+)?(?:en|dentro de)\s+(" + _REFOBJ + r")\s*,?\s*" + _PONER + r"(?:le)?(?:\s+dentro)?\s*:?\s+(.+)$", 2),
+                      (r"^(?:y\s+)?" + _PONER + r"(?:le)?\s+(?:en|dentro de)\s+(" + _REFOBJ + r")\s*:?\s+(.+)$", 2),
+                      (r"^(?:y\s+)?(?:dentro|ahi dentro|ahi)\s*,?\s*" + _PONER + r"\s*:?\s+(.+)$", 1),
+                      (r"^(?:y\s+)?" + _PONER + r"(?:le)?\s+(?:dentro|ahi dentro|ahi)\s*:?\s+(.+)$", 1),
+                      (r"^(?:y\s+)?(?:escribele|ponle|anadele|apuntale)\s+(?:dentro\s+)?(?:que\s+)?:?\s*(.+)$", 1)):
+        m = re.match(patron, al)
+        if m:
+            contenido = _orig(texto, al, m, g)
+            ref = m.group(1) if g == 2 else "el archivo que acabas de crear"
+            return Accion(f"Escrito en el archivo",
+                          lambda: ac.escribir_en_archivo(_ruta_ref(ref), contenido)[0], "escribir")
+    m = re.match(r"^(?:y\s+)?" + _PONER + r"(?:le)?\s+(.+?)\s+(?:en|dentro de)\s+(" + _REFOBJ + r")\s*$", al)
+    if m:
+        contenido = _orig(texto, al, m, 1)
+        ref = m.group(2)
+        return Accion("Escrito en el archivo", lambda: ac.escribir_en_archivo(_ruta_ref(ref), contenido)[0], "escribir")
+    m = re.match(r"^(?:y\s+)?(?:cambia|reemplaza|sustituye)\s+(?:todo\s+)?(?:lo que pone|el contenido|el texto)(?:\s+(?:de|en)\s+(" + _REFOBJ + r"))?"
+                 r"\s+(?:por|a)\s*:?\s+(.+)$", al)
+    if m:
+        contenido = _orig(texto, al, m, 2)
+        ref = m.group(1) or "el archivo"
+        return Accion("Contenido cambiado", lambda: ac.escribir_en_archivo(_ruta_ref(ref), contenido, "reemplazar")[0], "escribir")
+
+    # abrir
+    m = re.match(r"^(?:y\s+)?(?:abrelo|abrela|abremelo|abremela|ensenamelo|ensenamela|muestramelo|muestramela|"
+                 r"(?:abre|abreme|ensename|muestrame)\s+(" + _REFOBJ + r"|la carpeta(?: que acabas de crear| de antes| nueva)?))$", t)
+    if m:
+        carpeta = "carpeta" in t
+        return Accion("", lambda: ac.abrir_ruta(_ruta_ref(t, carpeta)), "carpeta")
+
+    # leer: «¿qué pone en él?», «léemelo»
+    m = re.match(r"^(?:y\s+)?(?:que pone|que hay|que tiene|que contiene|lee|leeme|leelo|leemelo|leela|leemela|dime que pone)"
+                 r"(?:\s+(?:en|dentro de|de))?\s*(" + _REFOBJ + r")?$", t)
+    if m and (m.group(1) or re.search(r"(lo|la)$", t)):
+        def leer():
+            contenido, ruta = ac.leer_archivo(_ruta_ref(t))
+            return f"{ruta.name}: " + re.sub(r"\s+", " ", contenido)[:150]
+        return Accion("", leer, "ok")
+
+    # mover: «muévelo a documentos», «mueve el archivo que acabas de crear a proyectos»
+    m = re.match(r"^(?:y\s+)?(?:muevelo|muevela|llevalo|llevala|pasalo|pasala|guardalo|guardala|"
+                 r"(?:mueve|lleva|pasa)\s+(" + _REFOBJ + r"|la carpeta(?: que acabas de crear| de antes| nueva)?))\s+"
+                 r"(?:a|al|a la|en|en la|dentro de)\s+(?:la carpeta (?:de )?|mis |mi )?(.+)$", al)
+    if m:
+        destino = _orig(texto, al, m, 2)
+        carpeta = "carpeta" in (m.group(1) or "")
+        ref = t
+        return Accion(f"Movido a {destino}", lambda: ac.mover(_ruta_ref(ref, carpeta), destino)[0], "carpeta")
+
+    # copiar: «cópialo en el escritorio», «haz una copia de eso»
+    m = re.match(r"^(?:y\s+)?(?:copialo|copiala|duplicalo|duplicala|haz(?:me)? una copia(?:\s+de\s+(?:" + _REFOBJ + r"))?|"
+                 r"copia\s+(?:" + _REFOBJ + r"))(?:\s+(?:a|al|a la|en|en la)\s+(?:la carpeta (?:de )?|mis |mi )?(.+))?$", al)
+    if m:
+        destino = _orig(texto, al, m, 1) if m.group(1) else None
+        return Accion("Copia hecha", lambda: ac.copiar(_ruta_ref(t), destino)[0], "carpeta")
+
+    # renombrar: «cámbiale el nombre a ideas», «renómbralo como final.txt», «llámalo informe»
+    m = re.match(r"^(?:y\s+)?(?:renombralo|renombrala|llamalo|llamala|ponle (?:de |como )?nombre|cambiale el nombre|"
+                 r"(?:renombra|cambia el nombre (?:de|a))\s+(?:" + _REFOBJ + r"))\s*(?:a|por|como|:)?\s+(.+)$", al)
+    if m:
+        nuevo = _orig(texto, al, m, 1)
+        return Accion("Nombre cambiado", lambda: ac.mover(_ruta_ref(t), None, nuevo)[0], "ok")
+
+    # cerrar lo que acaba de abrir: «ciérralo»
+    if re.fullmatch(r"(?:y\s+)?(?:cierralo|cierrala|cierra eso|cierra esto)", t):
+        app = mem.ultima_app()
+        if app:
+            return Accion(f"{app} cerrado", lambda: ac.ventana("cerrar", app) and None, "cerrar")
+        return Accion("Ventana cerrada", lambda: ac.ventana("cerrar") and None, "cerrar")
+    return None
+
+
+VERBOS_CADENA = (r"(?:abre|abrelo|abrela|abreme|cierra|cierralo|cierrala|crea|creame|haz|hazme|escribe|escribele|pon|ponle|"
+                 r"anade|anadele|apunta|mueve|muevelo|muevela|lleva|llevalo|llevala|copia|copialo|copiala|duplica|duplicalo|"
+                 r"renombra|renombralo|renombrala|cambia|cambiale|llamalo|llamala|busca|buscame|lee|leelo|leemelo|"
+                 r"minimiza|maximiza|sube|baja|silencia|recuerdame|avisame|guarda|guardalo|dentro|ahi dentro|en el|en ella|"
+                 r"ensenamelo|muestramelo|ejecuta|descarga|instala|borra|borralo|elimina|eliminalo|que pone)")
+_CORTE = re.compile(r"(?:\s*,\s*(?:y\s+)?(?:luego|despues|entonces)?\s*|\s+y\s+(?:luego\s+|despues\s+|entonces\s+)?|"
+                    r"\s+(?:luego|despues|entonces)\s+)(?=" + VERBOS_CADENA + r"\b)")
+
+
+def dividir_cadena(texto):
+    """«crea un archivo x en descargas y luego escribe en él hola» → ["crea un archivo x en descargas", "escribe en él hola"].
+    Solo corta si algún trozo de después habla de algo de antes (si no, se deja como antes)."""
+    al = _alineado(texto)
+    al = "".join("," if texto[i] == "," else c for i, c in enumerate(al))     # las comas sí cuentan aquí
+    cortes = [m for m in _CORTE.finditer(al)]
+    if not cortes:
+        return None
+    partes, ini = [], 0
+    for m in cortes:
+        partes.append(texto[ini:m.start()])
+        ini = m.end()
+    partes.append(texto[ini:])
+    partes = [p.strip(" ,.") for p in partes if p.strip(" ,.")]
+    if len(partes) < 2:
+        return None
+    mem = _memoria()
+    if not any(mem.tiene_referencia(p) or re.match(r"^(?:dentro|ahi dentro|en el|en ella)\b", _alineado(p).strip())
+               for p in partes[1:]):
+        return None
+    # lo que va tras «que ponga», «que diga», «escribe…» es contenido, no otra orden (salvo «y ábrelo» y similares)
+    juntas = [partes[0]]
+    for p in partes[1:]:
+        anterior = _alineado(juntas[-1])
+        if re.search(r"\b(que ponga|que diga|con el texto|y escribe|escribe|apunta|pon dentro)\b", anterior) and \
+                not (mem.tiene_referencia(p) or re.match(r"^(?:dentro|ahi dentro|en el|en ella)\b", _alineado(p).strip())):
+            juntas[-1] += " y " + p
+        else:
+            juntas.append(p)
+    return juntas if len(juntas) >= 2 else None
+
+
+# --------------------------------------------------------------------------- WhatsApp
+_PERMISO = [None]          # pedir_permiso de la orden en marcha (para «¿Envío a AaMama: …?»)
+_WA = re.compile(
+    r"^\s*(?:oye\s+)?(?:envia|enviale|enviame|manda|mandale|mandame|escribe|escribele|pon|ponle|dile|dejale)\s+"
+    r"(?:un\s+|una\s+)?(?:mensaje|mensajito|whatsapp|wasap|guasap|wassap|whatsap|wsp|nota)?\s*"
+    r"(?:(?:de|por|al|en)\s+(?:whatsapp|wasap|guasap|wassap|whatsap)\s+)?"
+    r"(?:a|al|a la|para)\s+(.+?)\s*"
+    r"(?:\(?\s*(?:que\s+)?(?:yo\s+)?(?:lo|la|le)\s+tengo(?:\s+guardad[oa])?(?:\s+como|\s+de nombre)\s+(.+?)\s*\)?\s*)?"
+    r"(?:(?:por|en|de)\s+(?:whatsapp|wasap|guasap|wassap|whatsap)\s*)?"
+    r"(?:que ponga|que diga|que le diga|que pone|diciendole|diciendo|con el texto|y dile|y ponle|que|:)\s*:?\s*(.+)$", re.S)
+
+
+def frase_whatsapp(texto):
+    """«Envía un mensaje en WhatsApp a Eric (lo tengo como Eric Hermano) que ponga Hola» → (contacto, guardado, mensaje)"""
+    texto = unicodedata.normalize("NFC", texto).strip()
+    al = _alineado(texto)
+    al = "".join(":" if texto[i] == ":" else c for i, c in enumerate(al))
+    m = _WA.match(al)
+    if not m:
+        return None
+    if not re.search(r"\b(mensaje|mensajito|whatsapp|wasap|guasap|wassap|whatsap|wsp)\b", al) and not al.lstrip().startswith(("dile", "dejale")):
+        return None
+    contacto = texto[m.start(1):m.end(1)].strip(" ,.")
+    guardado = texto[m.start(2):m.end(2)].strip(" ,.()") if m.group(2) else ""
+    mensaje = texto[m.start(3):m.end(3)].strip().strip("«»\"“”")
+    mensaje = re.sub(r"^(?:que|:)\s+", "", mensaje, flags=re.I) if re.match(r"(?i)diciendo|diciendole", al[m.end(1):].strip()) else mensaje
+    if not contacto or not mensaje or len(contacto.split()) > 5:
+        return None
+    return contacto, guardado, mensaje[:1].upper() + mensaje[1:]
+
+
+def _whatsapp(contacto, guardado, mensaje):
+    ac = _acciones()
+    if guardado:                              # «lo tengo como Eric Hermano»: aprendido para siempre
+        import contactos
+        contactos.aprender_alias(contacto, guardado)
+    perm = _PERMISO[0]
+    confirmar = (lambda pregunta, detalle: perm(pregunta, "Enviar", detalle)) if perm else None
+    return ac.whatsapp(contacto, mensaje, confirmar)
+
+
 def interpretar(texto):
     """Reglas rápidas (sin IA). Devuelve una Accion o None si hay que preguntarle a la IA."""
     t = normal(texto)
     if not t:
         return None
+
+    # --- WhatsApp («manda un whatsapp a mamá que llego tarde»)
+    w = frase_whatsapp(texto)
+    if w:
+        return Accion("", lambda: _whatsapp(*w), "whatsapp")
+
+    # --- lo de antes («en el archivo que acabas de crear escribe…», «ábrelo», «muévelo a…»)
+    try:
+        r = interpretar_referencia(texto)
+    except Exception:
+        r = None
+    if r is not None:
+        return r
 
     # --- música
     if re.fullmatch(r"(pon |pasa a )?(la )?(siguiente|proxima)( cancion| tema| pista)?|pasa(la)?( (de|la) cancion)?|"
@@ -573,6 +787,10 @@ def interpretar(texto):
             return f"Abierto «{p.name}»"
         return Accion("", ultima, "carpeta")
     d = frase_archivo_existente(t)
+    if d and d["borrar"]:
+        def no_borro():
+            raise RuntimeError(_acciones().NO_BORRO)
+        return Accion("", no_borro, "no")
     if d:
         ac = _acciones()
         hallados = ac.buscar_archivos(d["nombre"], d["carpeta"], maximo=1, carpetas=d["clase"] == "carpeta")
@@ -581,10 +799,9 @@ def interpretar(texto):
                 raise RuntimeError(f"No encuentro «{d['nombre']}»" + (f" en {d['carpeta'].capitalize()}" if d["carpeta"] else ""))
             return Accion("", no_esta, "no")
         ruta = hallados[0]
-        if d["borrar"]:
-            return Accion(f"«{ruta.name}» a la papelera", lambda: ac.a_papelera(ruta), "papelera",
-                          f"¿Mando «{ruta.name}» a la papelera?", "Borrar")
-        return Accion(f"Abierto «{ruta.name}»", lambda: lanzar("xdg-open", str(ruta)), "carpeta")
+        if d["borrar"]:                         # Auraxia no borra nada (decisión del usuario)
+            return Accion("", lambda: ac.a_papelera(ruta), "no")
+        return Accion(f"Abierto «{ruta.name}»", lambda: ac.abrir_ruta(ruta), "carpeta")
     # --- mover y cambiar el nombre («renombra notas a ideas», «mueve el presupuesto a documentos»)
     al = _alineado(texto)
     m = re.match(r"^\s*(?:renombra|cambia(?:le)? el nombre (?:de|a)|ponle de nombre)\s+(?:el |la |al |a la )?(?:archivo |fichero |carpeta |documento )?"
@@ -604,8 +821,10 @@ def interpretar(texto):
             ruta = hallados[0]
             return Accion(f"Movido a {destino}", lambda: ac.mover(ruta, destino)[0], "carpeta")
 
-    if re.search(r"\bvacia(r)? (la )?papelera\b", t):
-        return Accion("Papelera vacía", lambda: sh("gio", "trash", "--empty"), "papelera", "¿Vacío la papelera?", "Vaciar")
+    if re.search(r"\bvacia(r)? (la )?papelera\b|^(borra|elimina|borrame|eliminame)\b", t):
+        def no_borro():
+            raise RuntimeError(_acciones().NO_BORRO)
+        return Accion("", no_borro, "no")
 
     if re.search(r"\b(pon|ponme)\b.*\b(ventana|esto)\b.*\bpantalla completa\b", t):
         return Accion("Pantalla completa", lambda: _acciones().ventana("completa") and None, "ok")
@@ -783,6 +1002,46 @@ def interpretar_varias(texto):
 def hacer(texto, avisar, pedir_permiso, parar=None):
     """Ejecuta la orden dicha. Cuenta lo que pasa a la isla con avisar({...}).
     pedir_permiso(pregunta, boton, detalle) → True/False (se responde desde la isla o con la voz)."""
+    def contar(e):                           # lo que se dice a la isla también queda en la memoria
+        if e.get("estado") in ("hecho", "error") and e.get("icono") != "auraxia":
+            try:
+                _memoria().anotar_orden(texto, e.get("texto") or "", ok=e.get("estado") == "hecho" and e.get("icono") != "no",
+                                        via="regla")
+            except Exception:
+                pass
+        avisar(e)
+    _PERMISO[0] = pedir_permiso
+    try:
+        _hacer(texto, contar, pedir_permiso, parar)
+    finally:
+        _PERMISO[0] = None
+
+
+def _hacer(texto, avisar, pedir_permiso, parar=None):
+    # «crea un archivo x y luego escribe en él hola» / «…y ábrelo»: por partes, con la memoria entre medias
+    try:
+        cadena = None if frase_whatsapp(texto) else dividir_cadena(texto)
+    except Exception:
+        cadena = None
+    if cadena:
+        pasos = [interpretar(p) for p in cadena]
+        if all(a is not None and not a.pregunta for a in pasos):
+            hechos, app = [], ""
+            for i, a in enumerate(pasos):
+                if i and pasos[i - 1].icono == "app" and a.icono == "escribir":
+                    time.sleep(2.5)
+                try:
+                    r = a.fn()
+                except Exception as e:
+                    hechos.append(str(e)[:70])
+                    break                             # si falla un paso, los siguientes dependen de él
+                if isinstance(r, tuple):
+                    r, app = r
+                hechos.append(r if isinstance(r, str) and r else a.hecho)
+            avisar({"estado": "hecho", "texto": " · ".join(h for h in hechos if h)[:110] or "Hecho", "icono": "ok", "app": app})
+            return
+        _con_ia(texto, avisar, pedir_permiso, parar)   # alguna parte no es de las de siempre: todo a la IA
+        return
     varias = None if frase_crear(texto) else interpretar_varias(texto)
     if varias:
         hechos, app = [], ""

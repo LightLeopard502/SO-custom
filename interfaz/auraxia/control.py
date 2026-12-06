@@ -4,11 +4,13 @@
 Usa la IA local (Qwen 3.5 en Ollama, gratis y sin internet) con «herramientas»: ejecutar un
 comando, abrir una app/archivo/web, mirar la pantalla, escribir texto y pulsar teclas.
 
-Seguridad (lo importante):
-  - Lo que solo mira, abre o ajusta (volumen, modo oscuro, abrir VS Code...) lo hace al momento.
-  - Lo que borra, mueve, instala, usa la contraseña (sudo), apaga, mata programas o envía algo
-    fuera del PC SIEMPRE te lo pregunta antes, enseñándote el comando exacto.
-  - Lo que se borra va a la papelera (se puede recuperar).
+Seguridad (lo importante, decidido por el usuario el 6-dic):
+  - Hace al momento cualquier orden razonable (abrir, crear, escribir, mover, copiar, instalar apps de usuario,
+    descargar, programar, configurar...).
+  - NUNCA borra ni elimina nada ni toca la seguridad (sudo, contraseñas, permisos, usuarios, cortafuegos,
+    claves): está bloqueado aunque se lo pidas (ver clasificar()).
+  - Pregunta antes de apagar/reiniciar, matar programas, enviar cosas fuera del PC o pisar un archivo.
+  - Tiene memoria (memoria.py): lo que acaba de hacer, la conversación y lo que aprende de ti.
   - Como mucho 15 pasos por petición; la isla avisa mientras actúa y «Parar» lo corta al momento.
 """
 import base64
@@ -34,15 +36,29 @@ Eres como JARVIS: tienes el CONTROL TOTAL DEL PC del usuario. Usa las herramient
 corta de lo que has hecho (o de lo que no has podido hacer y por qué).
 
 Reglas:
+- Para HACER algo tienes que llamar SIEMPRE a una herramienta. Nunca digas que has hecho algo sin haberla llamado en
+  esta misma orden (aunque en la memoria veas que antes hiciste algo parecido: hay que volver a hacerlo).
 - Haz exactamente lo que se pide; no hagas cosas de más. Si algo es ambiguo, haz lo más razonable sin preguntar.
+- Puedes hacer CUALQUIER cosa razonable que te pida (instalar programas de usuario con flatpak --user o pip, descargar
+  archivos, clonar repos, comprimir, convertir, programar, configurar apps, buscar información, etc.), SALVO dos cosas
+  que tienes PROHIBIDAS aunque te lo pida: BORRAR/ELIMINAR cualquier cosa (archivos, carpetas, apps, papelera...) y todo
+  lo de SEGURIDAD (contraseñas, sudo, permisos, usuarios, cortafuegos, claves, llaves SSH). Si te lo pide, NO lo
+  intentes de ninguna forma: dile en una frase que eso tiene que hacerlo él.
 - Usa primero las herramientas específicas: «abrir» (apps, archivos, carpetas, webs), «crear_archivo»,
-  «crear_carpeta», «buscar_archivos», «mover» (mover o cambiar el nombre), «ventana» (cerrar/minimizar/maximizar apps), «recordatorio» y
-  «abrir_ajustes». Usa «ejecutar» (bash) solo para lo demás.
+  «crear_carpeta», «escribir_en_archivo» (escribir DENTRO de un archivo que ya existe), «leer_archivo», «copiar»,
+  «buscar_archivos», «mover» (mover o cambiar el nombre), «ventana» (cerrar/minimizar/maximizar apps), «recordatorio»,
+  «portapapeles», «recordar_dato» y «abrir_ajustes». Usa «ejecutar» (bash) solo para lo demás.
+- TIENES MEMORIA: abajo verás lo último que has hecho (con las rutas exactas), lo que sabes del usuario y lo que
+  aprendiste. Si dice «el archivo que acabas de crear», «ese archivo», «ábrelo», «muévelo», «eso», «el anterior»,
+  «otra vez»… mira esa memoria y usa la RUTA EXACTA que aparece; no lo busques ni preguntes.
+- Si te cuenta algo suyo que conviene saber para siempre («mi cliente se llama…», «prefiero…», «recuerda que…»)
+  o te corrige («no, me refería a…»), guárdalo con «recordar_dato» (frase corta y clara) además de hacer lo que pide.
 - Lo dicho por voz llega a veces mal escrito («espotifai» = Spotify, «guasap» = WhatsApp, «bs code» = VS Code):
   interprétalo como lo diría una persona.
 - Rutas: las carpetas son {home}/Descargas, Documentos, Imágenes, Vídeos, Música, Escritorio y Proyectos.
   Antes de tocar archivos que ya existen, búscalos (buscar_archivos o ls) para usar la ruta exacta.
-- Para borrar usa SIEMPRE «gio trash RUTA» (va a la papelera), nunca rm. No uses sudo salvo que sea imprescindible.
+- Nunca uses rm, gio trash, sudo, chmod ni nada parecido: están bloqueados. Para cambiar lo que pone un archivo usa
+  «escribir_en_archivo» (nunca «>», que machacaría lo que había).
 - Si una herramienta falla, lee el error y prueba otra forma (como mucho 2 veces).
 - En «que_hace» describe el resultado en pocas palabras, como «Volumen al 30 %».
 
@@ -67,6 +83,14 @@ Ejemplos:
 - «mueve el presupuesto de descargas a documentos» → buscar_archivos(nombre="presupuesto", carpeta="Descargas") y mover(ruta=RUTA, carpeta_destino="Documentos")
 - «abre el pdf del presupuesto» → buscar_archivos(nombre="presupuesto") y luego abrir(que=RUTA)
 - «escribe en un archivo notas.txt del escritorio: comprar pan» → crear_archivo(carpeta="Escritorio", nombre="notas.txt", contenido="comprar pan")
+- (después de crear {home}/Descargas/x.txt) «en el archivo que acabas de crear escribe hola» → escribir_en_archivo(ruta="{home}/Descargas/x.txt", texto="hola")
+- «ábrelo» / «muévelo a documentos» / «cámbiale el nombre a y» → abrir / mover con la ruta del último archivo de la memoria
+- «¿qué pone en notas.txt?» → leer_archivo(ruta="notas.txt") y respóndele lo que pone
+- «haz una copia del presupuesto en el escritorio» → copiar(ruta="presupuesto", carpeta_destino="Escritorio")
+- «manda un whatsapp a mamá que llego en 10 minutos» → whatsapp(contacto="mamá", mensaje="Llego en 10 minutos")
+- «escríbele a Eric por WhatsApp (lo tengo como Eric Hermano) hola» → whatsapp(contacto="Eric", guardado_como="Eric Hermano", mensaje="Hola")
+- «recuerda que mi cliente principal es Ana Ruiz» → recordar_dato(dato="Su cliente principal es Ana Ruiz")
+- «borra la carpeta clientes» / «cambia mi contraseña» → no uses herramientas: «Eso no lo hago yo por seguridad: hazlo tú.»
 - «avísame en 20 minutos de sacar la pizza» → recordatorio(minutos=20, texto="Sacar la pizza")
 - «abre spotify y pon música de Quevedo» → abrir(que="Spotify") y abrir(que="spotify:search:Quevedo")
 
@@ -85,6 +109,46 @@ Datos útiles del sistema:
 Hoy es {fecha}."""
 
 HERRAMIENTAS = [
+    {"type": "function", "function": {
+        "name": "whatsapp",
+        "description": "Envía un mensaje de WhatsApp a un contacto. El contacto como lo dice el usuario («mamá», «Eric», «mi hermano»): se busca solo el que más se parece en sus contactos («AaMama», «Eric Hermano»). Si dice cómo lo tiene guardado, pásalo en guardado_como.",
+        "parameters": {"type": "object", "properties": {
+            "contacto": {"type": "string"}, "mensaje": {"type": "string"},
+            "guardado_como": {"type": "string", "description": "Opcional: nombre exacto con el que lo tiene guardado"}},
+            "required": ["contacto", "mensaje"]}}},
+    {"type": "function", "function": {
+        "name": "escribir_en_archivo",
+        "description": "Escribe texto DENTRO de un archivo que ya existe (txt, md, código, Word .docx, Excel .xlsx: cada línea una fila, columnas separadas por comas). Por defecto lo añade al final; modo='reemplazar' cambia todo el contenido (se guarda copia).",
+        "parameters": {"type": "object", "properties": {
+            "ruta": {"type": "string", "description": "Ruta exacta (mira la memoria) o nombre del archivo"},
+            "texto": {"type": "string"},
+            "modo": {"type": "string", "enum": ["anadir", "reemplazar"]}},
+            "required": ["ruta", "texto"]}}},
+    {"type": "function", "function": {
+        "name": "leer_archivo",
+        "description": "Lee lo que pone un archivo (texto, código, Word, Excel, PDF) o lo que hay en una carpeta.",
+        "parameters": {"type": "object", "properties": {
+            "ruta": {"type": "string", "description": "Ruta exacta o nombre del archivo"}},
+            "required": ["ruta"]}}},
+    {"type": "function", "function": {
+        "name": "copiar",
+        "description": "Hace una copia de un archivo o carpeta (en otra carpeta y/o con otro nombre). Nunca pisa nada.",
+        "parameters": {"type": "object", "properties": {
+            "ruta": {"type": "string"},
+            "carpeta_destino": {"type": "string", "description": "Opcional"},
+            "nuevo_nombre": {"type": "string", "description": "Opcional"}},
+            "required": ["ruta"]}}},
+    {"type": "function", "function": {
+        "name": "portapapeles",
+        "description": "Copia un texto al portapapeles (para pegarlo con Ctrl+V) o, sin texto, lee lo que hay copiado.",
+        "parameters": {"type": "object", "properties": {"texto": {"type": "string"}}, "required": []}}},
+    {"type": "function", "function": {
+        "name": "recordar_dato",
+        "description": "Guarda en tu memoria para siempre algo del usuario o una lección (preferencias, nombres, correcciones). olvidar=true lo quita.",
+        "parameters": {"type": "object", "properties": {
+            "dato": {"type": "string", "description": "Frase corta, p. ej. 'Su editor preferido es VS Code'"},
+            "olvidar": {"type": "boolean"}},
+            "required": ["dato"]}}},
     {"type": "function", "function": {
         "name": "terminal",
         "description": "Abre una ventana de terminal (Konsole) y ejecuta en ella un comando A LA VISTA del usuario; la ventana se queda abierta. Úsala siempre que pida hacer algo «en una terminal». Devuelve lo que ha salido.",
@@ -177,37 +241,38 @@ HERRAMIENTAS = [
             "required": ["teclas", "que_hace"]}}},
 ]
 
-# --- qué necesita permiso -------------------------------------------------------------------
-# Programas que cambian o borran cosas, instalan, usan la contraseña, apagan o envían fuera
-PELIGROSOS = set("""
-    rm rmdir shred unlink dd mkfs fdisk parted wipefs mkswap swapoff
-    sudo pkexec su doas passwd chpasswd useradd userdel usermod
-    apt apt-get aptitude dpkg snap flatpak pip pip3 pipx npm npx pnpm yarn bun cargo gem
-    chmod chown chattr chgrp setfacl kill pkill killall xkill
-    shutdown reboot poweroff halt systemctl loginctl crontab at
-    mv cp truncate gio trash-put trash-empty find ln install dconf gsettings
-    ssh scp rsync sftp ftp nc ncat telnet curl wget mail sendmail
-    git docker podman kubectl ufw iptables nft nmcli mount umount sed tee python python3 node perl
-""".split())
-# programas que ejecutan otro: se mira lo que ejecutan
+# --- qué puede hacer sola, qué pregunta y qué NUNCA hace ---------------------------------------
+# Decisión del usuario (6-dic): Auraxia hace CUALQUIER orden razonable sin preguntar, salvo:
+#   · BLOQUEADO (nunca, ni con permiso): borrar/eliminar cosas y todo lo de seguridad (contraseñas,
+#     sudo, permisos, usuarios, cortafuegos, claves, llaves SSH, arranque del sistema...).
+#   · PREGUNTA antes: apagar/reiniciar, cerrar programas a la fuerza, enviar cosas fuera del PC
+#     (ssh/scp, correo, git push, subir datos) y lo que pisaría un archivo que ya existe.
+BLOQUEADO, PREGUNTA, LIBRE = "bloqueado", "pregunta", "libre"
+
+BORRAN = set("""rm rmdir shred unlink wipe srm trash trash-put trash-rm trash-empty gio-trash dd mkfs fdisk sfdisk
+    cfdisk gdisk sgdisk parted wipefs mkswap swapoff blkdiscard truncate""".split())
+SEGURIDAD = set("""sudo sudoedit pkexec su doas visudo passwd chpasswd chage useradd userdel usermod adduser deluser
+    groupadd groupdel groupmod gpasswd newgrp chmod chown chgrp chattr setfacl setcap ufw gufw iptables ip6tables
+    nft firewall-cmd aa-disable aa-enforce aa-complain apparmor_parser setenforce semanage ssh-keygen ssh-add
+    ssh-copy-id ssh-agent gpg gpg2 gpg-agent secret-tool kwallet-query kwalletcli pass keepassxc-cli bw op
+    cryptsetup update-grub grub-install grub-mkconfig efibootmgr mokutil modprobe insmod rmmod sysctl
+    usbguard fail2ban-client polkit pkaction aurora-contrasenas faillock pam-auth-update""".split())
+# programas que mandan cosas fuera del PC o cambian algo que no se deshace solo
+PREGUNTAN = set("""shutdown reboot poweroff halt kill pkill killall xkill ssh scp sftp rsync ftp telnet nc ncat socat
+    mail mailx sendmail mutt crontab at mount umount""".split())
 ENVOLTORIOS = {"env", "nohup", "timeout", "nice", "ionice", "xargs", "time", "systemd-run", "setsid", "watch",
-               "bash", "sh", "zsh", "dash", "exec", "command"}
-# formas de los peligrosos que solo miran (no necesitan permiso)
-SOLO_MIRA = [
-    r"^systemctl\s+(--user\s+)?(status|is-active|is-enabled|list-units|list-timers|show)\b",
-    r"^(apt|apt-cache)\s+(list|show|search|policy)\b", r"^dpkg\s+(-l|-s|-L|--list|--status)\b",
-    r"^flatpak\s+(list|info|search|run)\b", r"^snap\s+(list|info|find)\b",
-    r"^pip3?\s+(list|show|freeze)\b", r"^npm\s+(ls|list|view|outdated|run|start|test)\b",
-    r"^git\s+(status|log|diff|show|branch(\s+-[avr]+)?$|remote\s+-v|rev-parse|config\s+--get)",
-    r"^docker\s+(ps|images|logs|inspect|stats\s+--no-stream|version|info|compose\s+(ps|logs))\b",
-    r"^nmcli\s+(device(\s+status)?|connection\s+show|general|radio)\s*$",
-    r"^find\s+(?!.*\s-(delete|exec|execdir|ok|okdir|fprint|fprintf|fls)\b)",
-    r"^sed\s+(?!(.*\s)?(--in-place|-[a-zA-Z]*i))",r"^cp\s+(-n|--no-clobber|--update=none)\b",
-    r"^curl\s+(-[sSIfLm]+\s+(\d+\s+)?)*[\"']?(https?://)?(localhost|127\.0\.0\.1|(es\.)?wttr\.in)\S*\s*$",
-    r"^loginctl\s+(list|show|session-status)", r"^gio\s+(info|list|mime)\b",
-    r"^(python3?|node)\s+(-V|--version)\s*$",
-    r"^systemd-run\s+--user\s+(--on-active=\S+\s+)+(aurora-isla\s+aviso|notify-send)\s",
-]
+               "bash", "sh", "zsh", "dash", "exec", "command", "flock", "stdbuf", "unbuffer", "torsocks"}
+# rutas de seguridad: tocarlas = bloqueado (aunque sea con un programa normal)
+RUTAS_SEGURIDAD = re.compile(r"(^|[\s'\"=:])(/etc/|/boot/|/usr/|/bin/|/sbin/|/lib|/var/lib/|/root\b|/proc/sys|/sys/|"
+                             r"~/\.ssh|\$HOME/\.ssh|/\.ssh\b|\.gnupg|\.password-store|keyrings|kwalletd|\.local/share/kwalletd|"
+                             r"/dev/(sd|nvme|mmcblk|disk)|\.config/autostart|\.bashrc|\.profile|\.config/systemd/user|"
+                             r"aurora-contrasenas|contrasenas\.kdbx|\.kdbx\b)")
+# palabras que, dentro de un script de python/node/perl, significan borrar o seguridad
+CODIGO_PELIGROSO = re.compile(r"(os\.remove|os\.unlink|os\.rmdir|shutil\.rmtree|\.unlink\(|\.rmdir\(|send2trash|"
+                              r"rmSync|unlinkSync|rmdirSync|fs\.rm\b|fs\.unlink|\bunlink\s*\(|rmtree|os\.chmod|os\.chown|"
+                              r"\.chmod\(|setuid|\bsudo\b|pkexec|passwd|\brm\s+-|\brm\s|gio\s+trash|/etc/|\.ssh)")
+# ...y lo que ejecuta otras cosas por dentro (no se ve qué): se pregunta
+CODIGO_EJECUTA = re.compile(r"(subprocess|os\.system|os\.popen|child_process|\bexec\(|\beval\(|\bsystem\()")
 
 
 def _palabras(trozo):
@@ -218,43 +283,214 @@ def _palabras(trozo):
         return trozo.split()
 
 
-def _programa_peligroso(trozo):
+def _peor(*niveles):
+    for n in (BLOQUEADO, PREGUNTA):
+        if n in niveles:
+            return n
+    return LIBRE
+
+
+def _script_peligroso(pal):
+    """python3 x.py / python3 -c "…" / node -e "…": mira el código. Borra o toca seguridad → bloqueado;
+    ejecuta otros programas por dentro → pregunta; si no → libre."""
+    codigo = ""
+    if any(p in ("-c", "-e", "--eval") for p in pal):
+        i = next(i for i, p in enumerate(pal) if p in ("-c", "-e", "--eval"))
+        codigo = pal[i + 1] if i + 1 < len(pal) else ""
+    else:
+        for p in pal[1:]:
+            if p.startswith("-"):
+                continue
+            f = Path(os.path.expanduser(p))
+            if not f.is_absolute():
+                f = Path.home() / p
+            try:
+                codigo = f.read_text(errors="ignore")[:200000]
+            except OSError:
+                codigo = ""
+            break
+    if CODIGO_PELIGROSO.search(codigo):
+        return BLOQUEADO
+    return PREGUNTA if CODIGO_EJECUTA.search(codigo) else LIBRE
+
+
+def _nivel_programa(trozo):
     t = trozo.strip()
-    if not t or any(re.match(p, t) for p in SOLO_MIRA):
-        return False
+    if not t:
+        return LIBRE
     pal = _palabras(t)
     while pal and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", pal[0]):      # VAR=valor delante
         pal = pal[1:]
     if not pal:
-        return False
+        return LIBRE
     prog = os.path.basename(pal[0])
+    args = pal[1:]
+    sub = next((a for a in args if not a.startswith("-")), "")
     if prog in ENVOLTORIOS:
-        # bash -c "..." / xargs rm / timeout 5 algo...: lo que se ejecuta dentro
-        resto = [p for p in pal[1:] if not p.startswith("-") and not re.match(r"^\d+[smh]?$", p)]
         if prog in ("bash", "sh", "zsh", "dash") and "-c" in pal:
-            dentro = pal[pal.index("-c") + 1] if pal.index("-c") + 1 < len(pal) else ""
-            return necesita_permiso(dentro)
-        return bool(resto) and _programa_peligroso(" ".join(resto)) or prog in ("xargs", "systemd-run", "watch")
-    return prog in PELIGROSOS or prog.startswith("mkfs")
+            i = pal.index("-c")
+            return clasificar(pal[i + 1] if i + 1 < len(pal) else "")
+        resto = [p for p in args if not p.startswith("-") and not re.match(r"^\d+(\.\d+)?[smhd]?$", p)]
+        if prog == "systemd-run" and "--user" in args:     # recordatorios y avisos programados
+            resto = [p for p in resto if not p.startswith("--")]
+        if prog in ("bash", "sh", "zsh", "dash") and resto:   # bash script.sh
+            return _script_peligroso(["python3"] + resto)
+        return _nivel_programa(" ".join(resto)) if resto else LIBRE
+    if prog in BORRAN or prog in SEGURIDAD or prog.startswith(("mkfs", "fsck")):
+        return BLOQUEADO
+    if prog == "find" and re.search(r"\s-(delete|exec|execdir|ok|okdir)\b", t):
+        return BLOQUEADO
+    if prog == "gio" and sub in ("trash", "remove", "rename", "move", "set"):
+        return BLOQUEADO if sub in ("trash", "remove") else PREGUNTA
+    if prog == "git":
+        if sub in ("clean", "rm") or re.search(r"\breset\s+--hard|\bpush\b.*(-f\b|--force)|\bbranch\s+-D|\bstash\s+(drop|clear)|"
+                                              r"\bcheckout\s+--\s|\brestore\b", t):
+            return BLOQUEADO
+        return PREGUNTA if sub in ("push", "send-email") else LIBRE
+    if prog in ("docker", "podman"):
+        if re.search(r"\b(rm|rmi|prune|kill)\b|\bvolume\s+rm|\bcompose\s+down\s+.*-v", t):
+            return BLOQUEADO
+        return PREGUNTA if sub in ("push", "login", "stop") else LIBRE
+    if prog in ("apt", "apt-get", "aptitude", "dpkg", "snap"):
+        if re.search(r"\b(list|show|search|policy|info|find|-l|-s|-L|--list|--status)\b", t) and not re.search(
+                r"\b(install|remove|purge|autoremove|refresh)\b", t):
+            return LIBRE
+        return BLOQUEADO                        # instalar en el sistema necesita sudo: seguridad
+    if prog == "flatpak":
+        if sub in ("uninstall", "remove", "repair"):
+            return BLOQUEADO
+        if sub in ("install", "update") and "--user" not in args:
+            return PREGUNTA                        # pide la contraseña al usuario él mismo
+        return LIBRE
+    if prog in ("pip", "pip3", "pipx", "npm", "pnpm", "yarn", "bun", "cargo", "gem", "conda", "uv"):
+        return BLOQUEADO if sub in ("uninstall", "remove", "rm", "un", "r", "prune", "purge") else LIBRE
+    if prog in ("systemctl", "loginctl", "journalctl"):
+        if re.search(r"\b(status|is-active|is-enabled|list-units|list-timers|show|list-sessions|session-status|cat)\b", t) \
+                or prog == "journalctl":
+            return LIBRE
+        if re.search(r"\b(poweroff|reboot|halt|suspend|hibernate|kexec)\b", t):
+            return PREGUNTA
+        if "--user" in args and not re.search(r"\b(mask|disable|edit|revert)\b", t):
+            return LIBRE
+        if prog == "loginctl" and re.search(r"\b(lock-session|unlock-session)\b", t):
+            return LIBRE
+        return BLOQUEADO                        # servicios del sistema: seguridad
+    if prog in ("mv", "cp"):
+        if prog == "cp" and re.search(r"(^|\s)(-[a-zA-Z]*n[a-zA-Z]*|--no-clobber|--update=none)\b", t):
+            return LIBRE
+        destino = Path(os.path.expanduser(args[-1])) if args else None
+        if destino is not None and not destino.is_absolute():
+            destino = Path.home() / destino
+        if destino is not None and destino.exists() and not destino.is_dir():
+            return BLOQUEADO                    # pisaría un archivo que ya existe = borrar lo que tenía
+        return LIBRE if prog == "cp" else PREGUNTA
+    if prog in ("sed", "perl") and re.search(r"(^|\s)(--in-place|-[a-zA-Z]*i)", t):
+        return PREGUNTA
+    if prog in ("curl", "wget", "http", "xh"):
+        if re.search(r"(^|\s)(-d|--data\S*|-F|--form|-T|--upload-file|-X\s*(POST|PUT|DELETE|PATCH)|--post-\S+|--method=(POST|PUT|DELETE))\b", t):
+            return PREGUNTA                     # envía datos fuera
+        return LIBRE
+    if prog in ("nmcli",) and re.search(r"\b(delete|del)\b", t):
+        return BLOQUEADO
+    if prog in ("bluetoothctl",) and re.search(r"\b(remove|untrust|block)\b", t):
+        return BLOQUEADO
+    if prog in ("kwriteconfig5", "kwriteconfig6", "gsettings", "dconf") and re.search(r"\b(reset|reset-recursively|--delete)\b|kwalletrc|kscreenlockerrc", t):
+        return BLOQUEADO
+    if prog in ("python", "python3", "node", "perl", "ruby", "deno"):
+        return _script_peligroso(pal)
+    if prog in ("ollama",) and sub in ("rm",):
+        return BLOQUEADO
+    if prog in PREGUNTAN:
+        return PREGUNTA
+    return LIBRE
+
+
+def clasificar(comando):
+    """«libre» (lo hace al momento), «pregunta» (te pregunta antes) o «bloqueado» (no lo hace nunca)."""
+    c = (comando or "").strip()
+    if not c:
+        return LIBRE
+    if RUTAS_SEGURIDAD.search(c) and not re.match(r"^\s*(cat|ls|less|head|tail|grep|stat|file|wc|df|du|lsblk|findmnt)\b", c):
+        return BLOQUEADO
+    niveles = []
+    if re.search(r"\|\s*(sudo\s+)?(ba|z|da)?sh\b|\beval\b|(^|[;&|]\s*)(source|\.)\s", c):
+        niveles.append(PREGUNTA)               # ejecuta algo que no se ve: mejor preguntar
+    if re.search(r"[`]|\$\(", c):
+        niveles.append(PREGUNTA)
+    # > a un archivo que ya existe lo machaca (= borrar lo que tenía); >> solo añade
+    for m in re.finditer(r"(?<![>&\d])(\d?)>(?!>|&)\s*([^\s;&|]+)", re.sub(r"\d?>&\d", "", c)):
+        destino = m.group(2).strip("'\"")
+        if destino == "/dev/null":
+            continue
+        p = Path(os.path.expanduser(destino))
+        if not p.is_absolute():
+            p = Path.home() / p
+        niveles.append(BLOQUEADO if p.exists() else LIBRE)
+    for t in _trozos(c):
+        niveles.append(_nivel_programa(t))
+    return _peor(*niveles)
+
+
+def _trozos(c):
+    """Parte «a && b; c | d» en comandos, sin cortar lo que va entre comillas."""
+    trozos, actual, comilla, i = [], "", None, 0
+    while i < len(c):
+        ch = c[i]
+        if comilla:
+            if ch == "\\" and comilla == '"' and i + 1 < len(c):
+                actual += c[i:i + 2]
+                i += 2
+                continue
+            if ch == comilla:
+                comilla = None
+            actual += ch
+        elif ch in "'\"":
+            comilla = ch
+            actual += ch
+        elif c.startswith(("&&", "||"), i):
+            trozos.append(actual)
+            actual = ""
+            i += 2
+            continue
+        elif ch in ";|&\n":
+            trozos.append(actual)
+            actual = ""
+        else:
+            actual += ch
+        i += 1
+    trozos.append(actual)
+    return [t.strip() for t in trozos if t.strip()]
 
 
 def necesita_permiso(comando):
-    """True si el comando puede borrar, cambiar cosas importantes, instalar, usar sudo o enviar fuera."""
-    c = comando.strip()
-    if re.search(r"\|\s*(ba|z|da)?sh\b|\beval\b|(^|[;&|]\s*)(source|\.)\s", c):
-        return True
-    if re.search(r"[`]|\$\(", c):          # comandos dentro de comandos: mejor preguntar
-        return True
-    # redirigir a un archivo (salvo /dev/null) puede machacarlo
-    if re.search(r">\s*(?!/dev/null|&\d)[^\s>]", re.sub(r"\d?>&\d", "", c)):
-        return True
-    return any(_programa_peligroso(t) for t in re.split(r"\s*(?:&&|\|\||;|\||&)\s*", c))
+    """True si no se puede hacer sin más (hay que preguntar o está bloqueado)."""
+    return clasificar(comando) != LIBRE
+
+
+MENSAJE_BLOQUEADO = ("BLOQUEADO: Auraxia nunca borra ni elimina nada, ni toca la seguridad (contraseñas, sudo, permisos, "
+                     "usuarios, cortafuegos, claves). No lo intentes de otra forma. Dile al usuario en una frase que eso "
+                     "tiene que hacerlo él mismo.")
+
+
+def parece_hecho(texto):
+    """¿La respuesta dice que ha hecho algo? («Archivo creado», «He cerrado WhatsApp», «Volumen al 30 %»...)"""
+    t = acciones_sin_acentos(texto)
+    if re.search(r"\b(no puedo|no lo hago|no hago|por seguridad|tienes que hacerlo|hazlo tu|bloquead)", t):
+        return False
+    return bool(re.search(r"\b(he |ya )?\w+(ado|ido|ada|ida|ados|idas|ito|ita|ierto|ierta|cho|cha)\b|\bhecho\b|\blisto\b|"
+                          r"\bal \d+ ?%|\bpuesto\b|\babiert[oa]\b|\bescrit[oa]\b|\bguardad[oa]\b", t)) and len(t) < 400
+
+
+def acciones_sin_acentos(t):
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFD", (t or "").lower()) if unicodedata.category(c) != "Mn")
 
 
 # --- herramientas -----------------------------------------------------------------------------
 import sys  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import acciones  # noqa: E402  (misma carpeta)
+import memoria  # noqa: E402
 
 
 def _apps():
@@ -272,24 +508,35 @@ def buscar_app(que):
 def abrir(que):
     que = que.strip().strip('"\'«»')
     ruta = Path(os.path.expanduser(que))
-    if re.match(r"^[a-z]+://", que) or re.match(r"^www\.", que) or re.match(r"^[\w-]+\.(com|es|org|net|io|dev|ai|app)(/\S*)?$", que):
-        url = que if "://" in que else "https://" + que
+    if re.match(r"^[a-z]+:", que) and not re.match(r"^[a-z]:[\\/]", que, re.I) and (
+            "://" in que or que.split(":")[0] in ("spotify", "mailto", "tel", "steam", "zoommtg", "vscode", "magnet")):
+        acciones.lanzar("xdg-open", que)
+        acciones.anotar("web_abierta", f"Abierto {que}", url=que)
+        return f"Abierto {que}"
+    if re.match(r"^www\.", que) or re.match(r"^[\w-]+\.(com|es|org|net|io|dev|ai|app)(/\S*)?$", que):
+        url = "https://" + que
         acciones.lanzar("xdg-open", url)
+        acciones.anotar("web_abierta", f"Abierta la web {url}", url=url)
         return f"Abierta la web {url}"
     base = acciones.carpeta(que)
     if base is not None:
-        acciones.lanzar("xdg-open", str(base))
+        acciones.abrir_ruta(base)
         return f"Abierta la carpeta {acciones.bonito(base)}"
     if ruta.exists():
-        acciones.lanzar("xdg-open", str(ruta))
+        acciones.abrir_ruta(ruta)
         return f"Abierto {ruta}"
+    if memoria.tiene_referencia(que) or re.fullmatch(r"(eso|esto|el archivo|la carpeta|el ultimo|lo ultimo)", acciones.sin_acentos(que)):
+        r = acciones.ruta_de(que)
+        if r is not None and r.exists():
+            acciones.abrir_ruta(r)
+            return f"Abierto {r}"
     info, _ = acciones.buscar_app(que, minimo=60)
     if info:
         acciones.abrir_app(info)
         return f"Abierta la app {info['nombre']}"
     hallados = acciones.buscar_archivos(que, maximo=1)
     if hallados:
-        acciones.lanzar("xdg-open", str(hallados[0]))
+        acciones.abrir_ruta(hallados[0])
         return f"Abierto {hallados[0]}"
     return f"No encuentro ninguna app, carpeta ni archivo que se llame «{que}»."
 
@@ -367,6 +614,7 @@ class Agente:
         self._respuestas = {}
         self._esperas = {}
         self.mensajes = []
+        self._pasos, self._errores, self._final, self._recuperado = [], 0, "", True
 
     def responder(self, ident, si):
         self._respuestas[ident] = si
@@ -397,10 +645,22 @@ class Agente:
     def hacer(self, peticion, historial=None):
         self.parar.clear()
         hoy = time.strftime("%A %d/%m/%Y %H:%M")
-        self.mensajes = [{"role": "system", "content": SISTEMA.format(home=Path.home(), fecha=hoy)}]
+        sistema = SISTEMA.format(home=Path.home(), fecha=hoy)
+        orden = peticion.split("\n\n(Te lo he pedido por voz")[0].strip()
+        try:
+            recuerdo = memoria.contexto(orden)
+        except Exception:
+            recuerdo = ""
+        if recuerdo:
+            sistema += "\n\n=== TU MEMORIA (solo en este PC) ===\n" + recuerdo
+        self.mensajes = [{"role": "system", "content": sistema}]
+        # la conversación anterior va en la memoria (con lo que se hizo), no como mensajes: si no, la IA
+        # imita respuestas sin herramientas y dice «hecho» sin hacer nada
         for m in (historial or [])[-6:]:
             self.mensajes.append({"role": m["role"], "content": m["content"]})
         self.mensajes.append({"role": "user", "content": peticion})
+        self._pasos, self._errores, self._final, self._recuperado = [], 0, "", True
+        avisado = False
         n = 0
         try:
             for _ in range(MAX_PASOS):
@@ -410,8 +670,15 @@ class Agente:
                 llamadas = msg.get("tool_calls") or []
                 self.mensajes.append({"role": "assistant", "content": msg.get("content", ""),
                                       **({"tool_calls": llamadas} if llamadas else {})})
+                if not llamadas and not self._pasos and not avisado and parece_hecho(msg.get("content", "")):
+                    # dice que lo ha hecho pero no ha usado ninguna herramienta: no se ha hecho nada
+                    avisado = True
+                    self.mensajes.append({"role": "user", "content": "OJO: no has usado ninguna herramienta, así que NO se "
+                                          "ha hecho nada. Hazlo ahora de verdad llamando a las herramientas."})
+                    continue
                 if not llamadas:
                     texto = re.sub(r"<think>.*?</think>", "", msg.get("content", ""), flags=re.S).strip()
+                    self._final = texto or "Hecho."
                     self.avisar({"tipo": "texto", "texto": texto or "Hecho."})
                     break
                 for ll in llamadas:
@@ -431,6 +698,7 @@ class Agente:
                         self.avisar({"tipo": "paso", "id": n, "texto": args.get("que_hace") or nombre,
                                      "detalle": str(e)[:60], "estado": "error"})
                         resultado = f"Error: {e}"
+                    self._apuntar_paso(nombre, args, resultado)
                     if isinstance(resultado, tuple):          # ver_pantalla: texto + imagen
                         texto, imagen = resultado
                         self.mensajes.append({"role": "tool", "content": texto, "tool_name": nombre})
@@ -452,7 +720,39 @@ class Agente:
             self.avisar({"tipo": "texto", "texto": f"Algo ha fallado: {e}"})
         if self.parar.is_set():
             self.avisar({"tipo": "texto", "texto": "Parado. No he hecho nada más."})
+        try:                                   # memoria: la orden, lo que hizo y si salió bien (para aprender)
+            bloqueado = any(p.startswith("BLOQUEADO") for p in self._pasos)
+            memoria.anotar_orden(orden, self._final or "(sin respuesta)", [p for p in self._pasos if not p.startswith("BLOQUEADO")],
+                                 ok=bool(self._final) and not self.parar.is_set() and (self._errores == 0 or self._recuperado)
+                                 and not bloqueado)
+        except Exception:
+            pass
         self.avisar({"tipo": "fin"})
+
+    def _apuntar_paso(self, nombre, args, resultado):
+        """Para la memoria: «herramienta(lo importante)» y si falló."""
+        txt = resultado[0] if isinstance(resultado, tuple) else str(resultado or "")
+        mal = txt.startswith(("Error", "No encuentro", "No he podido", "No se ha podido", "(código de salida 1",
+                              "(código de salida 2", "(código de salida 12", "BLOQUEADO", "El usuario NO"))
+        if txt.startswith("BLOQUEADO"):
+            self._pasos.append("BLOQUEADO")
+            return
+        importantes = {k: v for k, v in args.items() if k != "que_hace" and v not in ("", None)}
+        resumen = ", ".join(f"{k}={str(v)[:60]!r}" for k, v in importantes.items())
+        self._pasos.append(f"{nombre}({resumen})" + (" ✗" if mal else ""))
+        if mal:
+            self._errores += 1
+            self._recuperado = False
+        else:
+            self._recuperado = True
+        if nombre in ("ejecutar",) and not mal:
+            acciones.anotar("comando", f"Comando: {args.get('comando', '')} → {txt[:120]}")
+        elif nombre == "escribir_texto" and not mal:
+            acciones.anotar("texto_escrito", f"Escrito en la ventana activa: {args.get('texto', '')[:80]}")
+        elif nombre == "ventana" and not mal:
+            acciones.anotar("ventana", f"{args.get('accion', '')} {args.get('app') or 'la ventana activa'}")
+        elif mal:
+            acciones.anotar("error", f"{nombre} falló: {txt[:120]}")
 
     def _herramienta(self, n, nombre, args):
         que_hace = (args.get("que_hace") or "").strip()
@@ -460,7 +760,11 @@ class Agente:
             cmd = (args.get("comando") or "").strip()
             if not cmd:
                 return "Falta el comando."
-            if necesita_permiso(cmd):
+            nivel = clasificar(cmd)
+            if nivel == BLOQUEADO:
+                self.avisar({"tipo": "paso", "id": n, "texto": "Bloqueado: no borro ni toco la seguridad", "detalle": cmd, "estado": "no"})
+                return MENSAJE_BLOQUEADO
+            if nivel == PREGUNTA:
                 self.avisar({"tipo": "paso", "id": n, "texto": "Esperando tu permiso…", "detalle": cmd, "estado": "marcha"})
                 if not self._pedir_permiso(n, que_hace or "¿Hago esto?", "", cmd):
                     self.avisar({"tipo": "paso", "id": n, "texto": f"No hecho: {que_hace or cmd}", "detalle": cmd, "estado": "no"})
@@ -504,8 +808,17 @@ class Agente:
                     except Exception:
                         pass
                 ultimo = getattr(self, "_ultimo_texto", "")
-                if en_terminal and not necesita_permiso(ultimo):
-                    pass                                 # Intro en la terminal tras un comando que solo mira
+                nivel = clasificar(ultimo) if en_terminal else LIBRE
+                if en_terminal and nivel == BLOQUEADO:
+                    esc.pulsar("ctrl+u")                 # quita lo escrito: no se ejecuta
+                    self.avisar({"tipo": "paso", "id": n, "texto": "Bloqueado: no borro ni toco la seguridad", "detalle": ultimo, "estado": "no"})
+                    return MENSAJE_BLOQUEADO
+                if en_terminal and nivel == LIBRE:
+                    pass                                 # Intro en la terminal tras un comando permitido
+                elif en_terminal:
+                    if not self._pedir_permiso(n, que_hace or "¿Lo ejecuto?", "", ultimo):
+                        self.avisar({"tipo": "paso", "id": n, "texto": "No hecho", "detalle": ultimo, "estado": "no"})
+                        return "El usuario NO ha dado permiso. No lo ejecutes y termina."
                 elif self.voz and re.search(r"(^|\+)(enter|return|intro)$", teclas.strip().lower()):
                     if not self._pedir_permiso(n, que_hace or "¿Lo envío?", "", f"pulsar {teclas}"):
                         self.avisar({"tipo": "paso", "id": n, "texto": "No enviado", "detalle": teclas, "estado": "no"})
@@ -528,7 +841,11 @@ class Agente:
             cmd = (args.get("comando") or "").strip()
             if not cmd:
                 return "Falta el comando."
-            if necesita_permiso(cmd):
+            nivel = clasificar(cmd)
+            if nivel == BLOQUEADO:
+                self.avisar({"tipo": "paso", "id": n, "texto": "Bloqueado: no borro ni toco la seguridad", "detalle": cmd, "estado": "no"})
+                return MENSAJE_BLOQUEADO
+            if nivel == PREGUNTA:
                 self.avisar({"tipo": "paso", "id": n, "texto": "Esperando tu permiso…", "detalle": cmd, "estado": "marcha"})
                 if not self._pedir_permiso(n, que_hace or "¿Lo ejecuto en la terminal?", "", cmd):
                     self.avisar({"tipo": "paso", "id": n, "texto": f"No hecho: {que_hace or cmd}", "detalle": cmd, "estado": "no"})
@@ -569,4 +886,45 @@ class Agente:
             ok, pagina = acciones.abrir_ajustes(args.get("pagina") or "")
             self.avisar({"tipo": "paso", "id": n, "texto": "Ajustes abiertos", "detalle": pagina, "estado": "hecho"})
             return f"Ajustes abiertos{' en ' + pagina if pagina else ''}."
+        if nombre == "whatsapp":
+            contacto = (args.get("contacto") or "").strip()
+            if args.get("guardado_como"):
+                import contactos
+                contactos.aprender_alias(contacto, args["guardado_como"])
+            self.avisar({"tipo": "paso", "id": n, "texto": f"WhatsApp a {contacto}", "detalle": (args.get("mensaje") or "")[:60],
+                         "estado": "marcha"})
+            r = acciones.whatsapp(contacto, args.get("mensaje") or "",
+                                  lambda pregunta, detalle: self._pedir_permiso(n, pregunta, "", detalle))
+            self.avisar({"tipo": "paso", "id": n, "texto": r, "detalle": "", "estado": "hecho" if "enviado" in r else "no"})
+            return r
+        if nombre == "escribir_en_archivo":
+            texto = args.get("texto") or ""
+            self.avisar({"tipo": "paso", "id": n, "texto": "Escribiendo en el archivo", "detalle": texto[:60], "estado": "marcha"})
+            r, ruta = acciones.escribir_en_archivo(args.get("ruta") or "", texto, args.get("modo") or "anadir")
+            self.avisar({"tipo": "paso", "id": n, "texto": r, "detalle": str(ruta), "estado": "hecho"})
+            return f"{r}. Ruta: {ruta}"
+        if nombre == "leer_archivo":
+            texto, ruta = acciones.leer_archivo(args.get("ruta") or "")
+            self.avisar({"tipo": "paso", "id": n, "texto": f"Leyendo «{ruta.name}»", "detalle": str(ruta), "estado": "hecho"})
+            return f"Ruta: {ruta}\n---\n{texto}"
+        if nombre == "copiar":
+            r, final = acciones.copiar(args.get("ruta") or "", (args.get("carpeta_destino") or "").strip() or None,
+                                       (args.get("nuevo_nombre") or "").strip() or None)
+            self.avisar({"tipo": "paso", "id": n, "texto": r, "detalle": str(final), "estado": "hecho"})
+            return f"{r}. Ruta de la copia: {final}"
+        if nombre == "portapapeles":
+            texto = args.get("texto")
+            if texto:
+                r = acciones.portapapeles(texto)
+                self.avisar({"tipo": "paso", "id": n, "texto": "Copiado al portapapeles", "detalle": texto[:60], "estado": "hecho"})
+                return r
+            r = acciones.portapapeles()
+            self.avisar({"tipo": "paso", "id": n, "texto": "He mirado el portapapeles", "detalle": "", "estado": "hecho"})
+            return r or "(el portapapeles está vacío)"
+        if nombre == "recordar_dato":
+            dato = args.get("dato") or ""
+            r = memoria.olvidar_nota(dato) if args.get("olvidar") else memoria.aprender(dato)
+            self.avisar({"tipo": "paso", "id": n, "texto": "Apuntado en mi memoria" if not args.get("olvidar") else "Olvidado",
+                         "detalle": dato[:60], "estado": "hecho"})
+            return r
         return f"No conozco la herramienta {nombre}."

@@ -7,9 +7,19 @@ name: Probar Auraxia
 on:
   workflow_dispatch:
   push:
-    paths: ["interfaz/auraxia/pruebas/**", ".github/workflows/probar-auraxia.yml"]
+    paths: ["interfaz/auraxia/**", "interfaz/dictado/ordenes.py", ".github/workflows/probar-auraxia.yml"]
 
 jobs:
+  memoria:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probar memoria, referencias, cadenas y bloqueos (sin IA)
+        run: |
+          sudo apt-get install -y -qq python3-docx python3-openpyxl >/dev/null
+          python3 interfaz/auraxia/pruebas/probar_memoria.py
+
   voz:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -43,5 +53,6 @@ jobs:
           sudo systemctl start ollama || (ollama serve >/tmp/ollama.log 2>&1 &)
           sleep 5
           ollama pull qwen3.5:9b
+          sudo apt-get install -y -qq python3-docx python3-openpyxl zip >/dev/null
       - name: Probar
         run: python3 interfaz/auraxia/pruebas/probar_ia.py qwen3.5:9b
