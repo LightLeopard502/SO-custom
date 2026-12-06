@@ -160,7 +160,13 @@ class IslaVista(ctx: Context, private val alCambiarZona: (RectF, Boolean) -> Uni
         if (grande) {
             val medio = min(dp(372f), (if (anchoPantalla > 0f) anchoPantalla else resources.displayMetrics.widthPixels.toFloat()) - dp(24f)) * 1.06f / 2 + dp(6f)
             zona.set(camX - medio, 0f, camX + medio, mTop.objetivo.coerceAtMost(mTop.valor) + hObj)
-        } else zona.set(camX - dp(154f), 0f, camX + dp(112f), mTop.objetivo.coerceAtMost(mTop.valor) + hObj)
+        } else {
+            // pequeña: la ventana solo ocupa la isla (y la gota), para no tapar la barra de arriba
+            // (si no, no se puede bajar la cortina desde los lados)
+            val medio = max(mW.objetivo, mW.valor) * 1.06f / 2 + dp(4f)
+            val izqGota = if (gota != null || mGs.valor > 1f) dp(H) + dp(12f) else 0f
+            zona.set(camX - medio - izqGota, 0f, camX + medio, mTop.objetivo.coerceAtMost(mTop.valor) + max(mH.objetivo, mH.valor) + dp(4f))
+        }
         alCambiarZona(zona, actual.clave != "reposo")
     }
 
@@ -671,6 +677,7 @@ class IslaVista(ctx: Context, private val alCambiarZona: (RectF, Boolean) -> Uni
     // ---------------------------------------------------------------- toques
     private var bajoX = 0f; private var bajoY = 0f; private var bajoEn = 0L
     private var arrastrandoBarra = false
+    private var cortinaBajada = false
     private val largo = Runnable {
         if (actual.clave == "mensaje") { botonesMensaje = true; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); Centro.alargarMomento(8000); recalcular() }
     }
@@ -681,21 +688,27 @@ class IslaVista(ctx: Context, private val alCambiarZona: (RectF, Boolean) -> Uni
         when (e.actionMasked) {
             MotionEvent.ACTION_OUTSIDE -> { if (actual.clave == "mensajeB" || actual.clave == "mensaje") Centro.cerrarMomento(); cerrar(); return true }
             MotionEvent.ACTION_DOWN -> {
-                bajoX = x; bajoY = y; bajoEn = SystemClock.uptimeMillis()
+                bajoX = x; bajoY = y; bajoEn = SystemClock.uptimeMillis(); cortinaBajada = false
                 arrastrandoBarra = barraMusica?.contains(x, y) == true
                 postDelayed(largo, 450)
             }
             MotionEvent.ACTION_MOVE -> {
                 if (arrastrandoBarra) { buscar(x, false); return true }
+                // deslizar hacia abajo sobre la isla pequeña: baja la cortina en cuanto se nota (no al soltar)
+                if (!actual.grande && !cortinaBajada && y - bajoY > dp(14f)) {
+                    cortinaBajada = true; removeCallbacks(largo)
+                    IslaServicio.instancia?.performGlobalAction(
+                        if (e.pointerCount >= 2) android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS
+                        else android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)
+                    return true
+                }
                 if (hypot(x - bajoX, y - bajoY) > dp(10f)) removeCallbacks(largo)
             }
             MotionEvent.ACTION_UP -> {
                 removeCallbacks(largo)
                 if (arrastrandoBarra) { buscar(x, true); arrastrandoBarra = false; return true }
                 val dy = y - bajoY
-                if (dy > dp(24f) && !actual.grande) {   // deslizar hacia abajo sobre la isla: baja la cortina como siempre
-                    IslaServicio.instancia?.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS); return true
-                }
+                if (cortinaBajada) return true
                 if (dy < -dp(24f)) {   // deslizar hacia arriba: recoger
                     if (actual.cosa is Cosa.Mensaje) Centro.cerrarMomento() else cerrar(); return true
                 }
