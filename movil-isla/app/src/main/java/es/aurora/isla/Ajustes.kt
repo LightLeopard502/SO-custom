@@ -84,12 +84,19 @@ class Ajustes : Activity() {
         paso(g1, "5. Ondas al ritmo real (opcional)", "Android lo llama «micrófono», pero solo escucha el sonido que sale del móvil para ver el ritmo. No graba nada. Sin esto, las ondas se mueven igual pero sin seguir la canción.", Musica.hayPermiso(this), ultimo = false) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 7)
         }
-        paso(g1, "6. Llamadas bien en la isla", "Permiso «Teléfono»: solo para saber si una llamada está sonando o ya la has cogido. No lee tus llamadas ni tus contactos.", checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE), 9)
+        paso(g1, "6. Coger y colgar desde la isla", "Permiso «Teléfono»: para saber si una llamada suena y poder cogerla o colgarla desde la isla. No lee tus llamadas ni tus contactos.", checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == android.content.pm.PackageManager.PERMISSION_GRANTED && Telefono.hayPermiso(this)) {
+            requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.ANSWER_PHONE_CALLS), 9)
         }
-        paso(g1, "7. El tiempo en la isla (opcional)", "Para ver el tiempo al tocar la isla. Usa tu ubicación aproximada y Open-Meteo (gratis, sin cuenta).", Tiempo.hayPermiso(this)) {
-            requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), 8)
+        paso(g1, "6b. Que la llamada no te abra la pantalla entera", "Con el móvil desbloqueado: en la pantalla que se abre busca «Mostrar llamadas mientras usas apps» (o parecido) y elige la ventana emergente pequeña. Con el móvil bloqueado Android siempre enseña la pantalla entera, como el iPhone.", null) {
+            try { startActivity(Intent(android.telecom.TelecomManager.ACTION_SHOW_CALL_SETTINGS)) } catch (_: Exception) {}
         }
+        paso(g1, "7. Ubicación: tiempo y calle en 3D", "Para el tiempo al tocar la isla y para que el mapa 3D de la navegación siga por dónde vas. Elige «Precisa» y «Mientras se usa la app». No sale del móvil (al tiempo solo va la zona, redondeada).", checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 8)
+        }
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+            paso(g1, "7b. Que el mapa 3D se mueva con otras apps abiertas", "La isla dibuja el mapa mientras usas otras apps (Google Maps incluida), y Android eso lo llama «en segundo plano». En la pantalla que se abre elige «Permitir siempre».", checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION), 10)
+            }
         paso(g1, "8. Que los mensajes no salgan dos veces", "Android no deja a otra app quitar la ventanita de WhatsApp. En la pantalla que se abre: Categorías de notificaciones › cada tipo de mensaje › apaga «Mostrar como ventana emergente». Siguen sonando y en la cortina; arriba solo sale la isla.", null) {
             val i = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, "com.whatsapp")
             try { startActivity(i) } catch (_: Exception) {}

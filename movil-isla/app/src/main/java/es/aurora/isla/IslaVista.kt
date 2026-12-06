@@ -144,7 +144,7 @@ class IslaVista(ctx: Context, private val alCambiarZona: (RectF, Boolean) -> Uni
             "llamadaG" -> Triple(ancho, dp(134f), dp(32f))
             "musicaG" -> Triple(ancho, dp(184f), dp(34f))
             "temporizadorG" -> Triple(ancho, dp(92f), dp(32f))
-            "navG" -> Triple(ancho, dp(100f), dp(32f))
+            "navG" -> Triple(ancho, dp(250f), dp(34f))
             else -> Triple(camR * 2, camR * 2, camR)
         }
     }
@@ -153,10 +153,14 @@ class IslaVista(ctx: Context, private val alCambiarZona: (RectF, Boolean) -> Uni
     private val zona = RectF()
     private fun avisarZona() {
         // la ventana cubre lo que se ve ahora y lo que se va a ver, con margen para el rebote y la gota
-        val wObj = max(mW.objetivo, mW.valor) * 1.08f + dp(8f)
+        // El ancho de la ventana solo tiene dos tamaños (pequeña con sitio para la gota, o tarjeta): si la
+        // ventana se moviera de lado en cada cambio, durante un fotograma la isla se ve desplazada (el «salto»).
         val hObj = max(mH.objetivo, mH.valor) * 1.08f + dp(8f)
-        val izqGota = if (gota != null || mGs.valor > 1f) dp(H) + dp(14f) else 0f
-        zona.set(camX - wObj / 2 - izqGota, 0f, camX + wObj / 2, mTop.objetivo.coerceAtMost(mTop.valor) + hObj)
+        val grande = max(mW.objetivo, mW.valor) > dp(200f)
+        if (grande) {
+            val medio = min(dp(372f), (if (anchoPantalla > 0f) anchoPantalla else resources.displayMetrics.widthPixels.toFloat()) - dp(24f)) * 1.06f / 2 + dp(6f)
+            zona.set(camX - medio, 0f, camX + medio, mTop.objetivo.coerceAtMost(mTop.valor) + hObj)
+        } else zona.set(camX - dp(154f), 0f, camX + dp(112f), mTop.objetivo.coerceAtMost(mTop.valor) + hObj)
         alCambiarZona(zona, actual.clave != "reposo")
     }
 
@@ -214,10 +218,15 @@ class IslaVista(ctx: Context, private val alCambiarZona: (RectF, Boolean) -> Uni
     private val GRIS = 0x8CFFFFFF.toInt(); private val GRIS2 = 0x21FFFFFF
 
     private var winX = 0f; private var winY = 0f
+    var alMapa: ((RectF?, Float, Float) -> Unit)? = null
+    private val zonaMapa = RectF()
+    private val pos = IntArray(2)
     fun ponerOrigenVentana(x: Float, y: Float) { winX = x; winY = y; invalidate() }
 
     override fun onDraw(c: Canvas) {
         if (!iniciado) return
+        // dónde está la ventana de verdad ahora mismo (no dónde le hemos pedido que se ponga)
+        getLocationOnScreen(pos); winX = pos[0].toFloat(); winY = pos[1].toFloat()
         c.save(); c.translate(-winX, -winY)
         toques.clear(); barraMusica = null
         val w = max(mW.valor, 0.1f); val h = max(mH.valor, 0.1f); val r = mR.valor.coerceIn(0f, min(w, h) / 2)
@@ -249,6 +258,16 @@ class IslaVista(ctx: Context, private val alCambiarZona: (RectF, Boolean) -> Uni
                 if (ki > 0f) contenido(c, actual, ki, Dibujo.mezcla(0.88f, 1f, ki), true)
             }
             c.restore()
+        }
+        // mapa 3D de la navegación (es una vista aparte, encima; aquí solo se le dice dónde va)
+        alMapa?.let { f ->
+            val t = (SystemClock.uptimeMillis() - cambioEn) / 1000f
+            if (actual.clave == "navG" && !reposoCasi) {
+                val (_, hh, _) = medidas(actual)
+                val a = ((t - 0.28f) / 0.22f).coerceIn(0f, 1f) * ((h - dp(120f)) / (hh - dp(120f))).coerceIn(0f, 1f)
+                zonaMapa.set(x + dp(12f) - winX, y + dp(100f) - winY, x + w - dp(12f) - winX, y + h - dp(12f) - winY)
+                f(zonaMapa, a, dp(24f))
+            } else f(null, 0f, 0f)
         }
         // contenido de la gota
         if (gs > dp(H) * 0.6f) gota?.let { contenidoGota(c, it, camX + mGx.valor, mTop.valor + dp(H) / 2, ((gs - dp(H) * 0.6f) / (dp(H) * 0.4f)).coerceIn(0f, 1f)) }
@@ -445,8 +464,8 @@ class IslaVista(ctx: Context, private val alCambiarZona: (RectF, Boolean) -> Uni
         avatar(c, l.nombre, x + dp(37f), y + dp(43f), dp(46f))
         texto(c, l.nombre, x + dp(72f), y + dp(41f), 16f, 600, Color.WHITE, maxAncho = w - dp(200f))
         texto(c, "móvil", x + dp(72f), y + dp(59f), 12.5f, 500, GRIS)
-        redondo(c, "colgar", x + w - dp(14f) - dp(46f) - dp(10f) - dp(23f), y + dp(43f), dp(46f), ROJO, Color.WHITE) { lanzar(l.colgar) }
-        redondo(c, "tel", x + w - dp(14f) - dp(23f), y + dp(43f), dp(46f), VERDE, Color.WHITE) { lanzar(l.coger) }
+        redondo(c, "colgar", x + w - dp(14f) - dp(46f) - dp(10f) - dp(23f), y + dp(43f), dp(46f), ROJO, Color.WHITE) { Telefono.colgar(context, l.colgar); abierta = false; Centro.refrescar() }
+        redondo(c, "tel", x + w - dp(14f) - dp(23f), y + dp(43f), dp(46f), VERDE, Color.WHITE) { Telefono.coger(context, l.coger); Centro.refrescar() }
         if (vivo) toques.add(0, RectF(x, y, x + w - dp(130f), y + dp(86f)) to { lanzar(l.abrir) })
     }
 
@@ -463,7 +482,7 @@ class IslaVista(ctx: Context, private val alCambiarZona: (RectF, Boolean) -> Uni
         rel.color = ROJO; val bx = x + w - dp(20f) - dp(68f); rect.set(bx, by, bx + dp(68f), by + bh)
         c.drawRoundRect(rect, bh / 2, bh / 2, rel)
         icono(c, "colgar", bx + dp(25f), by + dp(6f), dp(18f), Color.WHITE, 2f)
-        toques += RectF(rect) to { lanzar(l.colgar) }
+        toques += RectF(rect) to { Telefono.colgar(context, l.colgar); abierta = false; Centro.refrescar() }
     }
 
     private fun musicaGrande(c: Canvas, m: Cosa.Musica, x: Float, y: Float, w: Float, vivo: Boolean) {
@@ -549,8 +568,10 @@ class IslaVista(ctx: Context, private val alCambiarZona: (RectF, Boolean) -> Uni
     }
 
     private fun navGrande(c: Canvas, n: Cosa.Navegacion, x: Float, y: Float, w: Float) {
-        rel.shader = LinearGradient(0f, y, 0f, y + dp(100f), 0xFF0B1330.toInt(), 0xFF121D45.toInt(), Shader.TileMode.CLAMP)
-        rect.set(x, y, x + w, y + dp(100f)); c.drawRect(rect, rel); rel.shader = null
+        rel.shader = LinearGradient(0f, y, 0f, y + dp(250f), 0xFF0B1330.toInt(), 0xFF121D45.toInt(), Shader.TileMode.CLAMP)
+        rect.set(x, y, x + w, y + dp(250f)); c.drawRect(rect, rel); rel.shader = null
+        // hueco del mapa (el mapa 3D se pone encima; si no carga, se ve este fondo con la flecha)
+        rel.color = 0xFF0E1838.toInt(); rect.set(x + dp(12f), y + dp(100f), x + w - dp(12f), y + dp(238f)); c.drawRoundRect(rect, dp(24f), dp(24f), rel)
         rel.color = 0x24FFFFFF; rect.set(x + dp(16f), y + dp(34f), x + dp(16f) + dp(44f), y + dp(78f)); c.drawRoundRect(rect, dp(12f), dp(12f), rel)
         val fl = n.flecha
         if (fl != null) { rect.inset(dp(8f), dp(8f)); c.drawBitmap(fl, null, rect, pPortada.apply { shader = null }) }
@@ -558,7 +579,7 @@ class IslaVista(ctx: Context, private val alCambiarZona: (RectF, Boolean) -> Uni
         texto(c, n.distancia, x + dp(72f), y + dp(58f), 21f, 650, Color.WHITE, maxAncho = w - dp(100f))
         texto(c, n.calle, x + dp(72f), y + dp(78f), 12.5f, 500, 0x99FFFFFF.toInt(), maxAncho = w - dp(100f))
         n.llegada?.let { texto(c, it, x + w - dp(20f), y + dp(23f), 11.5f, 550, GRIS, derecha = true, maxAncho = w / 2 - dp(30f)) }
-        toques += RectF(x, y, x + w, y + dp(100f)) to { lanzar(n.abrir) }
+        toques += RectF(x, y, x + w, y + dp(250f)) to { lanzar(n.abrir) }
     }
 
     // ---------------------------------------------------------------- isla sin nada: hora, fecha, tiempo y batería

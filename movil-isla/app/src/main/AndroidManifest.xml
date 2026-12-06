@@ -10,7 +10,11 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Solo para saber si una llamada suena o ya está cogida -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Para que el mapa 3D de la navegación siga tu posición -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
 
     <application
         android:label="Isla"

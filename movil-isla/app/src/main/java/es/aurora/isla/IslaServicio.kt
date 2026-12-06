@@ -22,6 +22,8 @@ class IslaServicio : AccessibilityService() {
 
     private lateinit var wm: WindowManager
     private var vista: IslaVista? = null
+    private var raiz: android.widget.FrameLayout? = null
+    private var mapa: Mapa3D? = null
     private var lp: WindowManager.LayoutParams? = null
     private val oyente: () -> Unit = { vista?.recalcular() }
 
@@ -56,7 +58,12 @@ class IslaServicio : AccessibilityService() {
         p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         p.fitInsetsTypes = 0
         p.title = "Isla"
-        vista = v; lp = p
+        val fl = android.widget.FrameLayout(this)
+        fl.addView(v, android.widget.FrameLayout.LayoutParams(-1, -1))
+        val m = Mapa3D(this)
+        fl.addView(m, android.widget.FrameLayout.LayoutParams(1, 1))
+        v.alMapa = { r, a, rad -> m.colocar(r, a, rad) }
+        vista = v; lp = p; raiz = fl; mapa = m
         // pantalla completa: si la barra de arriba se esconde (vídeos, juegos), la isla también
         // (solo si alguna vez la hemos visto visible: así, si One UI no nos cuenta nada, la isla nunca se esconde por error)
         v.setOnApplyWindowInsetsListener { _, ins ->
@@ -65,7 +72,7 @@ class IslaServicio : AccessibilityService() {
             v.escondida = Preferencias.esconderEnPantallaCompleta && barraVista && !visible
             ins
         }
-        wm.addView(v, p)
+        wm.addView(fl, p)
         colocarCamara()
         v.recalcular()
     }
@@ -94,7 +101,7 @@ class IslaServicio : AccessibilityService() {
         p.width = (r - x).coerceAtLeast(1); p.height = z.bottom.toInt().coerceAtLeast(1)
         p.flags = if (tocable) p.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
                   else p.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-        try { wm.updateViewLayout(v, p) } catch (_: Exception) {}
+        try { wm.updateViewLayout(raiz ?: v, p) } catch (_: Exception) {}
         v.ponerOrigenVentana(p.x.toFloat(), 0f)
     }
 
@@ -124,7 +131,8 @@ class IslaServicio : AccessibilityService() {
     override fun onDestroy() {
         Centro.dejar(oyente)
         try { unregisterReceiver(sistema) } catch (_: Exception) {}
-        vista?.let { try { wm.removeView(it) } catch (_: Exception) {} }
+        mapa?.cerrar()
+        raiz?.let { try { wm.removeView(it) } catch (_: Exception) {} }
         vista = null; instancia = null
         super.onDestroy()
     }

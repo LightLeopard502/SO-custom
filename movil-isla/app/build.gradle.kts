@@ -38,4 +38,6 @@ android {
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.palette:palette-ktx:1.0.0")
+    // mapa 3D de la navegación (OpenStreetMap)
+    implementation("org.maplibre.gl:android-sdk:12.3.1")
 }

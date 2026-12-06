@@ -157,14 +157,23 @@ class Avisos : NotificationListenerService() {
                 val ofreceSeguir = nombres.any { "reanud" in it || "continu" in it || "resume" in it || "iniciar" in it || "start" in it }
                 val enPausa = "pausa" in todo || "paused" in todo || (ofreceSeguir && !ofrecePausar)
                 val antes = Centro.activa("temporizador") as? Cosa.Temporizador
-                val leido = tiempoEn("$titulo $texto").takeIf { it > 0 } ?: antes?.restante() ?: 0L
+                val textos = listOf(Notification.EXTRA_TITLE, Notification.EXTRA_TEXT, Notification.EXTRA_SUB_TEXT, Notification.EXTRA_INFO_TEXT,
+                    Notification.EXTRA_BIG_TEXT, Notification.EXTRA_TITLE_BIG, Notification.EXTRA_SUMMARY_TEXT)
+                    .mapNotNull { ex.getCharSequence(it)?.toString() }.joinToString(" ")
+                val delTexto = tiempoEn(textos)
+                val leido = delTexto.takeIf { it > 0 } ?: antes?.restante() ?: 0L
                 val ahora = System.currentTimeMillis()
                 val crono = esCrono && !ex.getBoolean("android.chronometerCountDown", false)
                 // el Reloj guarda en «when» el momento de inicio (cronómetro) o de fin (temporizador)
                 val base = when {
                     enPausa -> 0L
                     crono -> if (n.`when` in 1..ahora) n.`when` else ahora - leido
-                    else -> if (n.`when` > ahora) n.`when` else ahora + leido
+                    // cuenta atrás: «when» solo vale si el Reloj dice que es el final; si no, el tiempo del texto
+                    ex.getBoolean("android.chronometerCountDown", false) && n.`when` > ahora -> n.`when`
+                    delTexto > 0 -> ahora + delTexto
+                    n.`when` > ahora -> n.`when`
+                    antes != null && !antes.cronometro && !antes.enPausa -> antes.terminaEn
+                    else -> ahora + leido
                 }
                 Centro.poner(Cosa.Temporizador(
                     etiqueta = if (crono) "Cronómetro" else titulo.takeIf { it.isNotBlank() && !Regex("""\d:\d""").containsMatchIn(it) } ?: "Temporizador",
