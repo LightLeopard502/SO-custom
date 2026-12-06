@@ -99,6 +99,15 @@ except ImportError:
 r = orden("en ese archivo escribe hola")
 ok("sin nada reciente válido → se escribe en el último archivo", r != "", r)
 
+r = orden("crea un archivo en documentos que se llame tareas.txt")
+r = orden("cámbiale el nombre a pendientes")
+ctx = memoria.contexto("haz una copia en el escritorio")
+ok("tras renombrar, la memoria apunta al archivo nuevo (no a otro anterior)",
+   f"TRABAJANDO AHORA (lo último que has tocado; «ábrelo», «eso», «haz una copia»… se refieren a este): {CASA}/Documentos/pendientes.txt" in ctx
+   and f"creado está ahora en: {CASA}/Documentos/pendientes.txt" in ctx, ctx[:900])
+r = orden("en el archivo que acabas de crear escribe ojo")
+ok("«el archivo que acabas de crear» sigue al archivo aunque se renombrara", "ojo" in leer(CASA / "Documentos/pendientes.txt"), r)
+
 print("\n— Borrar y seguridad: bloqueado —")
 r = orden("borra el archivo notas del escritorio")
 ok("«borra el archivo notas» NO borra", (CASA / "Escritorio/notas.txt").exists() and "no elimina" in r.lower(), r)

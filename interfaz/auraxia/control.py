@@ -636,7 +636,7 @@ class Agente:
                   "think": False, "keep_alive": "30m", "options": {"num_ctx": 16384, "temperature": 0.2}}
         req = urllib.request.Request(OLLAMA + "/api/chat", data=json.dumps(cuerpo).encode(),
                                      headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=300) as r:
+        with urllib.request.urlopen(req, timeout=600) as r:  # la 1.ª vez carga el modelo
             d = json.load(r)
         if d.get("error"):
             raise RuntimeError(d["error"])

@@ -198,8 +198,17 @@ def olvidar_todo():
 CON_RUTA = ("archivo_creado", "carpeta_creada", "movido", "copiado", "escrito", "leido", "abierto")
 
 
+def _seguir(ruta, desde, d):
+    """Si después se movió o renombró (pendientes.txt era tareas.txt), la ruta de ahora."""
+    for ev in d["recientes"]:
+        if ev["t"] >= desde and ev["tipo"] == "movido" and ev.get("antes") == ruta and ev.get("ruta"):
+            ruta, desde = ev["ruta"], ev["t"]
+    return ruta
+
+
 def ultimo(tipos=None, con_ruta=False, existe=True, d=None):
-    """El último evento reciente (de esos tipos). Con existe=True, solo si su ruta sigue estando."""
+    """El último evento reciente (de esos tipos). Con existe=True, solo si su ruta sigue estando
+    (siguiéndola si después se movió o se le cambió el nombre)."""
     d = d or leer()
     limite = time.time() - VIGENCIA_RECIENTES
     for ev in reversed(d["recientes"]):
@@ -211,8 +220,12 @@ def ultimo(tipos=None, con_ruta=False, existe=True, d=None):
             r = ev.get("ruta")
             if con_ruta and not r:
                 continue
-            if r and existe and not Path(r).exists():
-                continue
+            if r and not Path(r).exists():
+                ahora = _seguir(r, ev["t"], d)
+                if ahora != r and Path(ahora).exists():
+                    ev = dict(ev, ruta=ahora)
+                elif existe:
+                    continue
         return ev
     return None
 
@@ -304,9 +317,13 @@ def contexto(peticion=""):
             lin.append(f"- {_hace(e['t'])}: [{e['tipo']}] {e['texto']}{extra}")
         partes.append("LO ÚLTIMO QUE HAS HECHO (de más antiguo a más nuevo; úsalo para entender «el archivo que acabas "
                       "de crear», «ábrelo», «eso», «el anterior»…; usa estas rutas EXACTAS):\n" + "\n".join(lin))
+        ev = ultimo(CON_RUTA + ("descargado",), con_ruta=True, d=d)
+        if ev:
+            partes.append(f"El archivo/carpeta CON EL QUE ESTÁS TRABAJANDO AHORA (lo último que has tocado; «ábrelo», "
+                          f"«eso», «haz una copia»… se refieren a este): {ev['ruta']}")
         ev = ultimo(("archivo_creado",), con_ruta=True, d=d)
         if ev:
-            partes.append(f"El ÚLTIMO ARCHIVO que has creado es: {ev['ruta']}")
+            partes.append(f"El ÚLTIMO ARCHIVO que has creado está ahora en: {ev['ruta']}")
         ev = ultimo(("carpeta_creada",), con_ruta=True, d=d)
         if ev:
             partes.append(f"La ÚLTIMA CARPETA que has creado es: {ev['ruta']}")
