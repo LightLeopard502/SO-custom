@@ -139,7 +139,7 @@ def arrancar(app, isla, conf, activo):
             elif isla._llamada.get("app") == "WhatsApp" and ahora - estado_llamada["visto"] > 4:
                 dur = int(estado_llamada["visto"] - estado_llamada["desde"])
                 isla.poner("llamada", {})
-                isla.avisar("Llamada terminada", f"WhatsApp · {dur // 60}:{dur % 60:02d}", "telefono", "#25d366", 3)
+                isla.avisar("Llamada terminada", "", "telefono", "#25d366", 3, dato=f"{dur // 60}:{dur % 60:02d}")
 
     if activo("PRIVACIDAD") or activo("LLAMADAS"):
         cada(3000, revisar_privacidad)
@@ -181,7 +181,9 @@ def arrancar(app, isla, conf, activo):
                         continue      # el mismo mensaje ya llegó por la app del PC
                     ultimo_whatsapp.update(clave=clave, t=time.time())
                     isla.avisar(quien.strip() or "WhatsApp", " ".join(texto.split()) or "Mensaje nuevo", "whatsapp",
-                                "#25d366", 6, [("Ver en el móvil", lambda: _sin_salida(["aurora-movil"]))])
+                                "#25d366", 6, [("Ver en el móvil", lambda: _sin_salida(["aurora-movil"]))],
+                                persona=quien.strip() or "WhatsApp", app="aurora-whatsapp", cuando="ahora", al_pasar=True,
+                                al_tocar=lambda: _sin_salida(["aurora-movil"]))
                     continue
                 # la app de WhatsApp de Aurora, o WhatsApp Web abierto en una pestaña de Chrome
                 if not ("whatsapp" in str(app_nombre).lower() or "web.whatsapp.com" in cuerpo.lower()
@@ -197,7 +199,10 @@ def arrancar(app, isla, conf, activo):
                     continue
                 ultimo_whatsapp.update(clave=clave, t=time.time())
                 isla.avisar(titulo, texto or "Mensaje nuevo", "whatsapp", "#25d366", 6,
-                            [("Abrir", lambda: _sin_salida(ABRIR_WHATSAPP))])
+                            [("Responder", lambda: _sin_salida(ABRIR_WHATSAPP)),
+                             ("Abrir WhatsApp", lambda: _sin_salida(ABRIR_WHATSAPP))],
+                            persona=titulo, app="aurora-whatsapp", cuando="ahora", al_pasar=True,
+                            al_tocar=lambda: _sin_salida(ABRIR_WHATSAPP))
 
         pn.readyReadStandardOutput.connect(leer_notificaciones)
         argumentos = ["--user", "monitor", "--json=short", "--match",
@@ -264,7 +269,7 @@ def arrancar(app, isla, conf, activo):
             tarea.update(clave=None)
             isla.poner("progreso", {})
             if dur >= 5:
-                isla.avisar(f"{texto}: terminado", f"Ha tardado {_duracion(dur)}", "ok", "#22c55e", 3.5)
+                isla.avisar(f"{texto} terminado", "", "ok", "#22c55e", 3.5, dato=_duracion(dur))
 
     if activo("TAREAS"):
         cada(2000, revisar_tareas)
@@ -302,7 +307,7 @@ def arrancar(app, isla, conf, activo):
             if isla._progreso.get("origen") == "gpu":
                 isla.poner("progreso", {})
                 if dur >= 60:
-                    isla.avisar(f"{gpu['nombre']} ha terminado en la GPU", f"Ha tardado {_duracion(dur)}", "ok", "#22c55e", 5)
+                    isla.avisar(f"{gpu['nombre']} ha terminado", "", "ok", "#22c55e", 5, dato=_duracion(dur))
 
     if activo("GPU") and shutil.which("nvidia-smi"):
         cada(4000, revisar_gpu, 6000)
@@ -326,11 +331,11 @@ def arrancar(app, isla, conf, activo):
         pct, cargando = int(float(m.group(1))), e.group(1) in ("charging", "fully-charged")
         antes = bateria["pct"]
         if bateria["cargando"] is not None and cargando and not bateria["cargando"]:
-            isla.avisar(f"Cargando · {pct} %", "", "bateria", "#22c55e", 2.5)
+            isla.avisar("Cargando", "", "bateria", "#22c55e", 2.5, dato=f"{pct} %")
         elif antes is not None and not cargando:
             for limite in (20, 10, 5):
                 if antes > limite >= pct:
-                    isla.avisar(f"Batería baja · {pct} %", "Conecta el cargador pronto", "bateria", "#ef4444", 6)
+                    isla.avisar(f"Te queda un {pct} % de batería", "Conecta el cargador pronto", "bateria", "#ef4444", 6)
         bateria.update(pct=pct, cargando=cargando)
 
     if activo("BATERIA") and shutil.which("upower"):
@@ -351,11 +356,11 @@ def arrancar(app, isla, conf, activo):
             for nombre, desc in actuales.items():
                 if nombre not in bt["vistos"]:
                     pct = _bateria_bluetooth()
-                    isla.avisar(f"{desc} conectados", f"Batería {pct} %" if pct is not None else "Listos para escuchar",
-                                "auriculares", "#3b82f6", 3.5)
+                    isla.avisar(desc, "", "auriculares", "#3b82f6", 3.5,
+                                dato=f"{pct} %" if pct is not None else "Conectados")
             for nombre, desc in bt["vistos"].items():
                 if nombre not in actuales:
-                    isla.avisar(f"{desc} desconectados", "", "auriculares", "#6b7280", 2.2)
+                    isla.avisar(desc, "", "auriculares", "#6b7280", 2.2, dato="Desconectados")
         bt["vistos"] = actuales
 
     if activo("BLUETOOTH") and shutil.which("pactl"):
@@ -383,11 +388,10 @@ def arrancar(app, isla, conf, activo):
                 if not f.exists() or f.stat().st_size == 0:
                     QTimer.singleShot(400, mostrar)
                     return
-                isla.avisar("Captura guardada", f.name, "foto", "#8b5cff", 6, [
-                    ("Abrir", lambda: _sin_salida(["xdg-open", str(f)])),
+                isla.avisar("Captura de pantalla", f"Guardada en {f.parent.name}. Pulsa para abrirla", "foto", "#8b5cff", 6, [
                     ("Copiar", lambda: _copiar_imagen(f)),
-                    ("Mostrar", lambda: _sin_salida(["dolphin", "--select", str(f)])),
-                ], imagen=f.as_uri())
+                    ("Mostrar en la carpeta", lambda: _sin_salida(["dolphin", "--select", str(f)])),
+                ], imagen=f.as_uri(), cuando="ahora", al_tocar=lambda: _sin_salida(["xdg-open", str(f)]))
             QTimer.singleShot(500, mostrar)
 
         vigia.directoryChanged.connect(nueva_captura)
@@ -546,8 +550,9 @@ def arrancar(app, isla, conf, activo):
                     if ev.get("enlace"):
                         botones.append(("Unirse", lambda e=ev: _sin_salida(["xdg-open", e["enlace"]])))
                     botones.append(("Calendario", lambda: _sin_salida(["xdg-open", "https://calendar.google.com"])))
-                    isla.avisar(f"En {minutos} min: {ev['titulo']}", f"{hora}" + (f" · {ev['lugar']}" if ev.get("lugar") else ""),
-                                "calendario", "#4285f4", 12, botones)
+                    isla.avisar(ev['titulo'], f"{hora}" + (f", {ev['lugar']}" if ev.get("lugar") else ""),
+                                "calendario", "#4285f4", 12, botones, cuando=f"en {minutos} min",
+                                principal=bool(ev.get("enlace")))
 
         cada(10 * 60000, de_fondo(descargar), 4000)
         cada(20000, revisar_eventos, 9000)

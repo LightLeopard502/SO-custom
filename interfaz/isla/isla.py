@@ -27,6 +27,14 @@ from pathlib import Path
 JUGADOR = ["--player", "spotify"]
 
 
+def iniciales(nombre):
+    """«Laura Gómez» → «LG»; «Mamá» → «M». Para el círculo gris de las personas sin foto."""
+    partes = [p for p in str(nombre or "").replace("~", " ").split() if p[:1].isalnum()]
+    if not partes:
+        return ""
+    return (partes[0][0] + (partes[1][0] if len(partes) > 1 else "")).upper()
+
+
 def icono_pregunta(pregunta):
     """Icono de la tarjeta «¿Lo hago?» según lo que se pregunta."""
     import unicodedata
@@ -467,7 +475,7 @@ def main_isla():
             elif vista == "llamada":
                 op("volver-llamada", "Volver a la llamada", "telefono")
                 op("micro", "Silenciar / activar el micro", "micro")
-            elif vista in ("aviso", "avisoBotones", "copiado", "volumen"):
+            elif vista in ("aviso", "avisoBotones", "hecho", "copiado", "volumen"):
                 op("cerrar", "Descartar", "cerrar")
             elif vista == "progreso":
                 op("quitar-progreso", "Ocultar esta tarea", "cerrar")
@@ -724,11 +732,17 @@ def main_isla():
                 subprocess.Popen(["auraxia", "--mostrar"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 self.temporal = None
             elif que == "cerrar":
+                # tocar la tarjeta: si el aviso sabe qué abrir (la captura, el chat...), lo abre
+                fn, self.al_tocar = getattr(self, "al_tocar", None), None
+                if fn and self.temporal in ("aviso", "avisoBotones"):
+                    try:
+                        fn()
+                    except Exception:
+                        pass
                 self.temporal = None
             elif que == "copiar-ia":
                 copiar_texto(self.ia_completa or self._ia.get("texto", ""))
-                self.mensaje({"tipo": "aviso", "titulo": "Copiado", "texto": "La respuesta de Auraxia está en el portapapeles",
-                              "icono": "copiar", "color": "#8b5cff", "segundos": 1.6})
+                self.avisar("Respuesta copiada", "", "copiar", segundos=1.6)
                 return
             elif que == "volver-llamada" and self._llamada.get("abrir"):
                 subprocess.Popen(self._llamada["abrir"], shell=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -749,17 +763,27 @@ def main_isla():
             self._decidir()
 
         def avisar(self, titulo, texto="", icono="bolt", color="#8b5cff", segundos=4.5,
-                   botones=None, imagen=""):
-            """Aviso grande en la isla. botones: [(texto, función), ...] (como mucho 3)."""
+                   botones=None, imagen="", dato="", persona="", app="", cuando="",
+                   principal=False, al_pasar=False, al_tocar=None):
+            """Aviso en la isla.
+            Sin texto ni botones (o con «dato»: 14 s, 80 %...) cabe en la isla pequeña: icono, frase y
+            el dato a la derecha. Si no, tarjeta: persona (iniciales + icono de la app), imagen o icono,
+            título con «cuándo» a la derecha y el texto debajo.
+            botones: [(texto, función), ...] (como mucho 3); principal = el primero va en blanco;
+            al_pasar = los botones solo salen con el ratón encima; al_tocar = qué hace tocar la tarjeta."""
             self.botones = {}
+            self.al_tocar = al_tocar
             lista = []
             for i, (t, fn) in enumerate((botones or [])[:3]):
                 self.botones[str(i)] = fn
                 lista.append({"texto": t, "id": str(i)})
+            compacto = not lista and not imagen and not persona and (bool(dato) or not texto)
             self._aviso = {"titulo": titulo, "texto": texto, "icono": icono, "color": color,
-                           "botones": lista, "imagen": imagen}
+                           "botones": lista, "imagen": imagen, "dato": dato, "persona": persona,
+                           "iniciales": iniciales(persona), "app": app, "cuando": cuando,
+                           "principal": principal, "alPasar": bool(al_pasar and lista)}
             self.cambio.emit()
-            self.temporal_("avisoBotones" if lista else "aviso", segundos)
+            self.temporal_("hecho" if compacto else "avisoBotones" if lista else "aviso", segundos)
 
         @pyqtSlot(int, int, int, int)
         def zona(self, x, y, w, h):
@@ -792,14 +816,14 @@ def main_isla():
                 self.accion(str(m.get("que", "")))
             elif tipo == "aviso":
                 self.avisar(m.get("titulo", ""), m.get("texto", ""), m.get("icono", "bolt"),
-                            m.get("color", "#8b5cff"), float(m.get("segundos", 4.5)))
+                            m.get("color", "#8b5cff"), float(m.get("segundos", 4.5)), dato=m.get("dato", ""))
             elif tipo == "progreso" and activo("TAREAS"):
                 # aurora-isla progreso "Texto" [porcentaje] / aurora-isla progreso fin ["Texto"]
                 if m.get("fin"):
                     self._progreso = {}
                     self.cambio.emit()
                     if m.get("texto"):
-                        self.avisar(m["texto"], "", "ok", "#22c55e", 3)
+                        self.avisar(m["texto"], "", "ok", "#22c55e", 3, dato=m.get("dato", ""))
                     self._decidir()
                 else:
                     self._progreso = {"activo": True, "texto": m.get("texto", "Trabajando…"),

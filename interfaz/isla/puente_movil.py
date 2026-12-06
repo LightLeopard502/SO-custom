@@ -324,7 +324,9 @@ def arrancar(app, isla, conf, activo):
             antes = self.ultima_llamada.get("nombre", "")
             nombre = nombre or (antes if antes != "Llamada entrante" else "") or "un número oculto"
             self.ultima_llamada = {"t": time.time(), "evento": "perdida", "nombre": nombre}
-            self.aviso(f"Llamada perdida de {nombre}", "En tu móvil", "telefono", "#ff3b30", 6)
+            oculto = nombre == "un número oculto"
+            isla.avisar("Número oculto" if oculto else nombre, "Llamada perdida en tu móvil", "telefono", "#ff3b30", 6,
+                        persona="" if oculto else nombre, app="aurora-movil", cuando="ahora")
 
         def cogida(self):
             """La has cogido (en el móvil o desde la isla): la isla cuenta el tiempo."""
@@ -342,8 +344,7 @@ def arrancar(app, isla, conf, activo):
             if ll.get("movil"):
                 dur = int(time.time() - ll.get("desde", time.time()))
                 isla.poner("llamada", {})
-                isla.avisar("Llamada terminada", f"{ll.get('app', 'Tu móvil')} · {dur // 60}:{dur % 60:02d}",
-                            "telefono", VERDE, 3)
+                isla.avisar("Llamada terminada", "", "telefono", VERDE, 3, dato=f"{dur // 60}:{dur % 60:02d}")
 
         @pyqtSlot(QDBusMessage)
         def llamada(self, msg):
