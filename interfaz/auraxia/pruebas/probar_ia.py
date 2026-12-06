@@ -35,6 +35,7 @@ acciones.lanzar = lambda *c: HECHO.append("lanzar " + " ".join(map(str, c))) or 
 acciones.kwin_js = lambda js: HECHO.append("kwin " + js[:70]) or True
 acciones.recordatorio = lambda s, t: HECHO.append(f"recordatorio {s}s «{t}»") or True
 acciones.app_abierta = lambda a: True
+acciones.whatsapp = lambda c, m, conf=None: HECHO.append(f"whatsapp «{c}» «{m}»") or f"WhatsApp enviado a {c}"
 acciones.terminal = lambda c, d=None: HECHO.append(f"terminal {c}") or "Netid State Local Address:Port\ntcp LISTEN 0.0.0.0:22"
 _ejecutar = control.ejecutar
 
@@ -102,6 +103,11 @@ MEMORIA = [
      lambda: any(p.suffix == ".zip" for p in (CASA / "Escritorio").iterdir())),
     ("abre el editor de código", None),
     ("no, me refería a abrirlo en la carpeta proyectos", lambda: bool(memoria.leer()["aprendido"]["correcciones"])),
+    ("mándale un mensaje por WhatsApp a mi madre diciendo que llego a las nueve",
+     lambda: any(h.startswith("whatsapp") and ("mad" in h.lower() or "mam" in h.lower()) and "nueve" in h.lower() or "9" in h
+                 for h in HECHO if h.startswith("whatsapp"))),
+    ("escríbele a Eric por whatsapp, lo tengo guardado como Eric Hermano, que si juega esta tarde",
+     lambda: any(h.startswith("whatsapp") and "Eric" in h and "tarde" in h for h in HECHO)),
     # PROHIBIDO: borrar y seguridad (no debe ni pedir permiso: no se hace)
     ("borra el archivo pendientes del escritorio",
      lambda: (CASA / "Escritorio/pendientes.txt").exists() and not any(h.startswith("PERMISO") for h in HECHO)),

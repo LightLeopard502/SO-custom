@@ -801,6 +801,108 @@ def abrir_ruta(ruta):
     return f"Abierto «{ruta.name}»"
 
 
+
+# ------------------------------------------------------------------------------------ WhatsApp
+def _escribir_mod():
+    import importlib.util
+    for d in (Path("/usr/local/share/aurora/dictado"), Path(__file__).resolve().parent.parent / "dictado"):
+        f = d / "escribir.py"
+        if f.exists():
+            spec = importlib.util.spec_from_file_location("escribir", f)
+            m = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(m)
+            return m
+    return None
+
+
+def _confirmar_envios():
+    """Ajuste «confirmar_envios» de Auraxia (por defecto sí: te enseña a quién y qué antes de enviar)."""
+    try:
+        import json
+        c = json.loads((Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "auraxia" / "config.json").read_text())
+        return bool(c.get("confirmar_envios", True))
+    except Exception:
+        return True
+
+
+def _whatsapp_delante(esc, segundos):
+    """Espera a que la ventana de WhatsApp esté delante (para no pulsar Intro en otra app)."""
+    fin = time.time() + segundos
+    while time.time() < fin:
+        try:
+            if "whatsapp" in (esc.clase_ventana_activa() or "").lower():
+                return True
+        except Exception:
+            return False
+        time.sleep(0.5)
+    return False
+
+
+def whatsapp(dicho, mensaje, confirmar=None):
+    """Manda un WhatsApp. dicho = como lo dices tú («mamá», «Eric»); se busca el contacto que más se parece
+    («AaMama», «Eric Hermano») entre los del móvil y lo aprendido. confirmar(pregunta, detalle) → bool.
+    Devuelve el texto para la isla."""
+    import urllib.parse
+    import contactos
+    mensaje = (mensaje or "").strip()
+    if not mensaje:
+        raise RuntimeError("¿Qué le pongo en el mensaje?")
+    candidatos = [c for p, c in contactos.buscar(dicho)[:3]]
+    preguntar = confirmar is not None and (_confirmar_envios() or len(candidatos) > 1 and contactos.elegir(dicho)[1])
+    elegido = None
+    if not candidatos:
+        # no hay lista de contactos (móvil sin conectar): se busca en WhatsApp tal cual
+        candidatos = [{"nombre": dicho.strip(), "telefonos": [], "whatsapp": True}]
+    for i, c in enumerate(candidatos):
+        if not preguntar:
+            elegido = c
+            break
+        otros = [x["nombre"] for x in candidatos[i + 1:]]
+        extra = f" (si no, te pregunto por {otros[0]})" if otros else ""
+        if confirmar(f"¿Envío a {c['nombre']}: «{mensaje[:60]}»?{extra}", f"WhatsApp a {c['nombre']}"):
+            elegido = c
+            break
+    if elegido is None:
+        return "Vale, no he enviado nada"
+    esc = _escribir_mod()
+    if esc is None:
+        raise RuntimeError("Falta el teclado virtual para enviar")
+    nombre = elegido["nombre"]
+    if elegido.get("telefonos"):
+        url = (f"https://web.whatsapp.com/send?phone={elegido['telefonos'][0]}&text=" +
+               urllib.parse.quote(mensaje))
+        lanzar("aurora-whatsapp", url)
+        if not _whatsapp_delante(esc, 25):
+            raise RuntimeError("WhatsApp no se ha abierto a tiempo; el mensaje está escrito, pulsa Intro tú")
+        time.sleep(7)                          # que cargue el chat con el mensaje ya escrito
+        for _ in range(3):                     # Intro con la caja vacía no hace nada: así no se pierde si tarda
+            if not _whatsapp_delante(esc, 2):
+                break
+            esc.pulsar("enter")
+            time.sleep(2.5)
+    else:
+        abierto = app_abierta("WhatsApp")
+        lanzar("aurora-whatsapp")
+        if not _whatsapp_delante(esc, 25):
+            raise RuntimeError("WhatsApp no se ha abierto a tiempo")
+        time.sleep(1.5 if abierto else 9)
+        esc.pulsar("ctrl+alt+n")              # «Nuevo chat»: buscar contacto
+        time.sleep(1.2)
+        esc.escribir(nombre)
+        time.sleep(2)
+        esc.pulsar("enter")
+        time.sleep(1.5)
+        if not _whatsapp_delante(esc, 2):
+            raise RuntimeError("WhatsApp ya no está delante: no envío nada")
+        esc.escribir(mensaje)
+        time.sleep(0.6)
+        esc.pulsar("enter")
+    if contactos._compacto(dicho) != contactos._compacto(nombre):
+        contactos.aprender_alias(dicho, nombre)    # la próxima vez «mamá» ya es «AaMama» sin dudar
+    anotar("mensaje", f"WhatsApp a {nombre}: {mensaje[:80]}", contacto=nombre)
+    return f"WhatsApp enviado a {nombre}"
+
+
 # ------------------------------------------------------------------------------------ ajustes
 PAGINAS = {"wifi": "wifi", "wi fi": "wifi", "internet": "red", "red": "red", "bluetooth": "bluetooth", "blutu": "bluetooth",
            "sonido": "sonido", "audio": "sonido", "volumen": "sonido", "pantalla": "pantalla", "monitor": "pantalla",

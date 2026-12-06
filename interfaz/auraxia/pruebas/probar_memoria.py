@@ -145,5 +145,67 @@ ok("sabe el último archivo creado", "ÚLTIMO ARCHIVO" in ctx and "Carta.docx" i
 ok("conversación reciente para la IA", any("quevedo" in m["content"] for m in memoria.conversacion()))
 ok("la memoria es solo del usuario (permisos 600)", oct(memoria.ruta_memoria().stat().st_mode)[-3:] == "600")
 
+print("\n— WhatsApp a contactos aproximados —")
+import contactos  # noqa: E402
+import json as _json  # noqa: E402
+import time as _time  # noqa: E402
+LISTA = [{"nombre": n, "telefonos": [f"3460000000{i}"], "whatsapp": True} for i, n in enumerate(
+    ["AaMama", "Eric Hermano", "Eric Clase", "Papá 💙", "Lucía Martínez", "Abuela Carmen", "Mario Trabajo", "Tío Paco"])]
+contactos.CACHE.parent.mkdir(parents=True, exist_ok=True)
+contactos.CACHE.write_text(_json.dumps({"t": _time.time(), "contactos": LISTA}))
+for dicho, esperado in {"mamá": "AaMama", "mama": "AaMama", "madre": "AaMama", "eric hermano": "Eric Hermano",
+                        "mi hermano": "Eric Hermano", "papá": "Papá 💙", "lucia": "Lucía Martínez", "abuela": "Abuela Carmen",
+                        "mario": "Mario Trabajo", "paco": "Tío Paco"}.items():
+    r = contactos.buscar(dicho)
+    ok(f"«{dicho}» → {esperado}", r and r[0][1]["nombre"] == esperado, r[:2] and [(round(p), c["nombre"]) for p, c in r[:2]])
+
+
+class EscFalso:
+    def clase_ventana_activa(self):
+        return "chrome-web.whatsapp.com__-default"
+
+    def pulsar(self, t):
+        HECHO.append("tecla " + t)
+        return True
+
+    def escribir(self, t):
+        HECHO.append("escribe " + t)
+        return True
+
+
+acciones._escribir_mod = lambda: EscFalso()
+acciones.time.sleep = lambda s: None
+PREGUNTAS = []
+
+
+def orden_wa(frase, respuestas):
+    HECHO.clear()
+    PREGUNTAS.clear()
+    cola = list(respuestas)
+    sal = {}
+
+    def permiso(pregunta, boton, detalle):
+        PREGUNTAS.append(pregunta)
+        return cola.pop(0) if cola else False
+    ordenes.hacer(frase, lambda e: sal.update(e), permiso)
+    return sal.get("texto", "")
+
+
+r = orden_wa("Envía un mensaje en WhatsApp a Eric (Yo lo tengo como Eric Hermano) que ponga Hola buenas tardes", [True])
+ok("«…a Eric (lo tengo como Eric Hermano) que ponga Hola buenas tardes»",
+   any("phone=34600000001&" in h and "Hola%20buenas%20tardes" in h for h in HECHO) and "tecla enter" in HECHO and "Eric Hermano" in r,
+   f"{r} {HECHO} {PREGUNTAS}")
+r = orden_wa("manda un mensaje a Eric que ponga ya voy", [True])
+ok("luego solo «Eric» ya es Eric Hermano (aprendido)", "Eric Hermano" in PREGUNTAS[0] if PREGUNTAS else False, str(PREGUNTAS))
+r = orden_wa("manda un whatsapp a mamá que llego tarde", [True])
+ok("«mamá» → AaMama, con el mensaje", any("phone=34600000000&" in h and "Llego%20tarde" in h for h in HECHO), f"{r} {HECHO}")
+r = orden_wa("dile a mario por whatsapp que mañana no voy", [False])
+ok("si dices que no, no envía nada", not any(h.startswith("tecla enter") for h in HECHO) and "no he enviado" in r.lower(), r)
+r = orden_wa("escríbele un wasap a la abuela: feliz cumpleaños", [True])
+ok("«a la abuela: feliz cumpleaños»", any("phone=34600000005&" in h and "Feliz%20cumplea" in h for h in HECHO), f"{r} {HECHO}")
+r = orden_wa("manda un mensaje a Pepe que hola", [True])
+ok("contacto que no existe → busca en WhatsApp por el nombre",
+   "escribe Pepe" in HECHO and "escribe Hola" in HECHO, f"{r} {HECHO}")
+
 print(f"\nRESULTADO MEMORIA: {bien}/{total}")
 sys.exit(0 if bien == total else 1)

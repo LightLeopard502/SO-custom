@@ -85,6 +85,8 @@ Ejemplos:
 - «ábrelo» / «muévelo a documentos» / «cámbiale el nombre a y» → abrir / mover con la ruta del último archivo de la memoria
 - «¿qué pone en notas.txt?» → leer_archivo(ruta="notas.txt") y respóndele lo que pone
 - «haz una copia del presupuesto en el escritorio» → copiar(ruta="presupuesto", carpeta_destino="Escritorio")
+- «manda un whatsapp a mamá que llego en 10 minutos» → whatsapp(contacto="mamá", mensaje="Llego en 10 minutos")
+- «escríbele a Eric por WhatsApp (lo tengo como Eric Hermano) hola» → whatsapp(contacto="Eric", guardado_como="Eric Hermano", mensaje="Hola")
 - «recuerda que mi cliente principal es Ana Ruiz» → recordar_dato(dato="Su cliente principal es Ana Ruiz")
 - «borra la carpeta clientes» / «cambia mi contraseña» → no uses herramientas: «Eso no lo hago yo por seguridad: hazlo tú.»
 - «avísame en 20 minutos de sacar la pizza» → recordatorio(minutos=20, texto="Sacar la pizza")
@@ -105,6 +107,13 @@ Datos útiles del sistema:
 Hoy es {fecha}."""
 
 HERRAMIENTAS = [
+    {"type": "function", "function": {
+        "name": "whatsapp",
+        "description": "Envía un mensaje de WhatsApp a un contacto. El contacto como lo dice el usuario («mamá», «Eric», «mi hermano»): se busca solo el que más se parece en sus contactos («AaMama», «Eric Hermano»). Si dice cómo lo tiene guardado, pásalo en guardado_como.",
+        "parameters": {"type": "object", "properties": {
+            "contacto": {"type": "string"}, "mensaje": {"type": "string"},
+            "guardado_como": {"type": "string", "description": "Opcional: nombre exacto con el que lo tiene guardado"}},
+            "required": ["contacto", "mensaje"]}}},
     {"type": "function", "function": {
         "name": "escribir_en_archivo",
         "description": "Escribe texto DENTRO de un archivo que ya existe (txt, md, código, Word .docx, Excel .xlsx: cada línea una fila, columnas separadas por comas). Por defecto lo añade al final; modo='reemplazar' cambia todo el contenido (se guarda copia).",
@@ -853,6 +862,17 @@ class Agente:
             ok, pagina = acciones.abrir_ajustes(args.get("pagina") or "")
             self.avisar({"tipo": "paso", "id": n, "texto": "Ajustes abiertos", "detalle": pagina, "estado": "hecho"})
             return f"Ajustes abiertos{' en ' + pagina if pagina else ''}."
+        if nombre == "whatsapp":
+            contacto = (args.get("contacto") or "").strip()
+            if args.get("guardado_como"):
+                import contactos
+                contactos.aprender_alias(contacto, args["guardado_como"])
+            self.avisar({"tipo": "paso", "id": n, "texto": f"WhatsApp a {contacto}", "detalle": (args.get("mensaje") or "")[:60],
+                         "estado": "marcha"})
+            r = acciones.whatsapp(contacto, args.get("mensaje") or "",
+                                  lambda pregunta, detalle: self._pedir_permiso(n, pregunta, "", detalle))
+            self.avisar({"tipo": "paso", "id": n, "texto": r, "detalle": "", "estado": "hecho" if "enviado" in r else "no"})
+            return r
         if nombre == "escribir_en_archivo":
             texto = args.get("texto") or ""
             self.avisar({"tipo": "paso", "id": n, "texto": "Escribiendo en el archivo", "detalle": texto[:60], "estado": "marcha"})

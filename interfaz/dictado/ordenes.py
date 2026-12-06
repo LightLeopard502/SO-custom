@@ -606,11 +606,57 @@ def dividir_cadena(texto):
     return juntas if len(juntas) >= 2 else None
 
 
+# --------------------------------------------------------------------------- WhatsApp
+_PERMISO = [None]          # pedir_permiso de la orden en marcha (para «¿Envío a AaMama: …?»)
+_WA = re.compile(
+    r"^\s*(?:oye\s+)?(?:envia|enviale|enviame|manda|mandale|mandame|escribe|escribele|pon|ponle|dile|dejale)\s+"
+    r"(?:un\s+|una\s+)?(?:mensaje|mensajito|whatsapp|wasap|guasap|wassap|whatsap|wsp|nota)?\s*"
+    r"(?:(?:de|por|al|en)\s+(?:whatsapp|wasap|guasap|wassap|whatsap)\s+)?"
+    r"(?:a|al|a la|para)\s+(.+?)\s*"
+    r"(?:\(?\s*(?:que\s+)?(?:yo\s+)?(?:lo|la|le)\s+tengo(?:\s+guardad[oa])?(?:\s+como|\s+de nombre)\s+(.+?)\s*\)?\s*)?"
+    r"(?:(?:por|en|de)\s+(?:whatsapp|wasap|guasap|wassap|whatsap)\s*)?"
+    r"(?:que ponga|que diga|que le diga|que pone|diciendole|diciendo|con el texto|y dile|y ponle|que|:)\s*:?\s*(.+)$", re.S)
+
+
+def frase_whatsapp(texto):
+    """«Envía un mensaje en WhatsApp a Eric (lo tengo como Eric Hermano) que ponga Hola» → (contacto, guardado, mensaje)"""
+    texto = unicodedata.normalize("NFC", texto).strip()
+    al = _alineado(texto)
+    al = "".join(":" if texto[i] == ":" else c for i, c in enumerate(al))
+    m = _WA.match(al)
+    if not m:
+        return None
+    if not re.search(r"\b(mensaje|mensajito|whatsapp|wasap|guasap|wassap|whatsap|wsp)\b", al) and not al.lstrip().startswith(("dile", "dejale")):
+        return None
+    contacto = texto[m.start(1):m.end(1)].strip(" ,.")
+    guardado = texto[m.start(2):m.end(2)].strip(" ,.()") if m.group(2) else ""
+    mensaje = texto[m.start(3):m.end(3)].strip().strip("«»\"“”")
+    mensaje = re.sub(r"^(?:que|:)\s+", "", mensaje, flags=re.I) if re.match(r"(?i)diciendo|diciendole", al[m.end(1):].strip()) else mensaje
+    if not contacto or not mensaje or len(contacto.split()) > 5:
+        return None
+    return contacto, guardado, mensaje[:1].upper() + mensaje[1:]
+
+
+def _whatsapp(contacto, guardado, mensaje):
+    ac = _acciones()
+    if guardado:                              # «lo tengo como Eric Hermano»: aprendido para siempre
+        import contactos
+        contactos.aprender_alias(contacto, guardado)
+    perm = _PERMISO[0]
+    confirmar = (lambda pregunta, detalle: perm(pregunta, "Enviar", detalle)) if perm else None
+    return ac.whatsapp(contacto, mensaje, confirmar)
+
+
 def interpretar(texto):
     """Reglas rápidas (sin IA). Devuelve una Accion o None si hay que preguntarle a la IA."""
     t = normal(texto)
     if not t:
         return None
+
+    # --- WhatsApp («manda un whatsapp a mamá que llego tarde»)
+    w = frase_whatsapp(texto)
+    if w:
+        return Accion("", lambda: _whatsapp(*w), "whatsapp")
 
     # --- lo de antes («en el archivo que acabas de crear escribe…», «ábrelo», «muévelo a…»)
     try:
@@ -964,13 +1010,17 @@ def hacer(texto, avisar, pedir_permiso, parar=None):
             except Exception:
                 pass
         avisar(e)
-    _hacer(texto, contar, pedir_permiso, parar)
+    _PERMISO[0] = pedir_permiso
+    try:
+        _hacer(texto, contar, pedir_permiso, parar)
+    finally:
+        _PERMISO[0] = None
 
 
 def _hacer(texto, avisar, pedir_permiso, parar=None):
     # «crea un archivo x y luego escribe en él hola» / «…y ábrelo»: por partes, con la memoria entre medias
     try:
-        cadena = dividir_cadena(texto)
+        cadena = None if frase_whatsapp(texto) else dividir_cadena(texto)
     except Exception:
         cadena = None
     if cadena:
