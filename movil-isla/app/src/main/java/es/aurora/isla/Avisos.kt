@@ -172,6 +172,8 @@ class Avisos : NotificationListenerService() {
                     enPausa -> 0L
                     propia?.finMs != null && !crono -> propia.finMs
                     propia?.inicioMs != null && crono -> propia.inicioMs
+                    // al reanudar, el Reloj pone «when» = ahora: seguimos desde lo que llevaba, no desde cero
+                    crono && antes != null && antes.cronometro -> if (antes.enPausa) ahora - antes.restanteMs else antes.terminaEn
                     crono -> if (n.`when` in 1..ahora) n.`when` else ahora - leido
                     // cuenta atrás: «when» solo vale si el Reloj dice que es el final; si no, el tiempo del texto
                     ex.getBoolean("android.chronometerCountDown", false) && n.`when` > ahora -> n.`when`
