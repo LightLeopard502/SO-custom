@@ -131,3 +131,9 @@ Para añadir algo nuevo en el futuro basta con crear otro archivo en `modulos/` 
 1. Probar la interfaz Aurora en VirtualBox y pulir lo que no convenza.
 2. Probarlo en el PC real (RTX 4060).
 3. Convertirlo en una ISO instalable.
+
+## Licencia
+
+El código de este proyecto (scripts, interfaz Aurora y Auraxia) se publica con la [licencia MIT](LICENSE): cualquiera puede usarlo, copiarlo y modificarlo, siempre que mantenga el aviso de autoría.
+
+Los programas y recursos de terceros que el instalador descarga o usa (Kubuntu, KDE Plasma, controladores de NVIDIA, Ollama y sus modelos, Wine, las fuentes Sora, Inter y JetBrains Mono, Spotify, Chrome, etc.) **no** están cubiertos por esta licencia: cada uno mantiene la suya.
