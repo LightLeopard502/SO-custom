@@ -134,6 +134,10 @@ Para añadir algo nuevo en el futuro basta con crear otro archivo en `modulos/` 
 
 ## Licencia
 
-El código de este proyecto (scripts, interfaz Aurora y Auraxia) se publica con la [licencia MIT](LICENSE): cualquiera puede usarlo, copiarlo y modificarlo, siempre que mantenga el aviso de autoría.
+Copyright © 2026 Jose Miguel (LightLeopard502).
+
+El código de este proyecto (scripts, interfaz Aurora y Auraxia) se publica con la [licencia GPL-3.0](LICENSE). Cualquiera puede usarlo, estudiarlo y modificarlo, pero si reparte una versión (modificada o no) tiene que publicar también su código con la misma licencia y mantener el aviso de autoría. Nadie puede convertirlo en un programa cerrado.
 
 Los programas y recursos de terceros que el instalador descarga o usa (Kubuntu, KDE Plasma, controladores de NVIDIA, Ollama y sus modelos, Wine, las fuentes Sora, Inter y JetBrains Mono, Spotify, Chrome, etc.) **no** están cubiertos por esta licencia: cada uno mantiene la suya.
+
+Los nombres y logotipos «Aurora» y «Auraxia» no se ceden con esta licencia.
