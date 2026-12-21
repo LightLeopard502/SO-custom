@@ -1,0 +1,41 @@
+name: APK de la isla del móvil
+
+on:
+  push:
+    paths:
+      - 'movil-isla/**'
+      - '.github/workflows/movil-isla-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Compilar el APK
+        working-directory: movil-isla
+        run: gradle assembleDebug --no-daemon --stacktrace
+      - name: Renombrar
+        run: cp movil-isla/app/build/outputs/apk/debug/app-debug.apk "Isla-${{ github.run_number }}.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: isla-apk
+          path: Isla-*.apk
+      - name: Publicar en «Isla para el móvil (pruebas)»
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view isla-movil-pruebas >/dev/null 2>&1 || gh release create isla-movil-pruebas --prerelease --title "Isla para el móvil (pruebas)" --notes "APK de pruebas de la isla para el móvil. Se actualiza solo con cada cambio." --target "${{ github.sha }}"
+          for a in $(gh release view isla-movil-pruebas --json assets --jq '.assets[].name'); do gh release delete-asset isla-movil-pruebas "$a" -y; done
+          cp "Isla-${{ github.run_number }}.apk" Isla.apk
+          gh release upload isla-movil-pruebas Isla.apk "Isla-${{ github.run_number }}.apk" --clobber

@@ -1,0 +1,9 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- pastilla negra con borde fino y el punto de la cámara -->
+    <path android:fillColor="#000000" android:strokeColor="#3A3A3E" android:strokeWidth="1.2"
+        android:pathData="M34,46h40a8,8 0,0 1,0 16h-40a8,8 0,0 1,0 -16z"/>
+    <path android:fillColor="#2A2D38" android:pathData="M54,54m-3.2,0a3.2,3.2 0,1 1,6.4 0a3.2,3.2 0,1 1,-6.4 0"/>
+    <path android:fillColor="#FFB057" android:pathData="M39,51.5h2v5h-2z"/>
+    <path android:fillColor="#FF5F7E" android:pathData="M42.5,50h2v8h-2z"/>
+    <path android:fillColor="#A26BFF" android:pathData="M46,52h2v4h-2z"/>
+</vector>
