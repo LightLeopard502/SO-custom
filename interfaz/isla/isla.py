@@ -287,7 +287,7 @@ def main_isla():
             self._llamada = {}            # llamada de WhatsApp en curso
             self._foco = {}               # temporizador Foco
             self._grabacion = {}          # grabando la pantalla con aurora-captura: {activa, desde}
-            self._privacidad = {"micro": False, "camara": False, "pantalla": False}
+            self._privacidad = {"micro": False, "camara": False, "pantalla": False, "apps": []}
             self._entorno = {}            # clima y hora de otras ciudades
             self._dictado = {}            # dictado por voz (aurora-dictado): escuchando / escribiendo
             self._control = {}            # Auraxia usando el PC (modo «Control del PC»)
@@ -646,6 +646,12 @@ def main_isla():
                 self._confirmar = {}
                 self.cambio.emit()
                 self._decidir()
+                return
+            if que.startswith("cortar:") and "permiso" in self.manejadores:
+                self.manejadores["permiso"]({"quitar": que[7:]})
+                return
+            if que == "ver-permisos":
+                subprocess.Popen(["aurora-ajustes", "privacidad"], **nulo)
                 return
             if que == "parar-grabacion":
                 subprocess.Popen(["aurora-captura", "parar"], **nulo)

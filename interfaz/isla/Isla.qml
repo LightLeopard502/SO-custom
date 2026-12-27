@@ -40,8 +40,12 @@ Item {
                                   : (isla.estado === "progreso" && abierta) ? "progresoGrande"
                                   // imagen que se está creando: grande si se pidió por voz o con el ratón encima
                                   : (isla.estado === "imagen" && (abierta || isla.imagen.grande)) ? "imagenGrande"
+                                  : (isla.estado === "reposo" && verPrivacidad && usoPrivado) ? "privacidad"
                                   : (isla.estado === "reposo" && encima && isla.mostrarEnReposo) ? "reposoEncima"
                                   : isla.estado
+    // quién está usando el micro, la cámara o la pantalla: al entrar con el ratón por la mitad del icono
+    property bool verPrivacidad: false
+    readonly property var usoPrivado: (isla.privacidad.apps || [])[0]
     // el contenido nuevo aparece cuando la pastilla ya ha empezado a cambiar de forma
     // Auraxia (órdenes por voz, pensando, usando el PC...) conserva sus animaciones de siempre;
     // el estilo nuevo de entrada (desenfoque, muelle sin rebote) es solo para los avisos
@@ -52,10 +56,11 @@ Item {
 
     onEncimaChanged: {
         if (encima) { cierre.stop(); cierreMenu.stop()
+                      if (!verPrivacidad) verPrivacidad = !!usoPrivado && zonaRaton.point.position.x > pastilla.width / 2
                       if (["musica", "descarga", "progreso", "imagen"].indexOf(isla.estado) >= 0 && !menuAbierto) abierta = true }
         else { cierre.restart(); if (menuAbierto) cierreMenu.restart() }   // sin el ratón, el menú se cierra solo
     }
-    Timer { id: cierre; interval: 450; onTriggered: raiz.abierta = false }
+    Timer { id: cierre; interval: 450; onTriggered: { raiz.abierta = false; raiz.verPrivacidad = false } }
 
     // Muesca colgada del borde de arriba (como la de un portátil): arriba recta y pegada a la
     // pantalla, abajo redondeada. Pequeña (30 px) asoma un poco bajo la barra; al abrirse cuelga
@@ -83,6 +88,7 @@ Item {
         "progreso":      [350, 32, 16],
         "foco":          [240, 32, 16],
         "grabando":      [194, 36, 18],
+        "privacidad":    [370, 74, 28],
         "dictado":       [312, 32, 16],
         "dictadoHecho":  [260, 32, 16],
         "control":       [400, 30, 15],
@@ -108,7 +114,7 @@ Item {
     readonly property real pctProgreso: isla.progreso.porcentaje >= 0 ? isla.progreso.porcentaje : -1
     // con el ratón encima en reposo: Auraxia + tiempo y hora de otras ciudades (si están)
     readonly property bool hayEntorno: !!(isla.entorno.temp || (isla.entorno.ciudades && isla.entorno.ciudades.length))
-    // puntitos de privacidad (micro, cámara, pantalla), como en el Mac
+    // iconos de privacidad (micro, cámara, pantalla)
     // + puntito cian: «Oye Auraxia» está atenta a su nombre (el micro se escucha solo en el PC)
     readonly property int nPuntos: (isla.privacidad.micro ? 1 : 0) + (isla.privacidad.camara ? 1 : 0) + (isla.privacidad.pantalla ? 1 : 0)
                                    + (isla.oyente.estado === "activo" ? 1 : 0)
@@ -123,7 +129,7 @@ Item {
                            : vista === "menu" ? [300, 22 + opciones.length * 32, 22]
                            : vista === "reposoEncima" && hayEntorno ? [420, 70, 26]
                            : vista === "reposo" && soloOyente ? [menuTapa ? 56 : 76, 32, 16]
-                           : vista === "reposo" && nPuntos ? [(menuTapa ? 56 : 112) + nPuntos * 12, 32, 16]
+                           : vista === "reposo" && nPuntos ? [(menuTapa ? 60 : 138) + nPuntos * 21, 32, 16]
                            : vista === "reposo" && menuTapa ? [64, 32, 16]
                            // órdenes por voz: el ancho se ajusta a lo que dice
                            : vista === "orden" && isla.orden.estado === "pensando"
@@ -407,6 +413,7 @@ Item {
             id: toqueIsla
             onTapped: {
                 if (vista === "menu") return
+                if (vista === "privacidad") { raiz.verPrivacidad = false; isla.accion("ver-permisos"); return }
                 if (vista === "reposo" || vista === "reposoEncima") isla.accion("abrir-auraxia")
                 else if (vista === "descargaLista") isla.accion("abrir-descarga")
                 else if (vista === "iaLista" || vista === "iaListaBotones" || vista === "ia") isla.accion("abrir-auraxia")
@@ -547,6 +554,8 @@ Item {
                     "escribir": "M4 20 L5 15.5 L15.5 5 L19 8.5 L8.5 19 Z M13.5 7 L17 10.5",
                     "reloj":   "M20.5 12 A8.5 8.5 0 1 1 3.5 12 A8.5 8.5 0 1 1 20.5 12 Z M12 7 V12 L15 14",
                     "micro":   "M9 6.5 A3 3 0 0 1 15 6.5 V11.5 A3 3 0 0 1 9 11.5 Z M5.5 11 A6.5 6.5 0 0 0 18.5 11 M12 17.5 V20.5",
+                    "video":   "M4.5 6.5 H13.5 A2 2 0 0 1 15.5 8.5 V15.5 A2 2 0 0 1 13.5 17.5 H4.5 A2 2 0 0 1 2.5 15.5 V8.5 A2 2 0 0 1 4.5 6.5 Z M15.5 10.8 L21.5 7.5 V16.5 L15.5 13.2",
+                    "pantalla": "M4.5 4.5 H19.5 A2 2 0 0 1 21.5 6.5 V14.5 A2 2 0 0 1 19.500 16.500 H4.5 A2 2 0 0 1 2.5 14.5 V6.5 A2 2 0 0 1 4.5 4.5 Z M8.5 20 H15.5 M12 16.5 V20",
                     "mudo":    "M4 9.5 h3.5 L12 6 v12 L7.5 14.5 H4 Z M16 9.5 L21 14.5 M21 9.5 L16 14.5",
                     "luna":    "M19.5 14.5 A8 8 0 1 1 9.5 4.5 A6.5 6.5 0 0 0 19.5 14.5 Z",
                     "tema":    "M12 3.5 A8.5 8.5 0 1 0 12 20.5 Z M12 3.5 A8.5 8.5 0 1 1 12 20.5",
@@ -570,31 +579,64 @@ Item {
         }
 
         // reposo: la mariposa de Auraxia, discreta
-        // puntitos de privacidad: naranja = micro, verde = cámara, rojo = grabando la pantalla
+        // privacidad: micro en naranja, cámara en verde, pantalla en rojo (y el puntito cian de «Oye Auraxia»)
         component Puntos: Row {
-            spacing: 4
+            spacing: 6
             Repeater {
-                model: [isla.oyente.estado === "activo" ? "#3FE0FF" : "",
-                        isla.privacidad.micro ? "#ff9f0a" : "", isla.privacidad.camara ? "#30d158" : "",
-                        isla.privacidad.pantalla ? "#ff453a" : ""].filter(c => c !== "")
-                Rectangle { width: 6; height: 6; radius: 3; color: modelData
-                    // el cian (atenta a «Auraxia») se queda quieto; los de privacidad laten
-                    SequentialAnimation on opacity { loops: Animation.Infinite; running: modelData !== "#3FE0FF"
-                        NumberAnimation { to: 0.55; duration: 1100; easing.type: Easing.InOutSine }
-                        NumberAnimation { to: 1; duration: 1100; easing.type: Easing.InOutSine } } }
+                model: [isla.oyente.estado === "activo" ? "oyente" : "",
+                        isla.privacidad.micro ? "micro" : "", isla.privacidad.camara ? "video" : "",
+                        isla.privacidad.pantalla ? "pantalla" : ""].filter(c => c !== "")
+                Item { width: modelData === "oyente" ? 6 : 15; height: 15
+                    Rectangle { visible: modelData === "oyente"; anchors.centerIn: parent; width: 6; height: 6; radius: 3; color: "#3FE0FF" }
+                    Icono { visible: modelData !== "oyente"; que: modelData === "oyente" ? "" : modelData; lado: 15; grosor: 1.6
+                        tinta: ({ "micro": "#ff9f0a", "video": "#30d158", "pantalla": "#ff453a" })[modelData] || "white" }
+                }
             }
         }
 
         Capa { nombre: "reposo"
             Image {
                 anchors.centerIn: parent
-                anchors.horizontalCenterOffset: raiz.soloOyente ? -7 : (raiz.nPuntos ? -raiz.nPuntos * 5 : 0)
+                anchors.horizontalCenterOffset: raiz.soloOyente ? -7 : (raiz.nPuntos && raiz.menuTapa ? -raiz.nPuntos * 9 : 0)
                 source: raiz.mariposa; width: 15; height: 15; sourceSize: Qt.size(60, 60); smooth: true; mipmap: true
                 opacity: 0.9
             }
             // solo «Oye Auraxia»: el puntito cian pegado a la mariposa; con los de privacidad, a la derecha
-            Puntos { anchors.right: parent.right; anchors.rightMargin: raiz.soloOyente ? parent.width / 2 - 19 : 16
+            Puntos { id: puntosReposo; anchors.right: parent.right; anchors.rightMargin: raiz.soloOyente ? parent.width / 2 - 19 : 16
                 anchors.verticalCenter: parent.verticalCenter }
+        }
+        // quién lo está usando, y el botón para quitárselo
+        Capa { nombre: "privacidad"
+            Item {
+                id: tarjetaPriv
+                // al cerrarse, sigue enseñando lo último
+                property var uso: ({})
+                readonly property var ahora: raiz.usoPrivado
+                onAhoraChanged: if (ahora) uso = ahora
+                anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; anchors.topMargin: 4
+                Image { id: icoPriv; width: 40; height: 40; anchors.verticalCenter: parent.verticalCenter; smooth: true; mipmap: true
+                    source: tarjetaPriv.uso.icono ? "image://icono/" + tarjetaPriv.uso.icono : ""; sourceSize: Qt.size(128, 128) }
+                Losa { visible: icoPriv.status !== Image.Ready; anchors.verticalCenter: parent.verticalCenter
+                    icono: ({ "micro": "micro", "camara": "video", "pantalla": "pantalla" })[tarjetaPriv.uso.que] || "" }
+                Column {
+                    x: 53; width: parent.width - x - (cortar.visible ? cortar.width + 12 : 0); anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                    Texto { width: parent.width; text: tarjetaPriv.uso.nombre || ""; font.pixelSize: 14; font.weight: Font.DemiBold }
+                    Texto { width: parent.width; color: raiz.gris1
+                        text: ({ "micro": "Está usando el micrófono", "camara": "Está usando la cámara", "pantalla": "Está viendo la pantalla" })[tarjetaPriv.uso.que] || "" }
+                }
+                Forma {
+                    id: cortar
+                    visible: !!tarjetaPriv.uso.sePuede
+                    width: cortarT.implicitWidth + 30; height: 32; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                    relleno: hoverCortar.hovered ? "#45454d" : "#2b2b31"
+                    scale: pulsaCortar.pressed ? 0.95 : 1
+                    Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                    Texto { id: cortarT; anchors.centerIn: parent; text: "Cortar"; font.weight: Font.DemiBold }
+                    HoverHandler { id: hoverCortar }
+                    TapHandler { id: pulsaCortar; gesturePolicy: TapHandler.WithinBounds
+                        onTapped: isla.accion("cortar:" + tarjetaPriv.uso.que + ":" + tarjetaPriv.uso.id) }
+                }
+            }
         }
         // reposo con el ratón encima: acceso rápido a Auraxia (+ tiempo y hora de otras ciudades)
         Capa { nombre: "reposoEncima"

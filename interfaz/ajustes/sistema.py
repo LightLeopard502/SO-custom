@@ -12,6 +12,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -775,13 +776,25 @@ def energia_tiempo(que, minutos):
     return err
 
 
+def _permisos():
+    if str(DIR.parent / "permisos") not in sys.path:
+        sys.path.insert(0, str(DIR.parent / "permisos"))
+    import permisos
+    return permisos
+
+
+def marca_permisos():
+    p = _permisos()
+    return [f.stat().st_mtime_ns if f.exists() else 0 for f in (p.CONF, p.AHORA)]
+
+
 def privacidad():
     try:
         minutos = int(kleer("kscreenlockerrc", ["Daemon"], "Timeout", "5"))
     except ValueError:
         minutos = 5
     return {"bloqueo": kleer("kscreenlockerrc", ["Daemon"], "Autolock", "true") != "false",
-            "minutos": minutos,
+            "minutos": minutos, "permisos": _permisos().resumen(),
             "alDespertar": kleer("kscreenlockerrc", ["Daemon"], "LockOnResume", "true") != "false",
             "recientes": kleer("kactivitymanagerdrc", ["Plugins"], "org.kde.ActivityManager.ResourceScoringEnabled", "true") != "false"}
 
@@ -1027,6 +1040,7 @@ def hacer(accion, args):
         "bloqueo": lambda: kescribir("kscreenlockerrc", ["Daemon"], "Autolock", "true" if a[0] else "false", "bool"),
         "bloqueo-minutos": lambda: kescribir("kscreenlockerrc", ["Daemon"], "Timeout", str(int(a[0]))),
         "bloqueo-despertar": lambda: kescribir("kscreenlockerrc", ["Daemon"], "LockOnResume", "true" if a[0] else "false", "bool"),
+        "permiso": lambda: _permisos().poner(a[0], a[1], bool(a[2])),
         "borrar-recientes": borrar_recientes,
         "hora-auto": lambda: corre("timedatectl", "set-ntp", "true" if a[0] else "false", t=60),
         "zona": lambda: corre("timedatectl", "set-timezone", a[0], t=60),

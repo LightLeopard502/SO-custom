@@ -5,6 +5,7 @@ import ".."
 Pagina {
     id: p
     pagina: "privacidad"
+    Permisos { datos: p.d.permisos || ({}); onCambiar: (que, app, si) => aj.hacer("permiso", [que, app, si]) }
     Grupo {
         titulo: "Bloqueo de pantalla"
         Fila {
@@ -25,8 +26,7 @@ Pagina {
         }
     }
     Grupo {
-        titulo: "Privacidad"
-        nota: "La isla enseña un puntito cuando una app usa el micrófono, la cámara o graba la pantalla."
+        titulo: "Tus datos"
         Fila {
             titulo: "Archivos recientes"
             subtitulo: "Lo que has abierto últimamente (sale en el buscador y en las apps)"

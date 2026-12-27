@@ -42,7 +42,7 @@ Window {
             { id: "impresoras", titulo: "Impresoras", color: "#8E8EA0", claves: "imprimir impresora escaner" }
         ], [
             { id: "energia", titulo: "Energía", color: "#34C759", claves: "energia bateria suspender apagar pantalla rendimiento ahorro" },
-            { id: "privacidad", titulo: "Privacidad y seguridad", color: "#2E8BFF", claves: "bloqueo contraseña privacidad seguridad recientes" },
+            { id: "privacidad", titulo: "Privacidad y seguridad", color: "#2E8BFF", claves: "permisos apps microfono camara grabar pantalla documentos bloqueo contraseña privacidad seguridad recientes" },
             { id: "usuarios", titulo: "Usuarios", color: "#2E8BFF", claves: "usuario cuenta contraseña foto" },
             { id: "hora", titulo: "Fecha y hora", color: "#8E8EA0", claves: "hora fecha zona horaria reloj" },
             { id: "actualizaciones", titulo: "Actualizaciones", color: "#8E8EA0", claves: "actualizar actualizacion aurora sistema apt flatpak" },

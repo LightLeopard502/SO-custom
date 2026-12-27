@@ -83,6 +83,21 @@ def main():
             self._cache[clave] = img
             return img, img.size()
 
+    class Apps(QQuickImageProvider):
+        """image://app/ICONO -> el icono de una app, del tema."""
+        def __init__(self):
+            super().__init__(QQuickImageProvider.ImageType.Pixmap)
+
+        def requestPixmap(self, ident, tam, *_):
+            from urllib.parse import unquote
+            lado = max(tam.width(), 64)
+            nombre = unquote(ident)
+            icono = QIcon(nombre) if nombre.startswith("/") else QIcon.fromTheme(nombre)
+            if icono.isNull() or not icono.availableSizes() and icono.pixmap(lado, lado).isNull():
+                icono = QIcon.fromTheme("application-x-executable")
+            pm = icono.pixmap(QSize(lado, lado), 1.0)
+            return pm, pm.size()
+
     class Svg(QQuickImageProvider):
         """image://svg/<svg codificado> -> ese dibujo vectorial al tamaño exacto (formas con degradado)."""
         def __init__(self):
@@ -132,6 +147,9 @@ def main():
             self._reloj.start()
             self._tema = QTimer(self, interval=1500, timeout=self._mirar_tema)
             self._tema.start()
+            self._marca_permisos = None
+            self._permisos = QTimer(self, interval=600, timeout=self._mirar_permisos)
+            self._permisos.start()
 
         # --- datos -------------------------------------------------------------------
         def _leer_en_hilo(self, pagina, extra=None):
@@ -159,6 +177,15 @@ def main():
             # la página abierta se mantiene al día (volumen cambiado con las teclas, Wi-Fi nuevo...)
             if self._pagina and self._pagina not in ("actualizaciones", "general", "teclado") and not self._ocupado:
                 self._leer_en_hilo(self._pagina)
+
+        def _mirar_permisos(self):
+            # una app acaba de empezar a usar el micro, o se lo has cortado desde la isla: se ve al momento
+            if self._pagina != "privacidad":
+                return
+            marca = sistema.marca_permisos()
+            if marca != self._marca_permisos:
+                self._marca_permisos = marca
+                self._leer_en_hilo("privacidad")
 
         def _mirar_tema(self):
             o = tema_oscuro()
@@ -245,6 +272,7 @@ def main():
     motor = QQmlApplicationEngine()
     motor.addImageProvider("icono", Iconos())
     motor.addImageProvider("svg", Svg())
+    motor.addImageProvider("app", Apps())
     for comun in (Path("/usr/local/share/aurora/comun"), DIR.parent / "comun"):
         if (comun / "Aurora" / "qmldir").is_file():
             motor.addImportPath(str(comun))

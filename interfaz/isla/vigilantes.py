@@ -2,8 +2,8 @@
 
   WHATSAPP      mensajes nuevos de WhatsApp (nombre y texto) con botón «Abrir»
   LLAMADAS      llamada de WhatsApp en curso: tiempo y botón para volver
-  PRIVACIDAD    puntitos en la isla si una app usa el micro (naranja), la cámara (verde)
-                o está grabando la pantalla (rojo), como en el Mac
+  PRIVACIDAD    iconos en la isla si una app usa el micro (naranja), la cámara (verde)
+                o está grabando la pantalla (rojo); qué puede usar cada app: permisos.py
   TAREAS        tareas largas: git push/pull/clone, apt, flatpak, pip, npm, docker, ollama pull...
   GPU           tareas largas en la gráfica NVIDIA (Ollama, PyTorch...) con el % de uso
   BATERIA       batería baja y «cargando» (solo portátiles)
@@ -87,41 +87,31 @@ def arrancar(app, isla, conf, activo):
     # ---------------------------------------------------------- micro, cámara, pantalla, llamadas
     estado_llamada = {"desde": 0, "visto": 0}
 
+    permisos = _modulo_permisos()
+
     def revisar_privacidad():
-        micro_apps, camara, pantalla = [], False, False
+        usos = {"micro": [], "camara": [], "pantalla": []}
+        datos = []
         if shutil.which("pw-dump"):
             try:
                 datos = json.loads(subprocess.run(["pw-dump"], capture_output=True, text=True, timeout=3).stdout or "[]")
             except Exception:
                 datos = []
-            # el número de proceso a veces está en el «cliente» de PipeWire y no en el flujo de audio
-            pid_cliente = {o.get("id"): ((o.get("info") or {}).get("props") or {}).get("application.process.id")
-                           for o in datos if o.get("type", "").endswith("Client")}
-            for o in datos:
-                info = o.get("info") or {}
-                props = info.get("props") or {}
-                clase = props.get("media.class", "")
-                corriendo = info.get("state") == "running"
-                if clase == "Stream/Input/Audio" and corriendo:
-                    nombre = (props.get("media.name") or "").lower()
-                    if props.get("stream.monitor") or props.get("stream.capture.sink") or "peak" in nombre or props.get("application.id") == "org.PulseAudio.pavucontrol":
-                        continue
-                    if "aurora-oyente" in (nombre, props.get("application.name"), props.get("node.name")):
-                        continue        # «Oye Auraxia»: tiene su propio puntito (cian), no el naranja
-                    micro_apps.append(props.get("application.process.id")
-                                      or pid_cliente.get(props.get("client.id")) or 0)
-                elif clase == "Video/Source" and corriendo:
-                    if props.get("device.api") in ("v4l2", "libcamera"):
-                        camara = True
-                    else:
-                        pantalla = True
-        # la cámara también se puede usar sin PipeWire (Chrome, Zoom...): ¿algún programa tuyo la tiene abierta?
-        if not camara:
-            camara = _alguien_usa_camara()
-        micro = bool(micro_apps)
-        nuevo = {"micro": micro and activo("PRIVACIDAD"), "camara": camara and activo("PRIVACIDAD"),
-                 # si la grabas tú con la captura de Aurora, la isla ya enseña el tiempo y el botón de parar
-                 "pantalla": pantalla and not isla._grabacion and activo("PRIVACIDAD")}
+        # la cámara también se puede usar sin PipeWire (Chrome, Zoom...): ¿qué programa tuyo la tiene abierta?
+        usos = permisos.mirar(datos, _quien_usa_camara())
+        micro_apps = [u["pid"] for u in usos["micro"]]
+        # apunta quién lo usa (Ajustes › Privacidad) y se lo corta a las apps sin permiso
+        usos = permisos.vigilar(usos)
+        camara = bool(usos["camara"])
+        # si la pantalla la grabas tú con la captura de Aurora, la isla ya enseña el tiempo y el botón de parar
+        if isla._grabacion:
+            usos["pantalla"] = [u for u in usos["pantalla"] if u["id"]]
+        nuevo = {"micro": False, "camara": False, "pantalla": False, "apps": []}
+        if activo("PRIVACIDAD"):
+            for que in ("micro", "camara", "pantalla"):
+                nuevo[que] = bool(usos[que])
+                nuevo["apps"] += [{"que": que, "id": u["id"], "nombre": u["nombre"], "icono": u["icono"],
+                                   "sePuede": bool(u["nodo"])} for u in usos[que] if u["id"]]
         if nuevo != isla._privacidad:
             isla.poner("privacidad", nuevo)
 
@@ -144,6 +134,27 @@ def arrancar(app, isla, conf, activo):
 
     if activo("PRIVACIDAD") or activo("LLAMADAS"):
         cada(3000, revisar_privacidad)
+        # en cuanto una app abre el micro (sin esperar a la siguiente vuelta)
+        pronto = QTimer(app, interval=120, singleShot=True, timeout=revisar_privacidad)
+        if shutil.which("pactl"):
+            oye = QProcess(app)
+            oye.readyReadStandardOutput.connect(
+                lambda: pronto.start() if b"source-output" in bytes(oye.readAllStandardOutput()) else None)
+            oye.start("pactl", ["subscribe"])
+            app.aboutToQuit.connect(oye.kill)
+
+        def permiso(m):         # de Ajustes o del botón «Cortar» de la isla
+            if m.get("quitar"):
+                que, _, ident = str(m["quitar"]).partition(":")
+                threading.Thread(target=lambda: permisos.poner(que, ident, False), daemon=True).start()
+                # se nota al momento, sin esperar a la siguiente vuelta
+                quedan = [a for a in isla._privacidad.get("apps", []) if (a["que"], a["id"]) != (que, ident)]
+                nombre = next((a["nombre"] for a in isla._privacidad.get("apps", []) if (a["que"], a["id"]) == (que, ident)), "")
+                if nombre:
+                    isla.avisar(f"{nombre}, " + {"micro": "sin micrófono", "camara": "sin cámara", "pantalla": "sin ver la pantalla"}[que],
+                                "", "ok", segundos=2.4)
+                isla.poner("privacidad", dict(isla._privacidad, apps=quedan, **{que: any(a["que"] == que for a in quedan)}))
+        isla.manejadores["permiso"] = permiso
 
     # ---------------------------------------------------------- notificaciones (WhatsApp)
     if activo("WHATSAPP") and shutil.which("busctl"):
@@ -574,10 +585,22 @@ def _pid_de(remitente):
         return 0
 
 
-def _alguien_usa_camara():
+def _modulo_permisos():
+    import sys
+    for d in (Path(__file__).resolve().parent.parent / "permisos", Path("/usr/local/share/aurora/permisos")):
+        if (d / "permisos.py").is_file():
+            sys.path.insert(0, str(d))
+            break
+    import permisos
+    return permisos
+
+
+def _quien_usa_camara():
+    """Procesos tuyos que tienen abierta la cámara (sin contar a PipeWire, que la abre para las demás apps)."""
     camaras = set(str(p) for p in Path("/dev").glob("video*"))
     if not camaras:
-        return False
+        return []
+    quienes = []
     uid = os.getuid()
     for proc in Path("/proc").iterdir():
         if not proc.name.isdigit():
@@ -587,13 +610,14 @@ def _alguien_usa_camara():
                 continue
             for fd in (proc / "fd").iterdir():
                 try:
-                    if os.readlink(fd) in camaras:
-                        return True
+                    if os.readlink(fd) in camaras and proc.name not in quienes:
+                        if (proc / "comm").read_text().strip() not in ("pipewire", "wireplumber"):
+                            quienes.append(proc.name)
                 except OSError:
                     pass
         except OSError:
             continue
-    return False
+    return quienes
 
 
 def _repo_de(pid):
