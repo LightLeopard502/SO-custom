@@ -370,7 +370,7 @@ modulo_interfaz() {
                  python3-pil python3-numpy dbus-bin qml6-module-qtcore qml6-module-qtquick-effects \
                  ydotool tesseract-ocr tesseract-ocr-spa tesseract-ocr-eng \
                  python3-pyqt6.qtsvg qml6-module-qtquick-controls qml6-module-qtquick-dialogs \
-                 qml6-module-qtquick-layouts qt6-style-kvantum qt6-l10n-tools \
+                 qml6-module-qtquick-layouts qml6-module-qt-labs-folderlistmodel qt6-style-kvantum qt6-l10n-tools \
                  poppler-utils xclip python3-docx python3-openpyxl
 
     # 2) Archivos de Aurora en el sistema (para todos los usuarios del PC)
@@ -428,6 +428,9 @@ modulo_interfaz() {
         fi
     fi
     ejecutar sudo install -m 0755 "$AURORA_SRC"/bin/* /usr/local/bin/
+    # Un solo servicio da los datos a todos los widgets (se abre solo cuando alguno le pregunta)
+    ejecutar sudo install -d -m 0755 /usr/local/share/dbus-1/services
+    ejecutar sudo install -m 0644 "$AURORA_SRC"/dbus/*.service /usr/local/share/dbus-1/services/
     # Modo examen: bloquear webs necesita tocar /etc/hosts. Solo esa orden (que solo acepta nombres
     # de web) puede usarse con sudo sin contraseña, y solo por los administradores del PC.
     if [[ "${MODO_SIMULAR:-0}" == "1" ]]; then

@@ -4,7 +4,6 @@ import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.components as PC3
 import org.kde.kirigami as Kirigami
-import org.kde.plasma.plasma5support as P5Support
 
 // Widget «Tu equipo»: procesador, memoria y gráfica (se actualiza cada 4 s, gasta casi nada)
 PlasmoidItem {
@@ -16,18 +15,10 @@ PlasmoidItem {
         : (PlasmaCore.Types.DefaultBackground | PlasmaCore.Types.ConfigurableBackground)
     property var d: ({})
 
-    P5Support.DataSource {
-        id: exe
-        engine: "executable"
-        connectedSources: []
-        onNewData: (fuente, datos) => {
-            try { root.d = JSON.parse(datos["stdout"]) } catch (e) {}
-            disconnectSource(fuente)
-        }
-    }
+    Datos { id: fuente; onLlega: (que, j) => root.d = j }
     Timer {
         interval: 4000; running: true; repeat: true; triggeredOnStart: true
-        onTriggered: exe.connectSource("aurora-estado equipo")
+        onTriggered: fuente.pedir("equipo")
     }
 
     component Barra: RowLayout {

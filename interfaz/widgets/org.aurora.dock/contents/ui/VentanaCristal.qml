@@ -4,7 +4,7 @@ import QtQuick.Window
 import QtQuick.Layouts
 
 // Ventanita de cristal que sale del dock al pulsar un widget (maqueta 3). Cristal esmerilado
-// «de verdad»: el fondo de pantalla de ahora, desenfocado, recortado con la forma de la ventana
+// «de verdad»: el fondo de pantalla de ahora ya desenfocado, recortado con la forma de la ventana
 // (KWin no desenfoca detrás de estas ventanas sin fondo). Con piquito hacia el widget.
 // Medido en el vídeo: sale de golpe al 98 % y se asienta desde abajo en 0,12 s.
 Item {
@@ -71,20 +71,15 @@ Item {
         Item {
             id: vidrio
             anchors.fill: parent
-            visible: v.conEfectos && imgFondo.status === Image.Ready
+            visible: v.conEfectos && imgFondo.lista
             layer.enabled: visible
             layer.effect: MultiEffect { maskEnabled: true; maskSource: forma; maskThresholdMin: 0.5; maskSpreadAtMin: 1.0 }
             clip: true
-            Image {
+            FondoCristal {
                 id: imgFondo
                 source: v.fondo
-                cache: false; asynchronous: true
-                sourceSize.width: 1280
-                fillMode: Image.PreserveAspectCrop
                 width: Screen.width; height: Screen.height
                 x: v.origen.x; y: v.origen.y
-                layer.enabled: true
-                layer.effect: MultiEffect { blurEnabled: true; blur: 1.0; blurMax: 48; saturation: 0.5; brightness: 0.02 }
             }
         }
         // velo (algo más tapado que el dock: aquí se lee texto) y borde de luz

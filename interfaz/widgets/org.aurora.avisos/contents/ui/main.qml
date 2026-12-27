@@ -4,9 +4,10 @@ import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasma5support as P5Support
+import org.kde.plasma.workspace.dbus as DBus
 
 // La campana de Aurora (barra de arriba). Los avisos los guarda la isla (avisos.py), que es el
-// servidor de notificaciones del sistema; aquí se leen con qdbus6 y se dibujan en Panel.qml.
+// servidor de notificaciones del sistema; aquí se leen por D-Bus y se dibujan en Panel.qml.
 PlasmoidItem {
     id: root
     preferredRepresentation: compactRepresentation
@@ -16,25 +17,24 @@ PlasmoidItem {
     property var datos: ({ nm: false, nuevos: 0, lista: [] })
     property bool hayServidor: true
     readonly property bool oscuro: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
-    readonly property string qdbus: "qdbus6 org.aurora.Avisos /org/aurora/Avisos org.aurora.Avisos."
 
-    P5Support.DataSource {
-        id: exe
-        engine: "executable"
-        connectedSources: []
-        onNewData: (fuente, d) => {
-            if (fuente === root.qdbus + "Estado") {
-                const s = (d["stdout"] || "").trim()
-                root.hayServidor = s.length > 0
-                if (s) { try { root.datos = JSON.parse(s) } catch (e) {} }
-            }
-            disconnectSource(fuente)
-        }
+    P5Support.DataSource { id: exe; engine: "executable"; connectedSources: []; onNewData: (f) => disconnectSource(f) }
+    function llamar(metodo, argumentos, bien, mal) {
+        DBus.SessionBus.asyncCall({ service: "org.aurora.Avisos", path: "/org/aurora/Avisos", iface: "org.aurora.Avisos",
+                                    member: metodo, arguments: argumentos }, bien, mal)
     }
-    function pedir() { exe.connectSource(root.qdbus + "Estado") }
+    property string ultimo: ""
+    function pedir() {
+        llamar("Estado", [], (r) => {
+            const s = String(r.value)
+            root.hayServidor = true
+            if (s === root.ultimo) return           // nada nuevo: no se vuelve a dibujar
+            root.ultimo = s
+            try { root.datos = JSON.parse(s) } catch (e) {}
+        }, () => root.hayServidor = false)
+    }
     function orden(texto) {
-        // comillas simples por si el texto de una respuesta lleva espacios o símbolos
-        exe.connectSource(root.qdbus + "Orden '" + String(texto).replace(/'/g, "'\\''") + "'")
+        llamar("Orden", [new DBus.string(String(texto))], () => {}, () => {})
         tras.restart()
     }
     function ejecutar(orden) { exe.connectSource(orden) }

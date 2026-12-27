@@ -6,14 +6,15 @@ import org.kde.kirigami as Kirigami
 
 // Cristal esmerilado de los widgets del escritorio (mismo archivo en todos los widgets de Aurora).
 // KWin no desenfoca lo que hay detrás de un widget del escritorio, así que el «cristal» se hace aquí:
-// el fondo de pantalla de ahora (~/.cache/aurora/fondo.jpg, lo mantiene aurora-fondo), desenfocado,
+// el fondo de pantalla de ahora ya desenfocado (~/.cache/aurora/fondo-cristal.png: lo prepara aurora-fondo
+// una vez para todo el sistema),
 // recortado con la forma del widget y con un velo claro u oscuro encima.
 // Sin gráfica (máquina virtual sin 3D) no se dibuja y el widget usa el fondo normal del tema.
 Item {
     id: c
     default property alias contenido: interior.data
-    readonly property url fondo: StandardPaths.writableLocation(StandardPaths.GenericCacheLocation) + "/aurora/fondo.jpg"
-    readonly property bool activo: GraphicsInfo.api !== GraphicsInfo.Software && imgFondo.status === Image.Ready
+    readonly property url fondo: StandardPaths.writableLocation(StandardPaths.GenericCacheLocation) + "/aurora/fondo-cristal.png"
+    readonly property bool activo: GraphicsInfo.api !== GraphicsInfo.Software && imgFondo.lista
     readonly property real relleno: 14       // igual que el margen del fondo del tema: el widget no cambia de tamaño
     readonly property real radio: 22
     readonly property bool oscuro: Kirigami.Theme.textColor.hslLightness > 0.5
@@ -47,21 +48,11 @@ Item {
             maskEnabled: true; maskSource: mascara
             maskThresholdMin: 0.5; maskSpreadAtMin: 1.0
         }
-        Image {
+        FondoCristal {
             id: imgFondo
             source: c.fondo
-            cache: false; asynchronous: true
-            sourceSize.width: 1280
-            fillMode: Image.PreserveAspectCrop
             width: Screen.width; height: Screen.height
             x: c.origen.x; y: c.origen.y
-            layer.enabled: true
-            layer.effect: MultiEffect { blurEnabled: true; blur: 1.0; blurMax: 64; saturation: 0.35 }
-        }
-        // el fondo cambia poco a poco durante el día (aurora-fondo, cada 10 min)
-        Timer {
-            interval: 600000; repeat: true; running: true
-            onTriggered: { imgFondo.source = ""; imgFondo.source = c.fondo }
         }
     }
     Item {

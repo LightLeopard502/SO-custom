@@ -21,14 +21,11 @@ PlasmoidItem {
         id: exe
         engine: "executable"
         connectedSources: []
-        onNewData: (fuente, d) => {
-            if (fuente.indexOf("aurora-estado") === 0) {
-                try { root.items = JSON.parse(d["stdout"]).items } catch (e) {}
-            }
-            disconnectSource(fuente)
-        }
+        onNewData: (f) => disconnectSource(f)
     }
-    Timer { interval: 3000; running: true; repeat: true; triggeredOnStart: true; onTriggered: exe.connectSource("aurora-estado portapapeles") }
+    // (si no ha cambiado nada no se toca la lista: así no se vuelve a dibujar)
+    Datos { id: fuente; onLlega: (que, j) => { if (JSON.stringify(j.items) !== JSON.stringify(root.items)) root.items = j.items } }
+    Timer { interval: 3000; running: true; repeat: true; triggeredOnStart: true; onTriggered: fuente.pedir("portapapeles") }
     function comillas(t) { return "'" + t.replace(/'/g, "'\\''") + "'" }
 
     fullRepresentation: Cristal {

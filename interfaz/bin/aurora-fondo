@@ -98,6 +98,8 @@ def aplicar(ruta, forzar=False):
     ESTADO.parent.mkdir(parents=True, exist_ok=True)
     try:
         if not forzar and ESTADO.read_text().strip() == str(ruta):
+            if not (ESTADO.parent / "fondo-cristal.png").exists():
+                cristal(ruta)
             return True
     except OSError:
         pass
@@ -127,7 +129,30 @@ def aplicar(ruta, forzar=False):
             enlace.symlink_to(ruta)
     except OSError:
         pass
+    cristal(ruta)
     return ok
+
+
+def cristal(ruta):
+    """El fondo ya desenfocado, pequeño, para el cristal de todo el sistema (dock, widgets, ventanitas,
+    Aplicaciones...): se hace aquí una vez en lugar de desenfocar la pantalla entera en cada pieza."""
+    destino = ESTADO.parent / "fondo-cristal.png"
+    if not str(ruta).endswith(".jpg"):          # fondo clásico (día / noche): cristal liso del tema
+        destino.unlink(missing_ok=True)
+        return
+    try:
+        from PIL import Image, ImageEnhance, ImageFilter
+        with Image.open(ruta) as im:
+            im.draft("RGB", (1280, 1280))       # lee el JPEG ya reducido: mucho más rápido
+            im = im.convert("RGB")
+            im = im.resize((640, round(640 * im.height / im.width)), Image.LANCZOS)
+        im = im.filter(ImageFilter.GaussianBlur(10))
+        im = ImageEnhance.Color(im).enhance(1.5)
+        tmp = destino.with_name(".fondo-cristal.png")
+        im.save(tmp)
+        tmp.replace(destino)
+    except (ImportError, OSError) as e:
+        print("Cristal del fondo:", e, file=sys.stderr)
 
 
 def main():

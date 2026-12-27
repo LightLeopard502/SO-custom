@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtCore
 import QtQuick.Window
+import Qt.labs.folderlistmodel
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.extras as PlasmaExtras
@@ -115,22 +116,11 @@ PlasmoidItem {
         var u = String(dato(i, A.LauncherUrlWithoutIcon) || "").toLowerCase().replace(/^.*[\/:]/, "").replace(/\.desktop$/, "")
         return [a, u]
     }
-    // modo de Aurora en marcha (lo escribe aurora-modo): se mira cada 3 s, es un archivo pequeño
-    property var modoAurora: ({})
+    // modo de Aurora en marcha (lo escribe aurora-modo)
+    readonly property var modoAurora: lectorModo.estado
     property var bloqueado: []
     onModoAuroraChanged: rehacerGemelos.restart()
-    P5Support.DataSource { id: lectorModo; engine: "executable"; connectedSources: []
-        onNewData: (f, d) => {
-            var t = (d["stdout"] || "").trim(), nuevo = ({})
-            try { nuevo = t ? JSON.parse(t) : ({}) } catch (e) {}
-            if (JSON.stringify(nuevo.permitidas || []) + (nuevo.modo || "") + JSON.stringify(nuevo.bloqueadas || [])
-                    !== JSON.stringify(root.modoAurora.permitidas || []) + (root.modoAurora.modo || "") + JSON.stringify(root.modoAurora.bloqueadas || []))
-                root.modoAurora = nuevo
-            disconnectSource(f)
-        }
-    }
-    Timer { interval: 3000; running: true; repeat: true; triggeredOnStart: true
-        onTriggered: lectorModo.connectSource("sh -c 'f=\"${XDG_RUNTIME_DIR:-/tmp}/aurora-modo.json\"; [ -f \"$f\" ] && cat \"$f\"; true' # aurora-modo-dock") }
+    ModoAurora { id: lectorModo }
     Timer { id: rehacerGemelos; interval: 120; onTriggered: root.calcularGemelos() }
     Connections {
         target: modeloTareas
@@ -144,14 +134,11 @@ PlasmoidItem {
     function real(i) { return gemelo[i] !== undefined ? gemelo[i] : i }
 
     P5Support.DataSource { id: exe; engine: "executable"; connectedSources: []
-        onNewData: (f, d) => {
-            if (f.indexOf("aurora-papelera-llena") >= 0) root.papeleraLlena = (d["stdout"] || "").trim() === "si"
-            disconnectSource(f)
-        }
+        onNewData: (f) => disconnectSource(f)
     }
-    property bool papeleraLlena: false
-    Timer { interval: 5000; running: true; repeat: true; triggeredOnStart: true
-        onTriggered: exe.connectSource("sh -c '[ -n \"$(ls -A ~/.local/share/Trash/files 2>/dev/null)\" ] && echo si || echo no' # aurora-papelera-llena") }
+    // papelera llena o vacía: avisa la propia carpeta cuando cambia
+    readonly property bool papeleraLlena: papelera.count > 0
+    FolderListModel { id: papelera; folder: StandardPaths.writableLocation(StandardPaths.GenericDataLocation) + "/Trash/files"; showHidden: true }
 
     function indice(i) { return modeloTareas.makeModelIndex(i) }
     function dato(i, rol) { return modeloTareas.data(indice(i), rol) }
@@ -200,7 +187,7 @@ PlasmoidItem {
             tareas: root.modeloApps
             oscuro: root.oscuro
             // fondo de pantalla de ahora (lo mantiene aurora-fondo): se ve desenfocado detrás del cristal
-            fondo: StandardPaths.writableLocation(StandardPaths.GenericCacheLocation) + "/aurora/fondo.jpg"
+            fondo: StandardPaths.writableLocation(StandardPaths.GenericCacheLocation) + "/aurora/fondo-cristal.png"
             oculto: root.oculto
             gemelo: root.gemelo
             base: Plasmoid.configuration.tamano
@@ -301,26 +288,33 @@ PlasmoidItem {
             if (!clave) return
             var j = null
             try { j = JSON.parse(salida) } catch (e) { return }
-            if (clave === "equipo") {
-                var h = (root.datos.historiaCpu || []).concat([j.cpu || 0])
-                if (h.length > 40) h = h.slice(h.length - 40)
-                var d2 = Object.assign({}, root.datos); d2.equipo = j; d2.historiaCpu = h; root.datos = d2
-            } else if (clave === "red") {
-                var antes = root.redAntes
-                root.redAntes = j
-                if (antes && j.t > antes.t)
-                    root.poner("red", { bajada: (j.rx - antes.rx) * 8 / 1e6 / (j.t - antes.t), subida: (j.tx - antes.tx) * 8 / 1e6 / (j.t - antes.t) })
-            } else if (clave === "control") {
-                var d3 = Object.assign({}, root.datos); d3.control = j; d3.musica = j.musica || {}; root.datos = d3
-            } else if (clave === "juego") {
-                root.poner("juego", !!j.activo)
-            } else {
-                root.poner(clave, j)
-            }
+            root.llegaDato(clave, j)
+        }
+    }
+    Datos { id: servicio; onLlega: (que, j) => root.llegaDato(que, j) }
+    function llegaDato(clave, j) {
+        if (clave === "equipo") {
+            var h = (root.datos.historiaCpu || []).concat([j.cpu || 0])
+            if (h.length > 40) h = h.slice(h.length - 40)
+            var d2 = Object.assign({}, root.datos); d2.equipo = j; d2.historiaCpu = h; root.datos = d2
+        } else if (clave === "red") {
+            var antes = root.redAntes
+            root.redAntes = j
+            if (antes && j.t > antes.t)
+                root.poner("red", { bajada: (j.rx - antes.rx) * 8 / 1e6 / (j.t - antes.t), subida: (j.tx - antes.tx) * 8 / 1e6 / (j.t - antes.t) })
+        } else if (clave === "control") {
+            var d3 = Object.assign({}, root.datos); d3.control = j; d3.musica = j.musica || {}; root.datos = d3
+        } else if (clave === "juego") {
+            root.poner("juego", !!j.activo)
+        } else {
+            root.poner(clave, j)
         }
     }
     property var redAntes: null
-    function pedir(clave, orden) { datosW.connectSource(orden + " # w:" + clave) }
+    function pedir(clave, orden) {
+        if (orden === "aurora-estado " + clave) servicio.pedir(clave)
+        else datosW.connectSource(orden + " # w:" + clave)
+    }
     function pedirTodo() {
         pedir("agua", "aurora-widgets agua")
         if (tiene("evento")) pedir("evento", "aurora-widgets evento")
@@ -502,7 +496,7 @@ PlasmoidItem {
         mainItem: VentanaCristal {
             id: cristalV
             oscuro: root.oscuro
-            fondo: StandardPaths.writableLocation(StandardPaths.GenericCacheLocation) + "/aurora/fondo.jpg"
+            fondo: StandardPaths.writableLocation(StandardPaths.GenericCacheLocation) + "/aurora/fondo-cristal.png"
             anchoContenido: paneles.implicitWidth
             altoContenido: paneles.implicitHeight
             conPico: ventana.que !== "galeria"
@@ -579,7 +573,7 @@ PlasmoidItem {
             id: cristalM
             radio: 14
             oscuro: root.oscuro
-            fondo: StandardPaths.writableLocation(StandardPaths.GenericCacheLocation) + "/aurora/fondo.jpg"
+            fondo: StandardPaths.writableLocation(StandardPaths.GenericCacheLocation) + "/aurora/fondo-cristal.png"
             anchoContenido: opcionesM.implicitWidth
             altoContenido: opcionesM.implicitHeight
             picoX: {

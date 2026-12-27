@@ -130,7 +130,7 @@ Item {
     //  los iconos; como el dock está sobre el escritorio, se pinta aquí el mismo fondo desenfocado)
     Item {
         id: vidrio
-        visible: dock.fondo != "" && dock.conEfectos && imgFondo.status === Image.Ready
+        visible: dock.fondo != "" && dock.conEfectos && imgFondo.lista
         x: cristal.x; y: cristal.y; width: cristal.width; height: cristal.height
         clip: true
         layer.enabled: visible
@@ -138,23 +138,13 @@ Item {
             maskEnabled: true; maskSource: mascaraVidrio
             maskThresholdMin: 0.5; maskSpreadAtMin: 1.0
         }
-        Image {
+        FondoCristal {
             id: imgFondo
             source: dock.fondo
-            cache: false; asynchronous: true
-            sourceSize.width: 1280
-            fillMode: Image.PreserveAspectCrop
             width: Screen.width; height: Screen.height
             // se coloca donde está en la pantalla, para que coincida con el fondo de verdad
             x: { cristal.x; cristal.width; dock.width; return Screen.virtualX - vidrio.mapToGlobal(0, 0).x }
             y: { cristal.y; cristal.height; dock.height; return Screen.virtualY - vidrio.mapToGlobal(0, 0).y }
-            layer.enabled: true
-            layer.effect: MultiEffect { blurEnabled: true; blur: 1.0; blurMax: 40; saturation: 0.6; brightness: 0.03 }
-        }
-        // el fondo cambia poco a poco durante el día (aurora-fondo, cada 10 min)
-        Timer {
-            interval: 600000; repeat: true; running: true
-            onTriggered: { imgFondo.source = ""; imgFondo.source = dock.fondo }
         }
     }
     Item {
