@@ -370,7 +370,7 @@ modulo_interfaz() {
                  python3-pil python3-numpy dbus-bin qml6-module-qtcore qml6-module-qtquick-effects \
                  ydotool tesseract-ocr tesseract-ocr-spa tesseract-ocr-eng \
                  python3-pyqt6.qtsvg qml6-module-qtquick-controls qml6-module-qtquick-dialogs \
-                 qml6-module-qtquick-layouts qml6-module-qt-labs-folderlistmodel qt6-style-kvantum qt6-l10n-tools \
+                 qml6-module-qtquick-layouts qml6-module-qt-labs-folderlistmodel qml6-module-org-kde-pipewire qt6-style-kvantum qt6-l10n-tools \
                  poppler-utils xclip python3-docx python3-openpyxl
 
     # 2) Archivos de Aurora en el sistema (para todos los usuarios del PC)
@@ -411,6 +411,11 @@ modulo_interfaz() {
     _aurora_copiar_dir "$AURORA_SRC/fondos/Aurora" /usr/local/share/wallpapers/Aurora
     _aurora_copiar_dir "$AURORA_SRC/ventanas/AuroraClaro" /usr/local/share/aurorae/themes/AuroraClaro
     _aurora_copiar_dir "$AURORA_SRC/ventanas/AuroraOscuro" /usr/local/share/aurorae/themes/AuroraOscuro
+    # efecto de ventanas, Alt+Tab, colocar desde la isla y el hueco de cristal
+    local pieza
+    for pieza in effects/aurora_ventanas scripts/aurora_colocar tabbox/aurora outline/aurora; do
+        _aurora_copiar_dir "$AURORA_SRC/kwin/$pieza" "/usr/local/share/kwin/$pieza"
+    done
     _aurora_copiar_dir "$AURORA_SRC/plasma-tema/Aurora" /usr/local/share/plasma/desktoptheme/Aurora
     local w
     for w in "$AURORA_SRC"/widgets/*/; do
@@ -526,11 +531,19 @@ FIN
     _kw --file kwinrc --group Plugins --key blurEnabled true
     _kw --file kwinrc --group Plugins --key magiclampEnabled true
     _kw --file kwinrc --group Plugins --key squashEnabled false
-    # Alt+Tab como en Windows (cuadrícula con miniaturas)
-    _kw --file kwinrc --group TabBox --key LayoutName "thumbnail_grid"
-    # Animaciones de ventanas, todas de la misma familia: abrir/cerrar con zoom suave (scale),
-    # minimizar con la «lámpara mágica» y oscurecer el fondo cuando una ventana pide la contraseña
-    _kw --file kwinrc --group Plugins --key scaleEnabled true
+    # Alt+Tab: tira de cristal con las ventanas (tabbox/aurora)
+    _kw --file kwinrc --group TabBox --key LayoutName "aurora"
+    _kw --file kwinrc --group TabBox --key HighlightWindows false
+    # Animaciones de ventanas, todas con el mismo movimiento: abrir (desde su icono del dock), cerrar,
+    # maximizar y colocar las hace el efecto de Aurora; minimizar, la «lámpara mágica»; y se oscurece
+    # el fondo cuando una ventana pide la contraseña
+    _kw --file kwinrc --group Plugins --key aurora_ventanasEnabled true
+    _kw --file kwinrc --group Plugins --key scaleEnabled false
+    _kw --file kwinrc --group Plugins --key maximizeEnabled false
+    _kw --file kwinrc --group Plugins --key fullscreenEnabled false
+    # Llevar una ventana a la isla para colocarla, «¿Qué pones al lado?» y el hueco de cristal
+    _kw --file kwinrc --group Plugins --key aurora_colocarEnabled true
+    _kw --file kwinrc --group Outline --key QmlPath "kwin/outline/aurora/outline.qml"
     _kw --file kwinrc --group Plugins --key glideEnabled false
     _kw --file kwinrc --group Plugins --key fadeEnabled false
     _kw --file kwinrc --group Plugins --key dimscreenEnabled true
