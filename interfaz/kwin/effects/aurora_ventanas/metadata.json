@@ -1,0 +1,16 @@
+{
+    "KPackageStructure": "KWin/Effect",
+    "KPlugin": {
+        "Authors": [{ "Name": "Aurora" }],
+        "Category": "Window Open/Close Animation",
+        "Description": "Las ventanas salen de su icono del dock, se cierran, se maximizan y se colocan con el mismo movimiento",
+        "EnabledByDefault": false,
+        "Icon": "preferences-system-windows-effect-scale",
+        "Id": "aurora_ventanas",
+        "License": "GPL-3.0",
+        "Name": "Ventanas de Aurora"
+    },
+    "X-KDE-Ordering": 60,
+    "X-KWin-Exclusive-Category": "toplevel-open-close-animation",
+    "X-Plasma-API": "javascript"
+}
