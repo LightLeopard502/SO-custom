@@ -971,7 +971,7 @@ _aurora_voz_y_teclado() {
             ejecutar sudo "$AURORA_DST/venv/bin/pip" install --quiet "piper-tts>=1.3" \
                 || aviso "Sin voz para contestar en voz alta (lo demás funciona igual)."
         fi
-        local voz=/usr/local/share/aurora/voz base=https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/sharvard/medium
+        local voz=/usr/local/share/aurora/voz base=https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/es/es_ES/sharvard/medium
         if [[ ! -f "$voz/es_ES-sharvard-medium.onnx" ]]; then
             ejecutar sudo install -d -m 0755 "$voz"
             sudo curl -fsSL -o "$voz/es_ES-sharvard-medium.onnx" "$base/es_ES-sharvard-medium.onnx" \
