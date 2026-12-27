@@ -70,15 +70,23 @@ _aurora_estilo_propio() {
     arq="$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null || echo x86_64-linux-gnu)"
     dir="/usr/lib/$arq/qt6/plugins/styles"
     instalar_apt qt6-base-dev libkf6windowsystem-dev cmake g++ make
+    instalar_apt libkf6kio-dev      # solo para la vista rápida (espacio) del explorador
     if [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
         ejecutar "compilar $AURORA_SRC/estilo e instalarlo en $dir/libaurora.so"; return 0
     fi
     info "Preparando los avisos de cristal..."
     b="$(mktemp -d)"
     if cmake -S "$AURORA_SRC/estilo" -B "$b" -DCMAKE_BUILD_TYPE=Release >>"${REGISTRO:-/dev/null}" 2>&1 && \
-       cmake --build "$b" -j"$(nproc)" >>"${REGISTRO:-/dev/null}" 2>&1 && [[ -f "$b/libaurora.so" ]]; then
+       cmake --build "$b" --target aurora -j"$(nproc)" >>"${REGISTRO:-/dev/null}" 2>&1 && [[ -f "$b/libaurora.so" ]]; then
         ejecutar sudo install -D -m 0644 "$b/libaurora.so" "$dir/libaurora.so"
         ok "Avisos de cristal listos"
+        # la tecla espacio del explorador, aparte: si fallara, lo demás funciona igual
+        if cmake --build "$b" --target auroravista >>"${REGISTRO:-/dev/null}" 2>&1 && [[ -f "$b/libauroravista.so" ]]; then
+            ejecutar sudo install -D -m 0644 "$b/libauroravista.so" "${dir%/styles}/aurora/libauroravista.so"
+            ok "Vista rápida lista: selecciona un archivo y pulsa espacio"
+        else
+            aviso "No se pudo preparar la vista rápida del explorador."
+        fi
     else
         aviso "No se pudieron preparar los avisos de cristal; se queda el estilo Kvantum."
     fi
@@ -314,6 +322,7 @@ rm -f "$HOME/.config/autostart/aurora-isla.desktop"; aurora-isla salir 2>/dev/nu
 rm -f "$HOME/.config/autostart/aurora-apps-inicio.desktop"; aurora-apps salir 2>/dev/null
 rm -f "$HOME/.config/autostart/aurora-whatsapp.desktop"
 rm -f "$HOME/.config/autostart/aurora-atajos.desktop"
+aurora-cristal 50 2>/dev/null
 aurora-modo fin 2>/dev/null; rm -f "$HOME/.config/autostart/aurora-modo-restaurar.desktop"; sudo rm -f /etc/sudoers.d/aurora-modo
 rm -f "$HOME/.config/autostart/aurora-lugares.desktop"
 sudo rm -f /etc/apt/apt.conf.d/99-aurora-textos; sudo /usr/local/bin/aurora-textos quitar 2>/dev/null
@@ -371,6 +380,7 @@ modulo_interfaz() {
                  ydotool tesseract-ocr tesseract-ocr-spa tesseract-ocr-eng \
                  python3-pyqt6.qtsvg qml6-module-qtquick-controls qml6-module-qtquick-dialogs qml6-module-qtmultimedia \
                  qml6-module-qtquick-layouts qml6-module-qt-labs-folderlistmodel qml6-module-org-kde-pipewire qt6-style-kvantum qt6-l10n-tools \
+                 qml6-module-qtmultimedia python3-pygments \
                  poppler-utils xclip python3-docx python3-openpyxl
 
     # 2) Archivos de Aurora en el sistema (para todos los usuarios del PC)
@@ -393,6 +403,9 @@ modulo_interfaz() {
     _aurora_copiar_dir "$AURORA_SRC/imagenes" "$AURORA_DST/imagenes"
     # traductor (Super+T) y subtítulos en directo (Super+Mayús+T); los modelos los baja _aurora_traductor
     _aurora_copiar_dir "$AURORA_SRC/traductor" "$AURORA_DST/traductor"
+    # vista rápida del explorador (espacio) y escribir con Auraxia en cualquier app (Super+Mayús+E)
+    _aurora_copiar_dir "$AURORA_SRC/vista" "$AURORA_DST/vista"
+    _aurora_copiar_dir "$AURORA_SRC/redactar" "$AURORA_DST/redactar"
     # modos examen, cine y concentración (aurora-modo): el telón del cine y el fondo de la concentración
     _aurora_copiar_dir "$AURORA_SRC/modos" "$AURORA_DST/modos"
     # estilo común (cristal, colores, interruptores, deslizadores) que usan todas las ventanas de Aurora
@@ -621,6 +634,8 @@ FIN
             _kw --file kdeglobals --group KDE --key widgetStyle "$estilo"
         fi
     fi
+    # el cristal elegido en Aspecto se rehace a partir de los temas recién instalados
+    ejecutar /usr/local/bin/aurora-cristal repetir || true
     systemd-detect-virt --vm --quiet 2>/dev/null || _kw --file breezerc --group Style --key MenuOpacity 82
     # Menú del clic derecho en el escritorio más simple (como en Mac): se quitan las opciones técnicas.
     # Se deja «Editar widgets» (antes «Entrar en el modo de edición»): desde ahí se mueven, añaden
@@ -710,7 +725,7 @@ FIN
         # modos: si el PC se apagó en medio de un examen o del cine, al entrar se deja todo como estaba
         cp "$AURORA_SRC/aplicaciones/aurora-modo-restaurar.desktop" "$HOME/.config/autostart/aurora-modo-restaurar.desktop"
         if busctl --user status org.kde.kglobalaccel >/dev/null 2>&1; then
-            /usr/local/bin/aurora-atajos >/dev/null 2>&1 && ok "Atajos: Super+D dictado, Super+Mayús+D órdenes por voz, Super+Mayús+A «Oye Auraxia», Super+Mayús+S captura, Super+Ctrl+D mostrar escritorio, Super+W widgets del dock, Super+M modos, Super+T traducir, Super+Mayús+T subtítulos" \
+            /usr/local/bin/aurora-atajos >/dev/null 2>&1 && ok "Atajos: Super+D dictado, Super+Mayús+D órdenes por voz, Super+Mayús+A «Oye Auraxia», Super+Mayús+S captura, Super+Mayús+E escribir con Auraxia, Super+Ctrl+D mostrar escritorio, Super+W widgets del dock, Super+M modos, Super+T traducir, Super+Mayús+T subtítulos" \
                 || aviso "No se pudieron cambiar los atajos ahora; se aplicarán al volver a entrar en la sesión."
         fi
     fi
@@ -934,6 +949,7 @@ FIN
     info "Isla dinámica: música, volumen, descargas y Auraxia. Prueba: aurora-isla aviso \"Hola\" \"Soy la isla\""
     info "Atajos: Super aplicaciones · Super+Espacio buscador · Super+A Auraxia · Super+E archivos · Super+V portapapeles"
     info "        Super+flechas colocar ventanas · Ctrl+Shift+Esc tareas · Super+Shift+S captura inteligente"
+    info "        Espacio vista rápida del archivo elegido · Super+Shift+E escribir con Auraxia"
     info "        Super+D dictado por voz (hablas y se escribe donde esté el cursor)"
     info "        Super+Mayús+D órdenes por voz para Auraxia («abre Spotify», «siguiente canción»)"
     info "        «Auraxia, …» en voz alta: responde sin pulsar nada (Super+Mayús+A lo enciende o apaga)"

@@ -261,3 +261,21 @@ Ratón, Mi móvil, Impresoras, Energía, Privacidad, Usuarios, Fecha y hora, Act
 Código en `interfaz/ajustes/` (`sistema.py` lee y cambia el sistema; cada página en `paginas/`).
 Lo técnico sigue en «Más opciones del sistema» (los ajustes de KDE, ocultos del lanzador).
 Capturas de prueba sin tocar el sistema: `AURORA_AJUSTES_DEMO=1 AURORA_AJUSTES_CAPTURA=f.png`.
+
+## Vista rápida, escribir con Auraxia, cristal y ventana en uso (27-dic)
+
+- **Vista rápida (espacio en el explorador):** `interfaz/vista` enseña el archivo elegido sin abrir su
+  app: PDF, fotos, vídeo, audio, Markdown, código, carpetas y documentos. Las flechas pasan al siguiente,
+  espacio o Escape cierran. Dolphin no deja poner atajos a sus menús, así que la tecla la recoge el estilo
+  «aurora» (`estilo/vista.cpp`, biblioteca aparte que solo carga el explorador) y avisa por D-Bus a
+  `org.aurora.Vista`. Sin esa biblioteca, espacio hace lo de siempre. Probar: `aurora-vista archivo.pdf`.
+- **Escribir con Auraxia (Super+Mayús+E):** `interfaz/redactar`. Con un texto seleccionado en cualquier app,
+  corregirlo, cambiarle el tono, acortarlo, traducirlo o pedir otra cosa; sin nada seleccionado, escribe
+  desde cero. El resultado se pone en su sitio y se puede volver al texto de antes.
+- **Regulador del cristal (Aspecto → Cristal y Ajustes → Aspecto):** `aurora-cristal 0..100`. En 50 se usan
+  los temas del sistema; en otro nivel se hace una copia en la carpeta del usuario con otra opacidad (la
+  rehace el instalador con `aurora-cristal repetir`). El dock y los widgets leen el nivel de `aurora-estado`
+  (`Nivel.qml`, el mismo archivo en todos). Los menús de una app ya abierta cambian al volver a abrirla.
+- **Ventana en uso:** más sombra (bordes de `herramientas/generar-ventanas.py`) y toda su luz; las demás se
+  apagan un poco (`enUso` en el efecto `aurora_ventanas`), salvo las que están siempre encima, a pantalla
+  completa o detrás de su propio diálogo.
