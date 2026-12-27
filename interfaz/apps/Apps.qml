@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Shapes
+import QtQuick.Window
 import Aurora as A
 
 // Aplicaciones y Buscador de Aurora (como el Launchpad y el Spotlight del Mac, con estilo Aurora)
@@ -12,6 +13,7 @@ Item {
     property var ventana
     objectName: "raiz"
     property bool abierto: false
+    property bool aLaVista: false           // = abierto, desde que la ventana ya se está pintando
     // sin gráfica (máquina virtual sin aceleración 3D) Qt no puede hacer desenfoques ni máscaras:
     // entonces se usa una versión sencilla que se ve bien igual
     readonly property bool sinGrafica: GraphicsInfo.api === GraphicsInfo.Software
@@ -54,19 +56,45 @@ Item {
         modo = m
         if (m === "apps") vistaApps.preparar()
         else buscador.preparar(pestana)
+        ocultar.stop()
         if (ventana.pantallaCompleta) ventana.showFullScreen(); else ventana.visible = true
         ventana.requestActivate()
         lanzador.marcarVisible(true)
         abierto = true
+        primera.fotogramas = 0
+        primera.enabled = true
+        porSiAcaso.restart()
         if (m === "apps") vistaApps.enfocar(); else buscador.enfocar()
     }
     function cerrar() {
         if (!abierto) return
         abierto = false
+        primera.enabled = false; porSiAcaso.stop()
+        aLaVista = false
         lanzador.marcarVisible(false)
+        if (modo === "apps") vistaApps.vuelven()
         ocultar.restart()
     }
-    Timer { id: ocultar; interval: 260; onTriggered: if (!raiz.abierto) ventana.visible = false }
+    // El movimiento empieza cuando la pantalla ya ha enseñado la ventana: si empezara antes, se perdería
+    // el principio (que es justo cuando los iconos salen del dock).
+    function mostrar() {
+        if (!abierto || aLaVista) return
+        primera.enabled = false; porSiAcaso.stop()
+        if (modo === "apps") {
+            vistaApps.origen = lanzador.origenApps(Screen.virtualX, Screen.virtualY, Screen.width, Screen.height)
+            vistaApps.salen()
+        }
+        aLaVista = true
+    }
+    Connections {
+        id: primera
+        property int fotogramas: 0
+        target: raiz.ventana
+        enabled: false
+        function onFrameSwapped() { if (++fotogramas >= 2) raiz.mostrar(); else raiz.ventana.update() }
+    }
+    Timer { id: porSiAcaso; interval: 400; onTriggered: raiz.mostrar() }
+    Timer { id: ocultar; interval: lanzador.animado ? 300 : 20; onTriggered: if (!raiz.abierto) ventana.visible = false }
     Connections {
         target: lanzador
         function onAbrir(m, pestana) { raiz.abrir(m, pestana) }
@@ -108,6 +136,9 @@ Item {
         property string cat: "Todas"
         property int seleccion: -1
         property bool teclado: false
+        property point origen: Qt.point(raiz.width / 2, raiz.height - 41)     // su botón del dock
+        signal salen()       // los iconos salen de su botón del dock
+        signal vuelven()     // y vuelven a él al cerrar
 
         readonly property int lado: Math.round(Math.max(64, Math.min(92, raiz.height * 0.06)))
         readonly property int columnas: Math.max(5, Math.min(9, Math.floor(raiz.width * 0.78 / (lado * 1.9))))
@@ -136,12 +167,14 @@ Item {
             return p
         }
         onFiltroChanged: { seleccion = filtro.length ? 0 : -1; lista.contentY = 0 }
-        onCatChanged: { seleccion = -1; teclado = false; lista.contentY = 0 }
+        onCatChanged: { gotaChips.listo = raiz.aLaVista; seleccion = -1; teclado = false; lista.contentY = 0 }
 
         function preparar() {
             filtro = ""; buscadorApps.text = ""; cat = "Todas"; seleccion = -1; teclado = false
             lista.contentY = 0
+            gotaChips.listo = false          // la gota de «Todas» ya está en su sitio al abrir
         }
+        onVuelven: gotaChips.listo = false
         function enfocar() { buscadorApps.forceActiveFocus() }
         function lanzar(app) {
             if (!app) return
@@ -162,34 +195,33 @@ Item {
         // fondo: el de Aurora desenfocado (no se ve nada de lo que hay detrás)
         Item {
             anchors.fill: parent
-            opacity: raiz.abierto ? 1 : 0
-            Behavior on opacity { Suave { duration: raiz.abierto ? 220 : 160 } }
+            opacity: raiz.aLaVista ? 1 : 0
+            Behavior on opacity { enabled: lanzador.animado; Suave { duration: raiz.aLaVista ? 240 : 220 } }
             Rectangle { anchors.fill: parent; color: "#0b0d1a" }
+            // el fondo de pantalla ya desenfocado que comparte todo Aurora (lo prepara aurora-fondo)
             Image {
                 id: fondo
-                anchors.fill: parent; anchors.margins: -80
-                source: lanzador.fondo
+                anchors.fill: parent
+                source: lanzador.fondoCristal || lanzador.fondo
                 fillMode: Image.PreserveAspectCrop
-                sourceSize.width: 960          // pequeño: el desenfoque lo disimula y va mucho más rápido
-                visible: raiz.sinGrafica       // sin gráfica: el fondo tal cual, oscurecido
+                cache: false; retainWhileLoading: true
+                sourceSize.width: 960
+                visible: raiz.sinGrafica || lanzador.fondoCristal !== ""
             }
-            MultiEffect {
-                visible: !raiz.sinGrafica
-                anchors.fill: fondo; source: fondo
-                blurEnabled: true; blur: 1.0; blurMax: 64; saturation: 0.25
+            MultiEffect {                      // con el fondo clásico no hay imagen preparada: se desenfoca aquí
+                visible: !fondo.visible
+                anchors.fill: fondo; anchors.margins: -80; source: fondo
+                blurEnabled: visible; blur: 1.0; blurMax: 64; saturation: 0.25
             }
-            Rectangle { anchors.fill: parent; color: "#0b0d1a"; opacity: (lanzador.oscuro ? 0.45 : 0.30) + (raiz.sinGrafica ? 0.25 : 0) }
+            Rectangle { anchors.fill: parent; color: "#0b0d1a"; opacity: (lanzador.oscuro ? 0.45 : 0.30) + (raiz.sinGrafica && !lanzador.fondoCristal ? 0.25 : 0) }
             MouseArea { anchors.fill: parent; onClicked: raiz.cerrar() }
         }
 
         Item {
             id: contenidoApps
             anchors.fill: parent
-            opacity: raiz.abierto ? 1 : 0
-            scale: raiz.abierto ? 1 : 1.05
-            // al abrir, los iconos se asientan desde un poco más grandes; al cerrar, todo va más rápido
-            Behavior on opacity { Suave { duration: raiz.abierto ? 220 : 150 } }
-            Behavior on scale { Suave { duration: raiz.abierto ? 280 : 170 } }
+            opacity: raiz.aLaVista ? 1 : 0
+            Behavior on opacity { enabled: lanzador.animado; Suave { duration: raiz.aLaVista ? 140 : 240; easing.type: raiz.aLaVista ? Easing.OutQuad : Easing.InQuad } }
 
             // ---- buscador
             Rectangle {
@@ -197,6 +229,7 @@ Item {
                 width: 380; height: 40; radius: 20
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: Math.round(raiz.height * 0.05)
+                transform: Translate { id: subeCaja }
                 color: Qt.rgba(1, 1, 1, buscadorApps.activeFocus ? 0.20 : 0.14)
                 border.color: Qt.rgba(1, 1, 1, 0.25)
                 Behavior on color { ColorAnimation { duration: 150 } }
@@ -233,6 +266,16 @@ Item {
                 }
             }
 
+            // la caja, los filtros y los botones suben 16 px a su sitio
+            SpringAnimation { id: sube; target: subeCaja; property: "y"; from: 16; to: 0; spring: 3.6; damping: 0.41; epsilon: 0.05 }
+            NumberAnimation { id: baja; target: subeCaja; property: "y"; to: 16; duration: 220; easing.type: Easing.InQuad }
+            Connections {
+                target: vistaApps
+                enabled: lanzador.animado
+                function onSalen() { baja.stop(); sube.restart() }
+                function onVuelven() { sube.stop(); baja.restart() }
+            }
+
             // ---- categorías (como los filtros de Aplicaciones del Mac)
             // la elegida la marca una gota de cristal que viaja entre ellas
             A.GotaSelector {
@@ -241,12 +284,14 @@ Item {
                 y: chips.y; alto: 32
                 ox: chips.x + (meta ? meta.x : 0); ow: meta ? meta.width : 0
                 opacity: chips.opacity
+                transform: Translate { y: subeCaja.y }
             }
             Row {
                 id: chips
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.top: cajaApps.bottom; anchors.topMargin: 18
                 spacing: 8
+                transform: Translate { y: subeCaja.y }
                 opacity: vistaApps.filtro.length ? 0.35 : 1
                 Behavior on opacity { Suave {} }
                 Repeater {
@@ -335,6 +380,57 @@ Item {
                                         readonly property bool elegida: vistaApps.seleccion === seccion.base + index
                                                                         && (vistaApps.teclado || vistaApps.filtro.length > 0)
                                         width: vistaApps.celdaAncho; height: vistaApps.celdaAlto
+
+                                        // --- sale del botón de Aplicaciones del dock y vuelve a él.
+                                        // Las de abajo (más cerca del dock) salen antes: van llegando una tras otra.
+                                        property real sale: 1            // 0 = en el dock, 1 = en su sitio
+                                        property real lejosX: 0
+                                        property real lejosY: 0
+                                        opacity: Math.min(1, Math.max(0, sale * 1.8))
+                                        transform: [
+                                            Scale {
+                                                origin.x: celda.width / 2; origin.y: vistaApps.lado / 2 + 8
+                                                xScale: 0.5 + 0.5 * celda.sale; yScale: xScale
+                                            },
+                                            Translate { x: celda.lejosX * 0.38 * (1 - celda.sale); y: celda.lejosY * 0.38 * (1 - celda.sale) }
+                                        ]
+                                        function medir() {               // dónde queda y cuánto espera (-1: no se ve)
+                                            var p = celda.parent.mapToItem(lista, celda.x + width / 2, celda.y + vistaApps.lado / 2 + 8)
+                                            if (!seccion.visible || p.y < -height || p.y > lista.height + height) return -1
+                                            lejosX = vistaApps.origen.x - lista.x - p.x
+                                            lejosY = vistaApps.origen.y - lista.y - p.y
+                                            var f = Math.floor(Math.max(0, lista.height - p.y) / height), c = index % vistaApps.columnas
+                                            return Math.min(5, f) * 22 + c * 8
+                                        }
+                                        Connections {
+                                            target: vistaApps
+                                            enabled: lanzador.animado
+                                            function onSalen() {
+                                                vuelve.stop(); sale1.stop()
+                                                var e = celda.medir()
+                                                if (e < 0) { celda.sale = 1; return }
+                                                celda.sale = 0
+                                                pausaS.duration = e
+                                                sale1.restart()
+                                            }
+                                            function onVuelven() {
+                                                sale1.stop()
+                                                var e = celda.medir()
+                                                if (e < 0) return
+                                                pausaV.duration = Math.max(0, 60 - e * 0.35)
+                                                vuelve.restart()
+                                            }
+                                        }
+                                        SequentialAnimation {
+                                            id: sale1
+                                            PauseAnimation { id: pausaS }
+                                            SpringAnimation { target: celda; property: "sale"; to: 1; spring: 2.6; damping: 0.34; epsilon: 0.002 }
+                                        }
+                                        SequentialAnimation {
+                                            id: vuelve
+                                            PauseAnimation { id: pausaV }
+                                            NumberAnimation { target: celda; property: "sale"; to: 0; duration: 210; easing.type: Easing.InQuad }
+                                        }
                                         onElegidaChanged: if (elegida) {
                                             var p = celda.mapToItem(columnaSecciones, 0, 0)
                                             if (p.y < lista.contentY) lista.contentY = Math.max(0, p.y - 40)
@@ -422,6 +518,7 @@ Item {
                 anchors.right: parent.right; anchors.rightMargin: Math.round(raiz.width * 0.03)
                 anchors.bottom: parent.bottom; anchors.bottomMargin: Math.round(raiz.height * 0.035)
                 spacing: 12
+                transform: Translate { y: subeCaja.y }
                 Repeater {
                     model: [["Bloquear", "system-lock-screen", "loginctl lock-session"],
                             ["Cerrar sesión", "system-log-out", "qdbus6 org.kde.LogoutPrompt /LogoutPrompt promptLogout"],
@@ -625,7 +722,7 @@ Item {
         Rectangle {
             anchors.fill: parent
             color: "#000000"
-            opacity: raiz.abierto ? (buscador.o ? 0.30 : 0.16) : 0
+            opacity: raiz.aLaVista ? (buscador.o ? 0.30 : 0.16) : 0
             Behavior on opacity { Suave { duration: 200 } }
             MouseArea { anchors.fill: parent; onClicked: raiz.cerrar() }
         }
@@ -639,11 +736,11 @@ Item {
             y: Math.round(raiz.height * 0.2)
             // como los paneles del vídeo de referencia: sale de golpe al 98 % y se asienta en 0,14 s;
             // al cerrar se desvanece en 0,13 s
-            opacity: raiz.abierto ? 1 : 0
-            scale: raiz.abierto ? 1 : 0.98
+            opacity: raiz.aLaVista ? 1 : 0
+            scale: raiz.aLaVista ? 1 : 0.98
             transformOrigin: Item.Top
-            Behavior on opacity { NumberAnimation { duration: raiz.abierto ? 16 : 130; easing.type: Easing.OutQuad } }
-            Behavior on scale { NumberAnimation { duration: raiz.abierto ? 140 : 130
+            Behavior on opacity { NumberAnimation { duration: raiz.aLaVista ? 16 : 130; easing.type: Easing.OutQuad } }
+            Behavior on scale { NumberAnimation { duration: raiz.aLaVista ? 140 : 130
                 easing.type: Easing.BezierSpline; easing.bezierCurve: [0.15, 0.5, 0.6, 1, 1, 1] } }
             Behavior on height { Suave { duration: 220 } }
 
@@ -1005,7 +1102,7 @@ Item {
         Text {
             anchors.top: panelB.bottom; anchors.topMargin: 14
             anchors.horizontalCenter: panelB.horizontalCenter
-            opacity: raiz.abierto ? 0.9 : 0
+            opacity: raiz.aLaVista ? 0.9 : 0
             Behavior on opacity { Suave {} }
             text: "Ctrl+1 Apps   ·   Ctrl+2 Archivos   ·   Ctrl+3 Acciones   ·   Ctrl+4 Portapapeles   ·   Esc cerrar"
             color: "white"; style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.35)

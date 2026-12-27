@@ -71,6 +71,9 @@ class VentanasAurora {
         if (w.hasDecoration) {
             return true;
         }
+        if (!w.moveable && !w.fullScreen) {
+            return false;           // superficies del escritorio (isla, Aplicaciones, avisos): se mueven solas
+        }
         if (w.popupWindow || w.lockScreen || w.outline || !w.managed) {
             return false;
         }
