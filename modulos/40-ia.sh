@@ -16,6 +16,7 @@
 #    (fotos realistas, licencia Apache 2.0) en ~/ia/comfyui. Unos 12 GB de modelos.
 #    Lo usan la app «Imágenes», Auraxia y la orden  aurora-imagen crear "..."
 #    Solo se enciende al pedir una imagen y se apaga solo tras 10 minutos sin usarlo.
+#  - Vídeos cortos (opcional, con lo anterior): Wan 2.2 de 5B. Unos 13 GB más de modelos.
 # =============================================================================
 
 DIR_IA="${DIR_IA:-$HOME/ia}"
@@ -26,6 +27,13 @@ MODELOS_IMAGEN=(
     "diffusion_models|z_image_turbo_int8_convrot.safetensors|diffusion_models/z_image_turbo_int8_convrot.safetensors|be517ebd47c912a5626a588e1aeea43e6be4a43c0cdcd2b48a2a780d9f358635"
     "text_encoders|qwen_3_4b_fp8_mixed.safetensors|text_encoders/qwen_3_4b_fp8_mixed.safetensors|"
     "vae|ae.safetensors|vae/ae.safetensors|"
+)
+# Vídeos cortos (opcional): Wan 2.2 de 5B, licencia Apache 2.0. La versión fp8 cabe en 8 GB de gráfica
+URL_HF="https://huggingface.co"
+MODELOS_VIDEO=(
+    "diffusion_models|Wan2_2-TI2V-5B_fp8_e4m3fn_scaled_KJ.safetensors|Kijai/WanVideo_comfy_fp8_scaled/resolve/main/TI2V|"
+    "text_encoders|umt5_xxl_fp8_e4m3fn_scaled.safetensors|Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files/text_encoders|"
+    "vae|wan2.2_vae.safetensors|Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/vae|"
 )
 VENV_PYTORCH="$DIR_IA/pytorch"
 # Modelo que se ofrece descargar. Se puede cambiar así:
@@ -153,6 +161,19 @@ _ia_imagenes() {
         _ia_bajar "$URL_ZIMAGE/$ruta" "$DIR_COMFYUI/models/$carpeta/$nombre" "$sha" || fallo=1
     done
     (( fallo )) && aviso "Faltan modelos por bajar: el generador no funcionará hasta que estén."
+
+    # Vídeos: si ya se empezaron a bajar, se terminan sin volver a preguntar
+    local dif="$DIR_COMFYUI/models/diffusion_models/${MODELOS_VIDEO[0]#*|}"; dif="${dif%%|*}"
+    if [[ -f "$dif" ]] || preguntar "¿Añadir también vídeos cortos (Wan 2.2)? (unos 13 GB más; cada vídeo tarda varios minutos)" s; then
+        fallo=0
+        for m in "${MODELOS_VIDEO[@]}"; do
+            IFS='|' read -r carpeta nombre ruta sha <<<"$m"
+            _ia_bajar "$URL_HF/$ruta/$nombre" "$DIR_COMFYUI/models/$carpeta/$nombre" "$sha" || fallo=1
+        done
+        (( fallo )) && aviso "Faltan modelos de vídeo por bajar: las imágenes funcionan, los vídeos todavía no."
+    else
+        saltado "Vídeos cortos (luego: ./instalar.sh --solo ia)"
+    fi
 
     # Servicio (solo se enciende al pedir una imagen) y temporizador que lo apaga tras 10 min sin uso
     local origen="$RAIZ/interfaz/systemd"

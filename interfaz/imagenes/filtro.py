@@ -109,6 +109,17 @@ def comprobar(texto, ia=None):
     return None
 
 
+MOTIVO_FOTO = ("Esto no lo creo: no hago vídeos sexuales a partir de una foto que no he creado yo, porque no puedo saber "
+               "si es una persona real. Con personajes inventados y adultos sí puedo.")
+
+
+def comprobar_video(texto, imagen_ajena=False, ia=None):
+    """Como comprobar(), pero además: con una foto de fuera no se sabe quién sale, así que nada sexual con ella."""
+    if imagen_ajena and _alguno(SEXUAL, _normal(texto or "")):
+        return MOTIVO_MENOR if _alguno(MENOR, _normal(texto or "")) or _edad_menor(texto or "") else MOTIVO_FOTO
+    return comprobar(texto, ia)
+
+
 # Lo que se añade siempre por detrás para que el modelo no confunda edades en lo que sí se crea
 REFUERZO_ADULTOS = "all people depicted are adults over 25 years old"
 
