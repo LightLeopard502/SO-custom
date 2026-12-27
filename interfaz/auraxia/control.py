@@ -99,7 +99,8 @@ Datos útiles del sistema:
 - Volumen: aurora-control volumen 0-100 · silenciar: aurora-control mudo · brillo: aurora-control brillo 0-100
 - Wi-Fi: aurora-control wifi · Bluetooth: aurora-control bluetooth · No molestar: aurora-control no-molestar
 - Música (Spotify): aurora-control musica play|siguiente|anterior · playerctl --player spotify pause|play
-- Fondo de pantalla: aurora-fondo dinamico | clasico
+- Fondo de pantalla: aurora-fondo dinamico | clasico | imagen RUTA
+- Crear imágenes (fotos realistas, logos, fondos...): herramienta crear_imagen. «la 2 más grande / vertical / otra versión» = vuelve a llamarla cambiando formato o descripción
 - Aviso en la isla: aurora-isla aviso "Título" "Texto"
 - VS Code en una carpeta: code RUTA · Terminal: konsole --workdir RUTA
 - Modo juego / rendimiento: aurora-rendimiento estado · aurora-juego estado
@@ -239,6 +240,21 @@ HERRAMIENTAS = [
         "parameters": {"type": "object", "properties": {
             "teclas": {"type": "string"}, "que_hace": {"type": "string"}},
             "required": ["teclas", "que_hace"]}}},
+    {"type": "function", "function": {
+        "name": "crear_imagen",
+        "description": ("Crea imágenes en el PC con el generador local (fotos realistas por defecto, sin internet). "
+                        "Úsala cuando pida una imagen, foto, logo, dibujo o fondo de pantalla. En descripcion escribe "
+                        "en INGLÉS una descripción detallada (sujeto, lugar, composición, luz, colores); los textos que "
+                        "deban salir en la imagen, tal cual y entre comillas. Nunca nada sexual con menores ni de "
+                        "personas reales."),
+        "parameters": {"type": "object", "properties": {
+            "descripcion": {"type": "string"},
+            "formato": {"type": "string", "enum": ["cuadrada", "horizontal", "vertical", "fondo"]},
+            "estilo": {"type": "string", "enum": ["foto", "libre", "ilustracion", "3d", "anime", "logo", "acuarela"],
+                       "description": "foto (realista) si no dice otra cosa"},
+            "cantidad": {"type": "integer", "description": "1 a 4"},
+            "que_hace": {"type": "string"}},
+            "required": ["descripcion", "que_hace"]}}},
 ]
 
 # --- qué puede hacer sola, qué pregunta y qué NUNCA hace ---------------------------------------
@@ -729,6 +745,51 @@ class Agente:
             pass
         self.avisar({"tipo": "fin"})
 
+    def _crear_imagen(self, n, args, que_hace):
+        """Imágenes con el motor local (ComfyUI). La isla enseña el progreso y el chat, las imágenes."""
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "imagenes"))
+        import motor
+        cantidad = max(1, min(4, int(args.get("cantidad") or 1)))
+        formato, estilo = args.get("formato") or "cuadrada", args.get("estilo") or "foto"
+        texto = que_hace or ("Creando imagen" if cantidad == 1 else f"Creando {cantidad} imágenes")
+        self.avisar({"tipo": "paso", "id": n, "texto": texto, "detalle": f"crear_imagen · {estilo} · {cantidad}", "estado": "marcha"})
+
+        def avisar(e):
+            if e["tipo"] == "progreso":
+                titulo = "Creando imagen" if e["de"] == 1 else f"Creando imagen {e['imagen']} de {e['de']}"
+                subprocess.Popen(["aurora-isla", "progreso", titulo, str(e["porcentaje"])],
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                self.avisar({"tipo": "paso", "id": n, "texto": f"{texto} ({e['porcentaje']} %)",
+                             "detalle": f"crear_imagen · {estilo} · {cantidad}", "estado": "marcha"})
+            elif e["tipo"] == "vista":
+                self.avisar({"tipo": "imagen-vista", "id": n, "jpeg": e["jpeg"]})
+            elif e["tipo"] == "estado":
+                self.avisar({"tipo": "paso", "id": n, "texto": e["texto"], "detalle": "", "estado": "marcha"})
+        try:
+            r = motor.crear(args.get("descripcion", ""), formato, estilo, cantidad, avisar=avisar,
+                            soltar_al_acabar=True, parar=self.parar,
+                            revisar_con_ia=False)       # quien escribe la descripción ya es la IA
+        except ValueError as e:                          # uno de los dos bloqueos fijos
+            self.avisar({"tipo": "paso", "id": n, "texto": "No la creo", "detalle": "", "estado": "no"})
+            return f"BLOQUEADO: {e} Explícaselo al usuario con tacto y ofrece otra idea."
+        finally:
+            subprocess.Popen(["aurora-isla", "progreso", "fin"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        rutas = r["rutas"]
+        if not rutas:
+            self.avisar({"tipo": "paso", "id": n, "texto": "Parado sin crear imágenes", "detalle": "", "estado": "no"})
+            return "No se ha creado ninguna imagen (parado)."
+        hecho = "Imagen creada" if len(rutas) == 1 else f"{len(rutas)} imágenes creadas"
+        self.avisar({"tipo": "paso", "id": n, "texto": f"{hecho} en tu PC ({r['segundos']:.0f} s)".replace(".", ","),
+                     "detalle": f"crear_imagen · {estilo} · {len(rutas)}", "estado": "hecho"})
+        self.avisar({"tipo": "imagenes", "id": n, "rutas": rutas})
+        try:
+            acciones.anotar("imagen", f"Imágenes creadas: {', '.join(rutas)}")
+        except Exception:
+            pass
+        return ("Hecho. Imágenes guardadas (el usuario ya las ve en el chat, numeradas): "
+                + "; ".join(f"{i + 1}: {x}" for i, x in enumerate(rutas))
+                + ". Para ponerla de fondo: aurora-fondo imagen RUTA. Responde breve, sin repetir las rutas.")
+
     def _apuntar_paso(self, nombre, args, resultado):
         """Para la memoria: «herramienta(lo importante)» y si falló."""
         txt = resultado[0] if isinstance(resultado, tuple) else str(resultado or "")
@@ -756,6 +817,8 @@ class Agente:
 
     def _herramienta(self, n, nombre, args):
         que_hace = (args.get("que_hace") or "").strip()
+        if nombre == "crear_imagen":
+            return self._crear_imagen(n, args, que_hace)
         if nombre == "ejecutar":
             cmd = (args.get("comando") or "").strip()
             if not cmd:
