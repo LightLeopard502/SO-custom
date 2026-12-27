@@ -489,7 +489,7 @@ def main_isla():
             elif vista in ("aviso", "avisoBotones", "hecho", "copiado", "volumen"):
                 op("cerrar", "Descartar", "cerrar")
             elif vista in ("imagen", "imagenGrande"):
-                op("cancelar-imagen", "Cancelar la imagen", "cerrar")
+                op("cancelar-imagen", "Cancelar el vídeo" if self._imagen.get("que") == "vídeo" else "Cancelar la imagen", "cerrar")
             elif vista == "progreso":
                 op("quitar-progreso", "Ocultar esta tarea", "cerrar")
             elif vista == "subtitulos":
@@ -563,7 +563,7 @@ def main_isla():
                 nuevo = "movilLlamada"           # te están llamando al móvil
             elif self.temporal:
                 nuevo = self.temporal
-            elif self._imagen and time.time() - self._imagen["hora"] < 180:
+            elif self._imagen and time.time() - self._imagen["hora"] < (900 if self._imagen["que"] == "vídeo" else 180):
                 nuevo = "imagen"                 # creando una imagen (también si se pidió por voz)
             elif self._orden.get("estado") in ("escuchando", "pensando", "trabajando"):
                 nuevo = "orden"
@@ -983,7 +983,7 @@ def main_isla():
             """Generador de imágenes (imagenes/generador.py): progreso con vista previa y aviso final."""
             if m.get("estado") == "marcha":
                 self._imagen = {k: m.get(k) for k in ("texto", "frase", "detalle", "porcentaje", "vista", "formato", "grande")}
-                self._imagen["hora"] = time.time()
+                self._imagen["hora"], self._imagen["que"] = time.time(), m.get("que") or "imagen"
                 self.cambio.emit()
                 self._decidir()
                 return
@@ -1006,6 +1006,12 @@ def main_isla():
                 subprocess.Popen(["dolphin", "--select", ultima], **nulo)
             seg = float(m.get("segundos") or 0)
             tardo = f"{int(seg // 60)} min {int(seg % 60)} s" if seg >= 60 else f"{seg:.0f} s"
+            if m.get("que") == "vídeo":
+                mini = m.get("miniatura") or ""
+                self.avisar("Vídeo listo", "Guardado en Vídeos › Creados", "imagen", segundos=12, cuando=tardo,
+                            imagen=Path(mini).as_uri() if mini else "", al_tocar=ver,
+                            botones=[("Ver", ver), ("Carpeta", carpeta)])
+                return
             self.avisar("Imagen lista" if len(rutas) == 1 else f"{len(rutas)} imágenes listas",
                         "Guardada en Imágenes › Creadas", "imagen", segundos=9, cuando=tardo,
                         imagen=Path(ultima).as_uri(), al_tocar=ver,

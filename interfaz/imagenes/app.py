@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""App «Imágenes» de Aurora: escribes lo que quieres ver y lo crea tu gráfica (ver generador.py).
+"""App «Imágenes» de Aurora: escribes lo que quieres ver (imagen o vídeo) y lo crea tu gráfica (ver generador.py).
 
   aurora-imagenes            abre la ventana (si ya está abierta, la trae delante)
   aurora-imagenes RUTA       la abre enseñando esa imagen
@@ -35,7 +35,7 @@ def tema_oscuro():
 
 
 def main():
-    from PyQt6.QtCore import QFileSystemWatcher, QObject, QTimer, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
+    from PyQt6.QtCore import QFileSystemWatcher, QMimeData, QObject, QTimer, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
     from PyQt6.QtGui import QGuiApplication, QIcon, QImage
     from PyQt6.QtNetwork import QLocalServer, QLocalSocket
     from PyQt6.QtQml import QQmlApplicationEngine
@@ -70,13 +70,14 @@ def main():
             self._pct, self._vista, self._titulo = 0, "", ""
             self._lista = []
             self._ingles = ("", "")          # (español que enseñamos, su versión en inglés)
-            self._instalado = generador.instalado()
+            self._instalado, self._con_video = generador.instalado(), generador.instalado_video()
+            self._que, self._formato = "imagen", "cuadrada"
             self.parar = threading.Event()
             self.hilo = None
             self._evento.connect(self._recibir)
             self.releer()
             # modo claro/oscuro en directo, y la carpeta por si llegan imágenes (de Auraxia) o se borran
-            self.vigia = QFileSystemWatcher([str(CONF_KDE), str(generador.carpeta_salida())], self)
+            self.vigia = QFileSystemWatcher([str(CONF_KDE), str(generador.carpeta_salida()), str(generador.carpeta_videos())], self)
             self.espera = QTimer(self, singleShot=True, interval=250)
             self.espera.timeout.connect(self._mirar)
             self.vigia.directoryChanged.connect(lambda _: self.espera.start())
@@ -89,7 +90,7 @@ def main():
             self.releer()
 
         def releer(self):
-            nueva = generador.recientes(60)
+            nueva = generador.recientes(60, videos=True)
             if nueva != self._lista:
                 self._lista = nueva
                 self.cambioLista.emit()
@@ -102,15 +103,32 @@ def main():
         porcentaje = pyqtProperty(int, lambda s: s._pct, notify=cambio)
         vista = pyqtProperty(str, lambda s: s._vista, notify=cambio)
         instalado = pyqtProperty(bool, lambda s: s._instalado, notify=cambio)
+        conVideo = pyqtProperty(bool, lambda s: s._con_video, notify=cambio)
+        formato = pyqtProperty(str, lambda s: s._formato, notify=cambio)      # y su forma, para el hueco
+        que = pyqtProperty(str, lambda s: s._que, notify=cambio)              # lo que se está creando: imagen | vídeo
         lista = pyqtProperty("QStringList", lambda s: s._lista, notify=cambioLista)
 
         @pyqtSlot(str, result=str)
         def url(self, ruta):
             return QUrl.fromLocalFile(ruta).toString() if ruta else ""
 
+        @pyqtSlot(str, result=str)
+        def miniatura(self, ruta):
+            return self.url(generador.miniatura(ruta))
+
+        @pyqtSlot(str, result=bool)
+        def esVideo(self, ruta):
+            return generador.es_video(ruta)
+
+        @pyqtSlot(QUrl, result=str)
+        def ruta(self, url):
+            return url.toLocalFile()
+
         @pyqtSlot(str, result="QVariantMap")
         def ficha(self, ruta):
             f = dict(generador.ficha(ruta))
+            if generador.es_video(ruta):
+                return f
             tam = QImage(ruta).size() if ruta else None
             f["medidas"] = f"{tam.width()} × {tam.height()}" if tam and tam.width() > 0 else ""
             return f
@@ -120,8 +138,16 @@ def main():
             self.hilo = threading.Thread(target=fn, daemon=True)
             self.hilo.start()
 
+        @pyqtSlot(str, str, str)
+        def mejorarVideo(self, texto, desde, _=""):
+            f = generador.ficha(desde) if desde else {}
+            self._mejorar(texto, lambda: generador.mejorar_video(texto, f.get("ingles") or f.get("pedido") or ""))
+
         @pyqtSlot(str, str)
         def mejorar(self, texto, estilo):
+            self._mejorar(texto, lambda: generador.mejorar(texto, estilo))
+
+        def _mejorar(self, texto, pedir):
             if self._estado != "quieta" or not texto.strip():
                 return
             self._estado, self._error = "mejorando", ""
@@ -129,7 +155,7 @@ def main():
 
             def hacer():
                 try:
-                    self._evento.emit({"tipo": "mejorada", "textos": generador.mejorar(texto, estilo)})
+                    self._evento.emit({"tipo": "mejorada", "textos": pedir()})
                 except OSError:
                     self._evento.emit({"tipo": "fallo", "texto": "La IA de tu PC (Ollama) no contesta. Enciéndela con: "
                                                                  "sudo systemctl start ollama"})
@@ -140,14 +166,30 @@ def main():
         @pyqtSlot(str, str, str, int)
         def crear(self, texto, formato, estilo, n):
             texto = texto.strip()
+            ingles = self._ingles[1] if texto == self._ingles[0] else ""
+            self._crear(texto, formato, "imagen", lambda avisar: generador.crear(
+                texto, formato, estilo, n, avisar, ingles, parar=self.parar))
+
+        @pyqtSlot(str, str, int, str, str)
+        def crearVideo(self, texto, desde, segundos, calidad, formato):
+            texto = texto.strip()
+            ingles = self._ingles[1] if texto == self._ingles[0] else ""
+            try:
+                formato = generador.formato_de(desde) if desde else formato if formato != "fondo" else "horizontal"
+            except (OSError, ImportError):
+                self.aviso.emit("No se puede abrir esa imagen")
+                return
+            self._crear(texto, formato, "vídeo", lambda avisar: generador.crear_video(
+                texto, desde, segundos, calidad, formato, avisar, ingles, parar=self.parar))
+
+        def _crear(self, texto, formato, que, trabajo):
             if self._estado != "quieta" or not texto:
                 return
-            ingles = self._ingles[1] if texto == self._ingles[0] else ""
-            self._estado, self._error, self._vista, self._pct = "creando", "", "", 0
-            self._titulo, self._detalle = "Creando imagen", "Preparando…"
+            self._estado, self._error, self._vista, self._pct, self._que = "creando", "", "", 0, que
+            self._titulo, self._detalle, self._formato = f"Creando {que}", "Preparando…", formato
             self.parar.clear()
             self.cambio.emit()
-            en_isla = generador.contar_en_isla(texto, formato)
+            en_isla = generador.contar_en_isla(texto, formato, que=que)
 
             def avisar(e):
                 en_isla(e)
@@ -155,7 +197,7 @@ def main():
 
             def hacer():
                 try:
-                    r = generador.crear(texto, formato, estilo, n, avisar, ingles, parar=self.parar)
+                    r = trabajo(avisar)
                     self._evento.emit({"tipo": "fin", **r})
                 except Exception as e:
                     self._evento.emit({"tipo": "fallo", "texto": str(e)})
@@ -166,6 +208,13 @@ def main():
             f = generador.ficha(ruta)
             if f.get("pedido"):
                 self._ingles = (f["pedido"], f.get("ingles", ""))
+                if generador.es_video(ruta):
+                    desde = f.get("desde", "")
+                    if not os.path.isfile(desde):
+                        self.aviso.emit("Ya no está la imagen de la que partía")
+                        return
+                    self.crearVideo(f["pedido"], desde, f.get("duracion", 3), f.get("calidad", "rapida"), f.get("formato", ""))
+                    return
                 self.crear(f["pedido"], f.get("formato", "cuadrada"), f.get("estilo", "foto"), 1)
 
         @pyqtSlot()
@@ -180,7 +229,7 @@ def main():
                 self._detalle = e["texto"]
             elif t == "progreso":
                 self._pct = e["porcentaje"]
-                self._titulo = "Creando imagen" if e["de"] == 1 else f"Creando imagen {e['imagen']} de {e['de']}"
+                self._titulo = f"Creando {self._que}" if e["de"] == 1 else f"Creando imagen {e['imagen']} de {e['de']}"
                 self._detalle = f"Paso {e['paso']} de {e['pasos']}" if e["paso"] else "Preparando…"
                 if not e["paso"]:
                     self._vista = ""
@@ -214,6 +263,12 @@ def main():
 
         @pyqtSlot(str)
         def copiar(self, ruta):
+            if generador.es_video(ruta):             # se copia el archivo, para pegarlo en una carpeta o en WhatsApp
+                m = QMimeData()
+                m.setUrls([QUrl.fromLocalFile(ruta)])
+                QGuiApplication.clipboard().setMimeData(m)
+                self.aviso.emit("Vídeo copiado")
+                return
             im = QImage(ruta)
             if im.isNull():
                 self.aviso.emit("No se ha podido copiar")
@@ -233,9 +288,9 @@ def main():
         @pyqtSlot(str, QUrl)
         def guardar(self, ruta, destino):
             d = destino.toLocalFile()
-            d = d if Path(d).suffix else d + ".png"
+            d = d if Path(d).suffix else d + (".mp4" if generador.es_video(ruta) else ".png")
             try:
-                if Path(d).suffix.lower() in (".jpg", ".jpeg", ".webp"):
+                if not generador.es_video(ruta) and Path(d).suffix.lower() in (".jpg", ".jpeg", ".webp"):
                     if not QImage(ruta).save(d, quality=95):
                         raise OSError
                 else:
@@ -248,10 +303,13 @@ def main():
         def dictar(self):
             self._lanzar("aurora-dictado")
 
-        @pyqtSlot(result=str)
-        def ultimoTiempo(self):
-            f = generador.ficha(self._lista[0]) if self._lista else {}
-            return f"la última tardó {f['segundos']:.0f} s" if f.get("segundos") else ""
+        @pyqtSlot(bool, result=str)
+        def ultimoTiempo(self, video):
+            ultima = next((x for x in self._lista if generador.es_video(x) == video), "")
+            seg = generador.ficha(ultima).get("segundos") if ultima else 0
+            if seg:
+                return ("el último tardó " if video else "la última tardó ") + generador.tiempo_corto(seg)
+            return "tarda varios minutos" if video else ""
 
     g = Gestor()
     servidor = QLocalServer(app)
