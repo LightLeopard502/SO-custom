@@ -66,6 +66,9 @@ class VentanasAurora {
         if (!String(w.windowClass).trim()) {
             return false;           // las del propio KWin (el hueco de cristal, «¿Qué pones al lado?») se animan solas
         }
+        if (w.width < 8 || w.height < 8) {
+            return false;           // las invisibles que abre el portapapeles (wl-copy) un instante
+        }
         if (w.windowClass == "plasmashell plasmashell" || w.windowClass == "plasmashell org.kde.plasmashell") {
             return w.hasDecoration;
         }
