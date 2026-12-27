@@ -559,6 +559,20 @@ def dock():
             "iconos": barra_iconos()}
 
 
+ESQUINAS = {"ArribaIzquierda": "nada", "ArribaDerecha": "todas", "AbajoIzquierda": "nada", "AbajoDerecha": "nada"}
+
+
+def ventanas():
+    return {"esquinas": {c: kleer("kwinrc", ["Effect-aurora_todas"], c, v) for c, v in ESQUINAS.items()}}
+
+
+def poner_esquina(cual, que):
+    if cual not in ESQUINAS or que not in ("nada", "todas", "escritorio", "apps", "bloquear"):
+        return "Esa esquina no existe"
+    return kescribir("kwinrc", ["Effect-aurora_todas"], cual, que) or \
+        corre("qdbus6", "org.kde.KWin", "/Effects", "org.kde.kwin.Effects.reconfigureEffect", "aurora_todas")
+
+
 def barra_iconos():
     try:
         return json.loads(sh(orden_aurora("aurora-barra"), "estado"))
@@ -690,6 +704,7 @@ ATAJOS = [
     ("Super + Mayús + E", "Escribir con Auraxia"), ("Espacio, en Archivos", "Vista rápida"),
     ("Super + ← / →", "Ventana a media pantalla"), ("Super + ↑", "Maximizar"),
     ("Super + Ctrl + D", "Ver el escritorio"), ("Alt + Tab", "Cambiar de ventana"),
+    ("Super + Mayús + W", "Todas las ventanas"),
 ]
 
 
@@ -934,7 +949,7 @@ def modos():
 LECTORES = {
     "wifi": wifi, "bluetooth": bluetooth, "red": red, "servidores": servidores,
     "notificaciones": notificaciones, "modos": modos, "sonido": sonido, "pantalla": pantalla, "aspecto": aspecto,
-    "fondo": fondo, "dock": dock, "isla": isla, "auraxia": auraxia, "teclado": teclado, "raton": raton,
+    "fondo": fondo, "dock": dock, "ventanas": ventanas, "isla": isla, "auraxia": auraxia, "teclado": teclado, "raton": raton,
     "movil": movil, "impresoras": impresoras, "energia": energia, "privacidad": privacidad,
     "usuarios": usuarios, "hora": hora, "actualizaciones": actualizaciones, "general": general,
 }
@@ -995,6 +1010,7 @@ def hacer(accion, args):
         "dock": lambda: lanzar(orden_aurora("aurora-dock"), a[0]),
         "barra-icono": lambda: corre(orden_aurora("aurora-barra"), "poner", a[0], "si" if a[1] else "no"),
         "barra-orden": lambda: corre(orden_aurora("aurora-barra"), "orden", a[0]),
+        "esquina": lambda: poner_esquina(a[0], a[1]),
         "isla": lambda: isla_poner(a[0], "1" if a[1] else "0"),
         "isla-valor": lambda: isla_poner(a[0], str(a[1])),
         "isla-calendario": lambda: lanzar(orden_aurora("aurora-isla"), "calendario"),

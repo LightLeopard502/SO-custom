@@ -31,7 +31,8 @@ Window {
             { id: "pantalla", titulo: "Pantalla", color: "#2E8BFF", claves: "resolucion brillo luz nocturna hz frecuencia escala monitor" },
             { id: "aspecto", titulo: "Aspecto", color: "#2A2A3A", claves: "modo oscuro claro tema iconos color" },
             { id: "fondo", titulo: "Fondo de pantalla", color: "#22B8E0", claves: "fondo imagen wallpaper dinamico" },
-            { id: "dock", titulo: "Dock y barra", color: "#2A2A3A", claves: "dock barra lupa ocultar" },
+            { id: "dock", titulo: "Dock y barra", color: "#2A2A3A", claves: "dock barra lupa ocultar iconos orden" },
+            { id: "ventanas", titulo: "Ventanas", color: "#5B6CFF", claves: "esquinas pantalla todas las ventanas escritorio colocar" },
             { id: "isla", titulo: "Isla", color: "#000000", claves: "isla musica avisos whatsapp calendario" }
         ], [
             { id: "auraxia", titulo: "Auraxia", color: "#8B5CFF", claves: "ia inteligencia artificial modelo ollama control asistente" },
