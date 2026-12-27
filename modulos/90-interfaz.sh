@@ -389,6 +389,8 @@ modulo_interfaz() {
     # «Oye Auraxia»: el detector de su nombre (modelos pequeños, sin internet) y el «tin»
     _aurora_copiar_dir "$AURORA_SRC/oyente" "$AURORA_DST/oyente"
     _aurora_copiar_dir "$AURORA_SRC/captura" "$AURORA_DST/captura"
+    # generador de imágenes en local (aurora-imagen; el motor ComfyUI lo instala el módulo «ia»)
+    _aurora_copiar_dir "$AURORA_SRC/imagenes" "$AURORA_DST/imagenes"
     # traductor (Super+T) y subtítulos en directo (Super+Mayús+T); los modelos los baja _aurora_traductor
     _aurora_copiar_dir "$AURORA_SRC/traductor" "$AURORA_DST/traductor"
     # modos examen, cine y concentración (aurora-modo): el telón del cine y el fondo de la concentración

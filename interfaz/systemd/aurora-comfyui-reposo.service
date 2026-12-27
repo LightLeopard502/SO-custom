@@ -1,0 +1,6 @@
+[Unit]
+Description=Aurora: apaga el generador de imágenes si lleva 10 minutos sin usarse
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/aurora-imagen reposo
