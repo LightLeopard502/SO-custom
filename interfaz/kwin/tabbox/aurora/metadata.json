@@ -1,0 +1,11 @@
+{
+    "KPackageStructure": "KWin/WindowSwitcher",
+    "KPlugin": {
+        "Authors": [{ "Name": "Aurora" }],
+        "Description": "Panel de cristal con las ventanas en fila",
+        "Icon": "preferences-system-windows-switcher-thumbnails",
+        "Id": "aurora",
+        "License": "GPL-3.0",
+        "Name": "Aurora"
+    }
+}
