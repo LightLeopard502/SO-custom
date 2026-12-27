@@ -368,7 +368,7 @@ Window {
 
             Nota {
                 width: parent.width
-                text: "También desde la terminal: aurora-tema, aurora-iconos, aurora-fondo y aurora-dock."
+                text: "También desde la terminal: aurora-tema, aurora-iconos, aurora-cristal, aurora-fondo y aurora-dock."
                 horizontalAlignment: Text.AlignHCenter
             }
         }
