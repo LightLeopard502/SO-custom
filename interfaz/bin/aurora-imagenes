@@ -1,0 +1,4 @@
+#!/bin/sh
+# App «Imágenes» de Aurora: crea imágenes en tu PC. aurora-imagenes [IMAGEN]
+unset QT_WAYLAND_SHELL_INTEGRATION
+exec /usr/bin/python3 /usr/local/share/aurora/imagenes/app.py "$@"

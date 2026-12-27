@@ -1,0 +1,9 @@
+[Unit]
+Description=Aurora: comprueba cada 2 minutos si el generador de imágenes está sin usar
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=2min
+
+[Install]
+WantedBy=timers.target
