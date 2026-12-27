@@ -446,6 +446,7 @@ def aspecto():
     colores = [{"nombre": k, "hex": v} for k, v in _ICONOS.COLORES.items()] if _ICONOS else []
     return {"modo": t["MODO"], "claroDesde": int(t["CLARO_DESDE"] or 8), "oscuroDesde": int(t["OSCURO_DESDE"] or 20),
             "estilo": i["ESTILO"], "color": i["COLOR"].upper(), "colores": colores,
+            "cristal": int(leer_kv(AURORA / "cristal.conf", {"NIVEL": "50"})["NIVEL"] or 50),
             "acento": kleer("kdeglobals", ["General"], "AccentColor", "")}
 
 
@@ -979,6 +980,7 @@ def hacer(accion, args):
         "tema": lambda: lanzar(orden_aurora("aurora-tema"), a[0]),
         "horas": lambda: poner_horas(a[0], a[1]),
         "iconos": lambda: lanzar(orden_aurora("aurora-iconos"), *(["tintado", leer_kv(AURORA / "iconos.conf", {"COLOR": "#A58BFF"})["COLOR"]] if a[0] == "tintado" else [a[0]])),
+        "cristal": lambda: lanzar(orden_aurora("aurora-cristal"), str(int(a[0]))),
         "color-iconos": lambda: poner_color_iconos(a[0]),
         "fondo": lambda: poner_fondo(a[0]),
         "fondo-propio": lambda: fondo_propio(a[0]),

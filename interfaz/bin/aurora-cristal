@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""aurora-cristal — cuánto se ve el fondo a través de la barra, el dock, los paneles y los menús
+
+  aurora-cristal 0..100     0 = transparente · 50 = el de Aurora · 100 = sólido
+  aurora-cristal repetir    vuelve a prepararlo (al entrar y tras una actualización)
+  aurora-cristal estado     dice cómo está ahora
+
+Se elige en Aspecto > «Cristal». El nivel se guarda en ~/.config/aurora/cristal.conf.
+
+Cómo funciona (para tocarlo sin romperlo):
+  - En 50 no hay nada especial: se usan los temas del sistema tal cual.
+  - En otro nivel se hace una copia de los temas «Aurora» de Plasma (barra, paneles, avisos) y de Kvantum
+    (menús) en la carpeta del usuario, con la misma forma y otra opacidad. Los del sistema no se tocan.
+  - El dock y los widgets dibujan su cristal ellos mismos: se les avisa por D-Bus (aurora-estado).
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+DATOS = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
+CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache"))
+CONF = CONFIG / "aurora/cristal.conf"
+PLASMA = Path("/usr/local/share/plasma/desktoptheme/Aurora")
+PLASMA_MIO = DATOS / "plasma/desktoptheme/Aurora"
+KVANTUM = Path("/usr/share/Kvantum")
+KVANTUM_MIO = CONFIG / "Kvantum"
+MARCA = ".hecho-por-aurora-cristal"      # solo se borran las copias que ha hecho este programa
+TEMAS_KVANTUM = ("Aurora", "AuroraDark", "AuroraArchivos", "AuroraArchivosDark",
+                 "AuroraEscritorio", "AuroraEscritorioDark")
+
+
+def opacidad(nivel, ahora, minimo, maximo):
+    """La de siempre en el centro; hacia los lados, hasta el mínimo y el máximo de esa pieza."""
+    v = nivel / 100
+    if v < 0.5:
+        return minimo + (ahora - minimo) * v * 2
+    return ahora + (maximo - ahora) * (v - 0.5) * 2
+
+
+def leer():
+    try:
+        m = re.search(r"^NIVEL=(\d+)", CONF.read_text(), re.M)
+        return max(0, min(100, int(m.group(1)))) if m else 50
+    except OSError:
+        return 50
+
+
+def guardar(nivel):
+    CONF.parent.mkdir(parents=True, exist_ok=True)
+    CONF.write_text("# Cristal de Aurora: 0 transparente, 50 el normal, 100 sólido (se elige en Aspecto)\n"
+                    f"NIVEL={nivel}\n")
+
+
+def limite_plasma(ahora):
+    # la barra y el dock (0,12-0,30) no llevan texto largo: pueden quedar casi sin velo.
+    # Paneles, menús y avisos se leen: nunca bajan de un mínimo.
+    return (0.02 if ahora < 0.2 else 0.06, 0.94) if ahora < 0.5 else (0.34, 0.97)
+
+
+def cambiar_svg(texto, nivel, patron, limite):
+    def uno(m):
+        ahora = float(m.group(2))
+        return f"{m.group(1)}{opacidad(nivel, ahora, *limite(ahora)):.3f}{m.group(3)}"
+    return re.sub(patron, uno, texto)
+
+
+def quitar(carpeta):
+    if (carpeta / MARCA).exists():
+        shutil.rmtree(carpeta)
+
+
+def copiar(origen, destino):
+    """Copia del tema del sistema. Si el usuario ha puesto ahí uno suyo a mano, se respeta."""
+    if destino.exists() and not (destino / MARCA).exists():
+        return False
+    nuevo = destino.with_name(f".{destino.name}.nuevo")
+    shutil.rmtree(nuevo, ignore_errors=True)
+    shutil.copytree(origen, nuevo)
+    (nuevo / MARCA).touch()
+    shutil.rmtree(destino, ignore_errors=True)
+    nuevo.rename(destino)
+    return True
+
+
+def tema_plasma(nivel):
+    if nivel == 50 or not PLASMA.is_dir():
+        quitar(PLASMA_MIO)
+        return
+    PLASMA_MIO.parent.mkdir(parents=True, exist_ok=True)
+    if not copiar(PLASMA, PLASMA_MIO):
+        return
+    patron = r'(class="ColorScheme-Background" fill="currentColor" fill-opacity=")([0-9.]+)(")'
+    for f in (PLASMA_MIO / "translucent").rglob("*.svg"):
+        f.write_text(cambiar_svg(f.read_text(), nivel, patron, limite_plasma))
+    # con otra versión, Plasma no reutiliza los dibujos que tenía guardados
+    meta = PLASMA_MIO / "metadata.json"
+    d = json.loads(meta.read_text())
+    d["KPlugin"]["Version"] = f"{d['KPlugin'].get('Version', '1.0')}.{nivel}"
+    meta.write_text(json.dumps(d, indent=4, ensure_ascii=False))
+
+
+def temas_kvantum(nivel):
+    # el fondo de los menús: claro (#f9f8fe) y oscuro (#22213a). En una máquina virtual son macizos: no se tocan.
+    patron = r'(fill="#(?:f9f8fe|22213a)" fill-opacity=")(0\.[0-9]+)(")'
+    for t in TEMAS_KVANTUM:
+        origen, destino = KVANTUM / t, KVANTUM_MIO / t
+        if nivel == 50 or not origen.is_dir():
+            quitar(destino)
+            continue
+        KVANTUM_MIO.mkdir(parents=True, exist_ok=True)
+        if copiar(origen, destino):
+            for f in destino.glob("*.svg"):
+                f.write_text(cambiar_svg(f.read_text(), nivel, patron, lambda _: (0.36, 0.97)))
+
+
+def callado(*orden):
+    try:
+        subprocess.run(orden, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
+def avisar():
+    """Que se vea al momento, sin cerrar la sesión."""
+    for f in CACHE.glob("plasma_theme_Aurora*.kcache"):
+        f.unlink(missing_ok=True)
+    # Plasma solo relee un tema cuando cambia de nombre: se pasa un instante por «default» y se vuelve
+    for tema in ("default", "Aurora"):
+        callado("kwriteconfig6", "--notify", "--file", "plasmarc", "--group", "Theme", "--key", "name", tema)
+        time.sleep(0.15)
+    callado("dbus-send", "--session", "--type=method_call", "--dest=org.aurora.Estado", "/Estado",
+            "org.aurora.Estado.Avisar", "string:cristal")
+
+
+def main():
+    que = sys.argv[1] if len(sys.argv) > 1 else "estado"
+    if que == "estado":
+        print(f"Cristal: {leer()} de 100")
+        return 0
+    if que == "repetir":
+        nivel = leer()
+        tema_plasma(nivel)
+        temas_kvantum(nivel)
+        return 0
+    if not que.isdigit() or int(que) > 100:
+        print(__doc__)
+        return 1
+    guardar(int(que))
+    tema_plasma(int(que))
+    temas_kvantum(int(que))
+    avisar()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

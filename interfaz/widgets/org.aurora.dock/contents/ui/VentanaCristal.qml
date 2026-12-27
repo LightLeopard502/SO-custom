@@ -82,13 +82,14 @@ Item {
                 x: v.origen.x; y: v.origen.y
             }
         }
+        Nivel { id: nivel }
         // velo (algo más tapado que el dock: aquí se lee texto) y borde de luz
         Item {
             anchors.fill: parent
             layer.enabled: true
             layer.effect: MultiEffect { maskEnabled: true; maskSource: forma; maskThresholdMin: 0.5; maskSpreadAtMin: 1.0 }
             Rectangle { anchors.fill: parent
-                color: vidrio.visible ? (v.oscuro ? Qt.rgba(0.09, 0.08, 0.16, 0.62) : Qt.rgba(1, 1, 1, 0.55))
+                color: vidrio.visible ? (v.oscuro ? Qt.rgba(0.09, 0.08, 0.16, nivel.opacidad(0.62, 0.32, 0.96)) : Qt.rgba(1, 1, 1, nivel.opacidad(0.55, 0.30, 0.96)))
                                       : (v.oscuro ? Qt.rgba(0.13, 0.12, 0.21, 0.96) : Qt.rgba(0.96, 0.96, 0.99, 0.97)) }
         }
         Rectangle {

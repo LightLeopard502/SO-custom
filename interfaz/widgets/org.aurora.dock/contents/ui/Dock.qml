@@ -122,10 +122,11 @@ Item {
 
     // Con el fondo desenfocado detrás, el cristal es un velo suave (deja ver los colores del fondo);
     // sin él, un cristal más tapado. En oscuro, algo más claro y con borde: así no se pierde en negro.
+    Nivel { id: nivel }
     readonly property bool esmerilado: vidrio.visible
     readonly property color cCristal: esmerilado
-        ? (oscuro ? Qt.rgba(0.08, 0.07, 0.16, 0.08) : Qt.rgba(1, 1, 1, 0.05))     // «más cristal» (4-dic)
-        : (oscuro ? Qt.rgba(0.22, 0.22, 0.30, 0.50) : Qt.rgba(1, 1, 1, 0.34))
+        ? (oscuro ? Qt.rgba(0.08, 0.07, 0.16, nivel.opacidad(0.08, 0.01, 0.90)) : Qt.rgba(1, 1, 1, nivel.opacidad(0.05, 0, 0.90)))
+        : (oscuro ? Qt.rgba(0.22, 0.22, 0.30, nivel.opacidad(0.50, 0.22, 0.96)) : Qt.rgba(1, 1, 1, nivel.opacidad(0.34, 0.14, 0.94)))
     readonly property color cBorde: oscuro ? Qt.rgba(1, 1, 1, 0.30) : Qt.rgba(1, 1, 1, 0.80)
     readonly property color cPunto: oscuro ? Qt.rgba(1, 1, 1, 0.85) : Qt.rgba(0, 0, 0, 0.62)
 

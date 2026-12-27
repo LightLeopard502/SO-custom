@@ -8,11 +8,12 @@ Da datos en JSON a los widgets del escritorio de Aurora.
   aurora-estado equipo       -> uso de CPU, RAM y gráfica
   aurora-estado red          -> bytes recibidos/enviados (el widget calcula la velocidad)
   aurora-estado portapapeles -> lo último que has copiado
+  aurora-estado cristal      -> cuánto se ve el fondo a través del cristal (se elige en Aspecto)
   aurora-estado servicio     -> se queda escuchando en D-Bus (org.aurora.Estado) y contesta a todos los
                                 widgets desde un solo proceso. Se abre solo al pedirle algo y se cierra
                                 si nadie pregunta en dos minutos.
 """
-import ctypes, json, os, socket, subprocess, sys, threading, time, urllib.request
+import ctypes, json, os, re, socket, subprocess, sys, threading, time, urllib.request
 from pathlib import Path
 
 HOME = Path.home()
@@ -232,19 +233,29 @@ def portapapeles():
     return {"items": items}
 
 
+def cristal():
+    """Nivel del cristal elegido en Aspecto (0 transparente · 50 el normal · 100 sólido)."""
+    try:
+        m = re.search(r"^NIVEL=(\d+)", (CONF / "cristal.conf").read_text(), re.M)
+    except OSError:
+        m = None
+    return {"nivel": min(100, int(m.group(1))) if m else 50}
+
+
 COSAS = {"servidores": servidores, "proyectos": proyectos, "ia": ia,
-         "equipo": equipo, "red": red, "portapapeles": portapapeles}
+         "equipo": equipo, "red": red, "portapapeles": portapapeles, "cristal": cristal}
 
 
 def servicio():
     """Un solo proceso para todos los widgets (org.aurora.Estado.Dar(qué) -> JSON)."""
-    from jeepney import MessageType, new_error, new_method_return
+    from jeepney import DBusAddress, MessageType, new_error, new_method_return, new_signal
     from jeepney.bus_messages import message_bus
     from jeepney.io.blocking import open_dbus_connection
     from jeepney.low_level import HeaderFields
     conn = open_dbus_connection(bus="SESSION")
     if conn.send_and_get_reply(message_bus.RequestName("org.aurora.Estado", 4)).body[0] != 1:   # 4 = no esperar turno
         return 0
+    aqui = DBusAddress("/Estado", interface="org.aurora.Estado")
     enviar, cerrojos, hechas = threading.Lock(), {c: threading.Lock() for c in COSAS}, {}
 
     def contestar(m, que):
@@ -270,6 +281,12 @@ def servicio():
             continue
         if m.header.fields.get(HeaderFields.member) == "Dar" and m.body and m.body[0] in COSAS:
             threading.Thread(target=contestar, args=(m, m.body[0]), daemon=True).start()
+        elif m.header.fields.get(HeaderFields.member) == "Avisar" and m.body and m.body[0] in COSAS:
+            # algo ha cambiado (p. ej. el cristal): que lo vuelvan a pedir los que lo usan
+            hechas.pop(m.body[0], None)
+            with enviar:
+                conn.send(new_method_return(m))
+                conn.send(new_signal(aqui, "Cambia", "s", (m.body[0],)))
         else:
             with enviar:
                 conn.send(new_error(m, "org.freedesktop.DBus.Error.UnknownMethod", "s", ("Solo existe Dar(qué)",)))

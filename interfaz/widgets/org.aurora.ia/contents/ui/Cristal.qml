@@ -61,12 +61,13 @@ Item {
         width: c.width; height: c.height
         Rectangle { anchors.fill: parent; radius: c.radio; color: "black" }
     }
+    Nivel { id: nivel }
     // velo y borde fino de luz
     Rectangle {
         visible: c.activo
         anchors.fill: parent
         radius: c.radio
-        color: c.oscuro ? Qt.rgba(0.11, 0.10, 0.19, 0.46) : Qt.rgba(1, 1, 1, 0.50)
+        color: c.oscuro ? Qt.rgba(0.11, 0.10, 0.19, nivel.opacidad(0.46, 0.24, 0.95)) : Qt.rgba(1, 1, 1, nivel.opacidad(0.50, 0.28, 0.95))
         border.width: 1
         border.color: c.oscuro ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.75)
     }

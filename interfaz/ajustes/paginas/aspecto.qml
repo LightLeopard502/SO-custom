@@ -64,6 +64,18 @@ Pagina {
         }
     }
     Grupo {
+        titulo: "Cristal"
+        nota: "Cuánto se ve el fondo a través de la barra, el dock, los paneles y los menús."
+        Item {
+            width: parent.width; height: 60
+            ReguladorCristal {
+                x: 16; width: parent.width - 32; anchors.verticalCenter: parent.verticalCenter
+                valor: p.d.cristal ?? 50
+                onSoltar: (v) => aj.hacer("cristal", [v])
+            }
+        }
+    }
+    Grupo {
         titulo: "Opciones"
         Fila { titulo: "Letras, colores y cursor"; subtitulo: "Para cambiarlo a fondo"; pulsable: true; flecha: true
             onPulsado: aj.hacer("kcm", ["kcm_fonts"]) }
