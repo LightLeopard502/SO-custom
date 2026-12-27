@@ -104,7 +104,7 @@ def arrancar(app, isla, conf, activo):
                 corriendo = info.get("state") == "running"
                 if clase == "Stream/Input/Audio" and corriendo:
                     nombre = (props.get("media.name") or "").lower()
-                    if props.get("stream.monitor") or "peak" in nombre or props.get("application.id") == "org.PulseAudio.pavucontrol":
+                    if props.get("stream.monitor") or props.get("stream.capture.sink") or "peak" in nombre or props.get("application.id") == "org.PulseAudio.pavucontrol":
                         continue
                     if "aurora-oyente" in (nombre, props.get("application.name"), props.get("node.name")):
                         continue        # «Oye Auraxia»: tiene su propio puntito (cian), no el naranja
@@ -120,7 +120,8 @@ def arrancar(app, isla, conf, activo):
             camara = _alguien_usa_camara()
         micro = bool(micro_apps)
         nuevo = {"micro": micro and activo("PRIVACIDAD"), "camara": camara and activo("PRIVACIDAD"),
-                 "pantalla": pantalla and activo("PRIVACIDAD")}
+                 # si la grabas tú con la captura de Aurora, la isla ya enseña el tiempo y el botón de parar
+                 "pantalla": pantalla and not isla._grabacion and activo("PRIVACIDAD")}
         if nuevo != isla._privacidad:
             isla.poner("privacidad", nuevo)
 

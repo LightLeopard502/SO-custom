@@ -286,6 +286,7 @@ def main_isla():
             self.lanzador = {}            # % que anuncian las apps por D-Bus (barra_progreso.py)
             self._llamada = {}            # llamada de WhatsApp en curso
             self._foco = {}               # temporizador Foco
+            self._grabacion = {}          # grabando la pantalla con aurora-captura: {activa, desde}
             self._privacidad = {"micro": False, "camara": False, "pantalla": False}
             self._entorno = {}            # clima y hora de otras ciudades
             self._dictado = {}            # dictado por voz (aurora-dictado): escuchando / escribiendo
@@ -383,6 +384,10 @@ def main_isla():
         @pyqtProperty("QVariantMap", notify=cambio)
         def foco(self):
             return self._foco
+
+        @pyqtProperty("QVariantMap", notify=cambio)
+        def grabacion(self):
+            return self._grabacion
 
         @pyqtProperty("QVariantMap", notify=cambio)
         def privacidad(self):
@@ -575,6 +580,8 @@ def main_isla():
                 nuevo = "llamada"
             elif self.ia_pensando:
                 nuevo = "ia"
+            elif self._grabacion.get("activa"):
+                nuevo = "grabando"               # el tiempo y el botón de parar, siempre a mano
             elif self.descargando:
                 nuevo = "descarga"
             elif self._progreso.get("activo"):
@@ -639,6 +646,9 @@ def main_isla():
                 self._confirmar = {}
                 self.cambio.emit()
                 self._decidir()
+                return
+            if que == "parar-grabacion":
+                subprocess.Popen(["aurora-captura", "parar"], **nulo)
                 return
             if que == "parar-dictado":
                 subprocess.Popen(["aurora-dictado", "parar"], **nulo)
@@ -854,6 +864,13 @@ def main_isla():
                     self._decidir()
             elif tipo == "imagen":
                 self._mensaje_imagen(m)
+            elif tipo == "grabacion":
+                if m.get("estado") == "marcha":
+                    self._grabacion = {"activa": True, "desde": float(m.get("desde") or time.time())}
+                else:
+                    self._grabacion = {}
+                self.cambio.emit()
+                self._decidir()
             elif tipo == "foco" and activo("FOCO"):
                 if m.get("estado") == "marcha":
                     # «nombre» y «color»: los modos examen y concentración (aurora-modo) usan esta misma cuenta atrás

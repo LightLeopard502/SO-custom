@@ -82,6 +82,7 @@ Item {
         "llamada":       [262, 32, 16],
         "progreso":      [350, 32, 16],
         "foco":          [240, 32, 16],
+        "grabando":      [194, 36, 18],
         "dictado":       [312, 32, 16],
         "dictadoHecho":  [260, 32, 16],
         "control":       [400, 30, 15],
@@ -1422,6 +1423,36 @@ Item {
                         var s = parent.quedan, h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60)
                         return (h > 0 ? h + ":" + ("0" + m).slice(-2) : m) + ":" + ("0" + (s % 60)).slice(-2)
                     } }
+            }
+        }
+
+        // grabando la pantalla: el tiempo que llevas y el botón de parar
+        Capa { nombre: "grabando"
+            Item {
+                id: filaGraba
+                anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 6
+                property int van: 0
+                Timer { interval: 250; repeat: true; triggeredOnStart: true; running: raiz.vista === "grabando"
+                    onTriggered: filaGraba.van = Math.max(0, Math.floor(Date.now() / 1000 - (isla.grabacion.desde || 0))) }
+                Rectangle { id: rojoGraba; width: 9; height: 9; radius: 4.5; color: "#ff453a"; anchors.verticalCenter: parent.verticalCenter
+                    SequentialAnimation on opacity { loops: Animation.Infinite; running: raiz.vista === "grabando"
+                        NumberAnimation { to: 0.45; duration: 900; easing.type: Easing.InOutSine }
+                        NumberAnimation { to: 1; duration: 900; easing.type: Easing.InOutSine } } }
+                Texto { anchors.left: rojoGraba.right; anchors.leftMargin: 9; anchors.verticalCenter: parent.verticalCenter
+                    font.pixelSize: 14; font.weight: Font.DemiBold; font.features: { "tnum": 1 }
+                    text: {
+                        var s = filaGraba.van, h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60)
+                        return (h > 0 ? h + ":" + ("0" + m).slice(-2) : m) + ":" + ("0" + (s % 60)).slice(-2)
+                    } }
+                Forma {
+                    width: 24; height: 24; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                    relleno: hoverGraba.hovered ? "#45454d" : "#2b2b31"
+                    scale: pulsaGraba.pressed ? 0.92 : 1
+                    Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                    Rectangle { anchors.centerIn: parent; width: 9; height: 9; radius: 2.5; color: "white" }
+                    HoverHandler { id: hoverGraba }
+                    TapHandler { id: pulsaGraba; onTapped: isla.accion("parar-grabacion") }
+                }
             }
         }
 
