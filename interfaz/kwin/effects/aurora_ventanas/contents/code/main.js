@@ -37,6 +37,7 @@ class VentanasAurora {
         effects.windowDataChanged.connect(this.datos.bind(this));
         effects.tabBoxAdded.connect(() => { this.cambiando = effects.activeWindow; });
         effects.tabBoxClosed.connect(this.alFrente.bind(this));
+        effects.screenLockingChanged.connect((bloqueada) => { if (!bloqueada) { this.desbloqueada(); } });
         for (const w of effects.stackingOrder) {
             this.vigilar(w);
         }
@@ -146,8 +147,43 @@ class VentanasAurora {
         });
     }
 
+    // --- desbloquear: el fondo, que en el bloqueo está ampliado, se asienta en su sitio; la barra baja,
+    //     el dock sube y las ventanas llegan un poco después
+    desbloqueada() {
+        const largo = animationTime(1360), medio = animationTime(710), espera = animationTime(100);
+        for (const w of effects.stackingOrder) {
+            if (w.deleted || w.minimized || !w.visible || w.lockScreen) {
+                continue;
+            }
+            const alto = w.screen ? w.screen.geometry.height : 1080;
+            const g = w.geometry;
+            let mov = null, dura = medio, tras = espera;
+            if (w.desktopWindow) {
+                mov = [{ type: Effect.Scale, from: 1.2, to: 1 },
+                       { type: Effect.Translation, from: { value1: 0, value2: -alto * 0.038 }, to: { value1: 0, value2: 0 } }];
+                dura = largo;
+                tras = 0;
+            } else if (w === this.isla || w.dock) {
+                const arriba = w === this.isla || g.y + g.height / 2 < w.screen.geometry.y + alto / 2;
+                mov = [{ type: Effect.Translation, from: { value1: 0, value2: arriba ? -44 : 110 }, to: { value1: 0, value2: 0 } }];
+            } else if (VentanasAurora.sirve(w)) {
+                mov = [{ type: Effect.Scale, from: 0.96, to: 1 },
+                       { type: Effect.Translation, from: { value1: 0, value2: 36 }, to: { value1: 0, value2: 0 } },
+                       { type: Effect.Opacity, from: 0, to: 1, duration: this.corto * 2 }];
+                tras = espera * 1.6;
+            }
+            if (mov) {
+                animate({ window: w, curve: QEasingCurve.OutCubic, duration: dura, delay: tras, animations: mov });
+            }
+        }
+    }
+
     // --- cerrar: se encoge un poco y se va
     cerrada(w) {
+        if (w.lockScreen) {
+            animate({ window: w, curve: QEasingCurve.OutQuad, duration: this.fundido, animations: [{ type: Effect.Opacity, from: 1, to: 0 }] });
+            return;
+        }
         if (w.outline) {
             this.elevar(false);
         }
