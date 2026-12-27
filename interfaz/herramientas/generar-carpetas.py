@@ -34,6 +34,8 @@ GLIFOS = {
     "movil": '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
     "red": '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
     "reciente": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    "wifi": '<path d="M3 9.500a13 13 0 0 1 18 0M6.300 13a8.300 8.300 0 0 1 11.400 0M9.500 16.300a3.700 3.700 0 0 1 5 0"/><circle cx="12" cy="19.300" r=".5"/>',
+    "sonido": '<path d="M4 9.500h3.500L12 5.500v13l-4.500-4H4z"/><path d="M15.500 9a4.200 4.200 0 0 1 0 6M18.300 6.500a8 8 0 0 1 0 11"/>',
     # iconos de apps para la barra de arriba (bandeja): de línea, como el resto
     "spotify": '<circle cx="12" cy="12" r="9"/><path d="M7.5 9.6c3-.9 6.4-.6 9 .9M8 12.6c2.5-.7 5.2-.4 7.3.8M8.6 15.4c2-.5 4-.3 5.6.6"/>',
     "claude": '<path d="M12 3.5v17M3.5 12h17M6 6l12 12M18 6 6 18"/>',
@@ -118,6 +120,7 @@ LUGARES = {
 
 # bandeja de la barra de arriba: nombres que usan las apps para su icono pequeño
 BANDEJA = {
+    "aurora-wifi-symbolic": "wifi", "aurora-sonido-symbolic": "sonido", "aurora-portapapeles-symbolic": "pegar",
     "spotify-indicator": "spotify", "spotify-client": "spotify", "spotify": "spotify",
     "spotify-linux-16": "spotify", "spotify-linux-22": "spotify", "spotify-linux-24": "spotify", "spotify-linux-32": "spotify",
     "claude": "claude", "claude-desktop": "claude", "claude-tray": "claude",

@@ -52,7 +52,7 @@ case "${1:-estado}" in
             sed -i -E "s/^dock.hiding = \"[a-z]*\";/dock.hiding = \"$(valor_plasma "$MODO")\";/" "$js"
             qd="$(command -v qdbus6 || command -v qdbus)"
             "$qd" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$(cat "$js")" >/dev/null 2>&1 \
-                && echo "Dock: $1" || echo "Se aplicará la próxima vez que entres en la sesión"
+                && { sleep 1; aurora-barra repetir >/dev/null 2>&1; echo "Dock: $1"; } || echo "Se aplicará la próxima vez que entres en la sesión"
         else
             echo "Guardado. Se aplicará al instalar la interfaz: ./instalar.sh --solo interfaz"
         fi ;;

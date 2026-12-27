@@ -7,5 +7,7 @@
     <entry name="icono" type="String"><default>system-search</default></entry>
     <entry name="orden" type="String"><default>aurora-apps</default></entry>
     <entry name="texto" type="String"><default>Buscar</default></entry>
+    <!-- apagado en Ajustes › Dock y barra -->
+    <entry name="fuera" type="Bool"><default>false</default></entry>
   </group>
 </kcfg>

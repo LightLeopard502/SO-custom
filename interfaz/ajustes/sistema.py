@@ -555,7 +555,15 @@ def poner_fondo(modo):
 # ------------------------------------------------------------------ Dock e isla
 def dock():
     c = leer_kv(AURORA / "dock.conf", {"MODO": "inteligente", "ESTILO": "aurora"})
-    return {"modo": c["MODO"], "estilo": "clasico" if c["ESTILO"] == "clasico" else "aurora"}
+    return {"modo": c["MODO"], "estilo": "clasico" if c["ESTILO"] == "clasico" else "aurora",
+            "iconos": barra_iconos()}
+
+
+def barra_iconos():
+    try:
+        return json.loads(sh(orden_aurora("aurora-barra"), "estado"))
+    except (ValueError, TypeError):
+        return []
 
 
 def _isla_mod():
@@ -985,6 +993,8 @@ def hacer(accion, args):
         "fondo": lambda: poner_fondo(a[0]),
         "fondo-propio": lambda: fondo_propio(a[0]),
         "dock": lambda: lanzar(orden_aurora("aurora-dock"), a[0]),
+        "barra-icono": lambda: corre(orden_aurora("aurora-barra"), "poner", a[0], "si" if a[1] else "no"),
+        "barra-orden": lambda: corre(orden_aurora("aurora-barra"), "orden", a[0]),
         "isla": lambda: isla_poner(a[0], "1" if a[1] else "0"),
         "isla-valor": lambda: isla_poner(a[0], str(a[1])),
         "isla-calendario": lambda: lanzar(orden_aurora("aurora-isla"), "calendario"),

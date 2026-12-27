@@ -19,6 +19,8 @@ sleep 3
 if [[ -f "$dir/widgets.js" ]]; then
     qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$(cat "$dir/widgets.js")" || true
 fi
+# los iconos de la barra que hayas elegido en Ajustes, y en tu orden
+command -v aurora-barra >/dev/null && aurora-barra repetir || true
 touch "$dir/widgets-colocados"
 rm -f "$auto"
 command -v aurora-tema >/dev/null && aurora-tema forzar || true
