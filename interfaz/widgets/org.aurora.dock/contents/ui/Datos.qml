@@ -10,7 +10,7 @@ Item {
     signal llega(string que, var datos)
     function pedir(que) {
         DBus.SessionBus.asyncCall({ service: "org.aurora.Estado", path: "/Estado", iface: "org.aurora.Estado",
-                                    member: "Dar", arguments: [new DBus.string(que)] },
+                                    member: "Dar", arguments: [new DBus.string(que)], signature: "(s)" },
                                   (r) => d.leer(que, String(r.value)),
                                   () => exe.connectSource("aurora-estado " + que))
     }
