@@ -677,7 +677,8 @@ def auraxia_poner(clave, valor):
 ATAJOS = [
     ("Super", "Abrir las aplicaciones"), ("Super + Espacio", "Buscar"), ("Super + A", "Auraxia"),
     ("Super + D", "Dictar por voz"), ("Super + Mayús + S", "Captura inteligente"),
-    ("Super + V", "Portapapeles"), ("Super + E", "Archivos"), ("Super + T", "Terminal"),
+    ("Super + V", "Portapapeles"), ("Super + E", "Archivos"), ("Super + T", "Traducir lo seleccionado"),
+    ("Super + Mayús + E", "Escribir con Auraxia"), ("Espacio, en Archivos", "Vista rápida"),
     ("Super + ← / →", "Ventana a media pantalla"), ("Super + ↑", "Maximizar"),
     ("Super + Ctrl + D", "Ver el escritorio"), ("Alt + Tab", "Cambiar de ventana"),
 ]

@@ -1,0 +1,3 @@
+#!/bin/sh
+# Escribir con Auraxia en cualquier app (Super+Mayús+E). Ver: aurora-redactar ayuda
+exec /usr/bin/python3 /usr/local/share/aurora/redactar/redactar.py "$@"

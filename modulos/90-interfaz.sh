@@ -696,6 +696,7 @@ FIN
     _kw --file kglobalshortcutsrc --group services --group aurora-pegar-movil.desktop --key _launch "Meta+Shift+V"
     _kw --file kglobalshortcutsrc --group services --group aurora-oyente-alternar.desktop --key _launch "Meta+Shift+A"
     _kw --file kglobalshortcutsrc --group services --group aurora-traducir.desktop --key _launch "Meta+T"
+    _kw --file kglobalshortcutsrc --group services --group aurora-redactar.desktop --key _launch "Meta+Shift+E"
     _kw --file kglobalshortcutsrc --group services --group aurora-subtitulos.desktop --key _launch "Meta+Shift+T"
     _kw --file kglobalshortcutsrc --group services --group org.kde.krunner.desktop --key _launch $'Alt+Space\tAlt+F2\tSearch'
     # Plasma tiene los atajos en memoria y reescribe kglobalshortcutsrc con lo suyo, así que lo de arriba
