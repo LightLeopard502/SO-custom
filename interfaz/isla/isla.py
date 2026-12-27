@@ -870,6 +870,8 @@ def main_isla():
                     self._decidir()
             elif tipo == "imagen":
                 self._mensaje_imagen(m)
+            elif tipo == "automatizacion":     # el aviso de «Probar» en la ventana Automatizaciones
+                self.avisar(str(m.get("texto", ""))[:80], "", str(m.get("icono") or "ok"), segundos=4.5, dato=str(m.get("dato", ""))[:40])
             elif tipo == "grabacion":
                 if m.get("estado") == "marcha":
                     self._grabacion = {"activa": True, "desde": float(m.get("desde") or time.time())}
@@ -1379,6 +1381,14 @@ def main_isla():
         resumen.arrancar(app, isla, conf)
     except Exception as e:
         print("Resumen del día:", e, file=sys.stderr)
+
+    # automatizaciones descritas con palabras (la ventana Automatizaciones las crea; aquí se hacen)
+    try:
+        sys.path.insert(0, str(DIR.parent / "automatizaciones"))
+        import hacer
+        hacer.arrancar(app, isla)
+    except Exception as e:
+        print("Automatizaciones:", e, file=sys.stderr)
 
     # «Oye Auraxia»: si está encendido en Ajustes pero el servicio no está en marcha (no arrancó al entrar,
     # o se cerró), la isla lo arranca. Así nunca pone «Escuchando» sin escuchar de verdad.
