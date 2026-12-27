@@ -36,6 +36,24 @@ Item {
     }
     function decir(que) { aviso.arguments = [que]; aviso.call() }
 
+    // --- vista rápida: dónde está el explorador, para que la vista salga de su icono
+    KWin.DBusCall {
+        id: explorador
+        service: "org.aurora.Vista"; path: "/Vista"; dbusInterface: "org.aurora.Vista"; method: "Ventana"
+    }
+    property var archivos: null
+    Timer {
+        id: contar; interval: 120
+        onTriggered: {
+            const w = raiz.archivos
+            if (!w || w !== KWin.Workspace.activeWindow || w.move || w.resize) return
+            const g = w.clientGeometry
+            explorador.arguments = [[g.x, g.y, g.width, g.height].map(Math.round).join(" ")]
+            explorador.call()
+        }
+    }
+    Connections { target: raiz.archivos; function onFrameGeometryChanged() { contar.restart() } }
+
     // --- qué hay en pantalla
     // (las superficies como la isla no dicen su nombre a KWin: se la reconoce por su programa y su tamaño,
     //  el de IslaWayland.qml)
@@ -58,7 +76,11 @@ Item {
             delete raiz.recuerda[w.internalId]
             if (lado.visible && (w === lado.puesta || lado.lista.indexOf(w) >= 0)) lado.cerrar()
         }
-        function onWindowActivated(w) { if (lado.visible && w && w !== lado.puesta && w.moveable) lado.cerrar() }
+        function onWindowActivated(w) {
+            raiz.archivos = w && /dolphin$/.test(w.resourceClass) ? w : null
+            if (raiz.archivos) contar.restart()
+            if (lado.visible && w && w !== lado.puesta && w.moveable) lado.cerrar()
+        }
         function onCurrentDesktopChanged() { lado.cerrar() }
     }
 

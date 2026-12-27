@@ -14,6 +14,8 @@
 #include <QEvent>
 #include <QFileInfo>
 #include <QLabel>
+#include <QLibrary>
+#include <QLibraryInfo>
 #include <QGridLayout>
 #include <QLayout>
 #include <QListWidget>
@@ -166,9 +168,22 @@ public:
     {
     }
 
+    // Vista rápida (tecla espacio): solo en el explorador, ver vista.h
+    static void vistaRapida()
+    {
+        static bool hecha = false;
+        if (hecha || QCoreApplication::applicationName() != QLatin1String("dolphin"))
+            return;
+        hecha = true;
+        QLibrary b(QLibraryInfo::path(QLibraryInfo::PluginsPath) + QStringLiteral("/aurora/libauroravista.so"));
+        if (auto f = reinterpret_cast<void (*)()>(b.resolve("aurora_vista_rapida")))
+            f();
+    }
+
     void polish(QWidget *w) override
     {
         QProxyStyle::polish(w);
+        vistaRapida();
         menuConAlfa(w);
         if (esAviso(w) && !w->property("auroraAviso").toBool()) {
             w->setProperty("auroraAviso", true);
