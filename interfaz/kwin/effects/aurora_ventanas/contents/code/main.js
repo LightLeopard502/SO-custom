@@ -33,7 +33,7 @@ class VentanasAurora {
         effect.animationEnded.connect(this.soltarCristal.bind(this));
         effects.windowAdded.connect(this.abierta.bind(this));
         effects.windowClosed.connect(this.cerrada.bind(this));
-        effects.windowDeleted.connect((w) => { if (w === this.isla) { this.isla = null; } if (w === this.elevada) { this.elevada = null; } });
+        effects.windowDeleted.connect((w) => { if (w === this.usando) { this.usando = null; } if (w === this.isla) { this.isla = null; } if (w === this.elevada) { this.elevada = null; } });
         effects.windowDataChanged.connect(this.datos.bind(this));
         effects.tabBoxAdded.connect(() => { this.cambiando = effects.activeWindow; });
         effects.tabBoxClosed.connect(this.alFrente.bind(this));
@@ -41,12 +41,17 @@ class VentanasAurora {
             this.vigilar(w);
         }
         this.leer();
+        effects.windowActivated.connect(this.enUso.bind(this));
+        this.enUso(effects.activeWindow);
     }
 
     leer() {
         this.largo = animationTime(660);        // 0,46 s con la velocidad de Aurora (factor 0,7)
         this.corto = animationTime(190);        // 0,13 s
         this.fundido = animationTime(320);
+        // cuánto se apagan las ventanas que no se están usando: en claro, un punto; en oscuro, algo más
+        const noche = String(effect.readConfig("Noche", false)) === "true";
+        this.apagada = noche ? { luz: 0.80, color: 0.86 } : { luz: 0.955, color: 0.80 };
         this.iconos = [];
         for (const trozo of String(effect.readConfig("Iconos", "") || "").split(";")) {
             const m = trozo.match(/^(.+):(-?\d+),(-?\d+)$/);
@@ -174,6 +179,53 @@ class VentanasAurora {
         }
     }
 
+    // --- la ventana en uso se ve con toda su luz; las demás, un poco apagadas
+    enUso(w) {
+        // el escritorio, la barra, la isla o un menú no cuentan: la última ventana sigue siendo la de uso
+        if (!w || !VentanasAurora.sirve(w)) {
+            return;
+        }
+        this.usando = w;
+        for (const v of effects.stackingOrder) {
+            this.revisarLuz(v);
+        }
+    }
+
+    seUsa(w) {
+        for (let v = this.usando, n = 0; v && n < 6; v = v.transientFor(), n++) {
+            if (v === w) {
+                return true;        // también la ventana a la que pertenece el diálogo abierto
+            }
+        }
+        return false;
+    }
+
+    revisarLuz(w) {
+        if (w.deleted || !(w.normalWindow || w.dialog) || !VentanasAurora.sirve(w)) {
+            return;
+        }
+        // un vídeo flotante o a pantalla completa no se apaga aunque se escriba en otra ventana
+        const apagar = !!this.usando && !this.seUsa(w) && !w.keepAbove && !w.fullScreen;
+        if (apagar === !!w.auroraApagada) {
+            return;
+        }
+        const antes = w.auroraLuz;
+        delete w.auroraLuz;
+        w.auroraApagada = apagar;
+        const a = this.apagada;
+        const orden = { window: w, curve: QEasingCurve.OutCubic, duration: this.largo, keepAlive: false };
+        if (apagar) {
+            orden.animations = [{ type: Effect.Brightness, from: 1, to: a.luz }, { type: Effect.Saturation, from: 1, to: a.color }];
+            w.auroraLuz = set(orden);
+        } else {
+            orden.animations = [{ type: Effect.Brightness, from: a.luz, to: 1 }, { type: Effect.Saturation, from: a.color, to: 1 }];
+            animate(orden);
+        }
+        if (antes) {
+            cancel(antes);
+        }
+    }
+
     // --- Alt+Tab: al soltar, la ventana elegida viene al frente
     alFrente() {
         const w = effects.activeWindow;
@@ -193,6 +245,9 @@ class VentanasAurora {
             return;
         }
         w.auroraVigilada = true;
+        w.minimizedChanged.connect(() => { if (!w.minimized) { this.revisarLuz(w); } });
+        w.windowFullScreenChanged.connect(() => { this.revisarLuz(w); });
+        w.windowKeepAboveChanged.connect(() => { this.revisarLuz(w); });
         // la isla: la misma prueba que en el script «aurora_colocar»
         if (!w.moveable && w.width === 800 && w.height === 420 && /^python/.test(w.windowClass)) {
             this.isla = w;
