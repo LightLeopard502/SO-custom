@@ -95,6 +95,27 @@ _aurora_estilo_propio() {
     _kw --file kiorc --group Confirmations --key ConfirmTrash true
 }
 
+# Grabar la pantalla (Super+Mayús+S › Vídeo): «aurora-emisor» le pide a KWin la imagen de la zona elegida
+# y GStreamer la guarda con el sonido. Si no se puede preparar, la captura de fotos sigue igual.
+_aurora_grabar_pantalla() {
+    local b
+    instalar_apt plasma-wayland-protocols libwayland-dev libwayland-bin cmake gcc make \
+                 gstreamer1.0-tools gstreamer1.0-pipewire gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
+                 gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav ffmpeg
+    if [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
+        ejecutar "compilar $AURORA_SRC/captura e instalarlo en /usr/local/bin/aurora-emisor"; return 0
+    fi
+    b="$(mktemp -d)"
+    if cmake -S "$AURORA_SRC/captura" -B "$b" -DCMAKE_BUILD_TYPE=Release >>"${REGISTRO:-/dev/null}" 2>&1 && \
+       cmake --build "$b" >>"${REGISTRO:-/dev/null}" 2>&1 && [[ -f "$b/aurora-emisor" ]]; then
+        ejecutar sudo install -m 0755 "$b/aurora-emisor" /usr/local/bin/aurora-emisor
+        ok "Grabar la pantalla listo: Super+Mayús+S y «Vídeo»"
+    else
+        aviso "No se pudo preparar la grabación de pantalla (las capturas funcionan igual)."
+    fi
+    rm -rf "$b"
+}
+
 # ¿Está el estilo «aurora»? (si no, se usa kvantum directamente)
 _aurora_hay_estilo() {
     compgen -G "/usr/lib/*/qt6/plugins/styles/libaurora.so" >/dev/null || [[ "${MODO_SIMULAR:-0}" == "1" ]]
@@ -323,6 +344,9 @@ rm -f "$HOME/.config/autostart/aurora-apps-inicio.desktop"; aurora-apps salir 2>
 rm -f "$HOME/.config/autostart/aurora-whatsapp.desktop"
 rm -f "$HOME/.config/autostart/aurora-atajos.desktop"
 aurora-cristal 50 2>/dev/null
+aurora-captura parar 2>/dev/null
+aurora-barra normal 2>/dev/null
+kwriteconfig6 --file kwinrc --group Plugins --key aurora_todasEnabled false
 aurora-modo fin 2>/dev/null; rm -f "$HOME/.config/autostart/aurora-modo-restaurar.desktop"; sudo rm -f /etc/sudoers.d/aurora-modo
 rm -f "$HOME/.config/autostart/aurora-lugares.desktop"
 sudo rm -f /etc/apt/apt.conf.d/99-aurora-textos; sudo /usr/local/bin/aurora-textos quitar 2>/dev/null
@@ -406,6 +430,9 @@ modulo_interfaz() {
     # vista rápida del explorador (espacio) y escribir con Auraxia en cualquier app (Super+Mayús+E)
     _aurora_copiar_dir "$AURORA_SRC/vista" "$AURORA_DST/vista"
     _aurora_copiar_dir "$AURORA_SRC/redactar" "$AURORA_DST/redactar"
+    # permisos por app (Ajustes › Privacidad y la isla) y automatizaciones con tus palabras
+    _aurora_copiar_dir "$AURORA_SRC/permisos" "$AURORA_DST/permisos"
+    _aurora_copiar_dir "$AURORA_SRC/automatizaciones" "$AURORA_DST/automatizaciones"
     # modos examen, cine y concentración (aurora-modo): el telón del cine y el fondo de la concentración
     _aurora_copiar_dir "$AURORA_SRC/modos" "$AURORA_DST/modos"
     # estilo común (cristal, colores, interruptores, deslizadores) que usan todas las ventanas de Aurora
@@ -428,7 +455,7 @@ modulo_interfaz() {
     _aurora_copiar_dir "$AURORA_SRC/ventanas/AuroraOscuro" /usr/local/share/aurorae/themes/AuroraOscuro
     # efecto de ventanas, Alt+Tab, colocar desde la isla y el hueco de cristal
     local pieza
-    for pieza in effects/aurora_ventanas scripts/aurora_colocar tabbox/aurora outline/aurora; do
+    for pieza in effects/aurora_ventanas effects/aurora_todas scripts/aurora_colocar tabbox/aurora outline/aurora; do
         _aurora_copiar_dir "$AURORA_SRC/kwin/$pieza" "/usr/local/share/kwin/$pieza"
     done
     _aurora_copiar_dir "$AURORA_SRC/plasma-tema/Aurora" /usr/local/share/plasma/desktoptheme/Aurora
@@ -468,6 +495,7 @@ modulo_interfaz() {
     fi
     _aurora_iconos_barra
     _aurora_estilo_ventanas
+    _aurora_grabar_pantalla
     ejecutar sudo gtk-update-icon-cache -f -q /usr/local/share/icons/Aurora || true
     ejecutar sudo gtk-update-icon-cache -f -q /usr/local/share/icons/AuroraOscuro || true
     # Plasma guarda los iconos ya dibujados: se borra esa copia para que salgan los nuevos (vectoriales)
@@ -559,6 +587,10 @@ FIN
     # Llevar una ventana a la isla para colocarla, «¿Qué pones al lado?» y el hueco de cristal
     _kw --file kwinrc --group Plugins --key aurora_colocarEnabled true
     _kw --file kwinrc --group Outline --key QmlPath "kwin/outline/aurora/outline.qml"
+    # Todas las ventanas a la vez (Super+Mayús+W o la esquina de arriba a la derecha) y esquinas
+    # (Ajustes › Ventanas); la esquina que Plasma trae para su vista general se deja libre
+    _kw --file kwinrc --group Plugins --key aurora_todasEnabled true
+    _kw --file kwinrc --group Effect-overview --key BorderActivate 9
     _kw --file kwinrc --group Plugins --key glideEnabled false
     _kw --file kwinrc --group Plugins --key fadeEnabled false
     _kw --file kwinrc --group Plugins --key dimscreenEnabled true
@@ -948,7 +980,7 @@ FIN
     aviso "Cierra sesión y vuelve a entrar para que los atajos y las fuentes queden perfectos."
     info "Isla dinámica: música, volumen, descargas y Auraxia. Prueba: aurora-isla aviso \"Hola\" \"Soy la isla\""
     info "Atajos: Super aplicaciones · Super+Espacio buscador · Super+A Auraxia · Super+E archivos · Super+V portapapeles"
-    info "        Super+flechas colocar ventanas · Ctrl+Shift+Esc tareas · Super+Shift+S captura inteligente"
+    info "        Super+flechas colocar ventanas · Ctrl+Shift+Esc tareas · Super+Shift+S captura o vídeo · Super+Shift+W todas las ventanas"
     info "        Espacio vista rápida del archivo elegido · Super+Shift+E escribir con Auraxia"
     info "        Super+D dictado por voz (hablas y se escribe donde esté el cursor)"
     info "        Super+Mayús+D órdenes por voz para Auraxia («abre Spotify», «siguiente canción»)"
