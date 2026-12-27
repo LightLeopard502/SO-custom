@@ -56,6 +56,20 @@ def entorno_limpio():
     return e
 
 
+def _ajuste_kde(archivo, grupo, clave, defecto):
+    """Lee un valor de un archivo de ajustes de KDE."""
+    try:
+        dentro = False
+        for linea in (Path.home() / ".config" / archivo).read_text(errors="ignore").splitlines():
+            if linea.startswith("["):
+                dentro = linea.strip() == f"[{grupo}]"
+            elif dentro and linea.partition("=")[0].strip() == clave:
+                return linea.partition("=")[2].strip()
+    except OSError:
+        pass
+    return defecto
+
+
 def abrir(orden, **k):
     """Abre un programa aparte (sin esperar) con el entorno limpio."""
     try:
@@ -431,7 +445,7 @@ def principal(oculto, primera=""):
     if wayland:
         os.environ.setdefault("QT_WAYLAND_SHELL_INTEGRATION", "layer-shell")
 
-    from PyQt6.QtCore import (QObject, QProcess, QSize, QTimer, pyqtClassInfo, pyqtProperty, pyqtSignal,
+    from PyQt6.QtCore import (QObject, QPointF, QProcess, QSize, QTimer, pyqtClassInfo, pyqtProperty, pyqtSignal,
                               pyqtSlot, QUrl)
     from PyQt6.QtDBus import QDBusConnection
     from PyQt6.QtGui import QGuiApplication, QIcon, QPixmap
@@ -546,6 +560,31 @@ def principal(oculto, primera=""):
                 for f in sorted((FONDOS / carpeta).glob("*.jpg"), reverse=True):
                     return "file://" + str(f)
             return ""
+
+        @pyqtProperty(str, notify=cambioFondo)
+        def fondoCristal(self):
+            """El mismo fondo ya desenfocado (aurora-fondo), o nada si se usa el fondo clásico."""
+            f = Path.home() / ".cache/aurora/fondo-cristal.png"
+            try:
+                return f"file://{f}?{int(f.stat().st_mtime)}"
+            except OSError:
+                return ""
+
+        @pyqtProperty(bool, notify=cambioFondo)
+        def animado(self):
+            """Con las animaciones quitadas en Ajustes, Aplicaciones sale sin moverse."""
+            return _ajuste_kde("kdeglobals", "KDE", "AnimationDurationFactor", "1") != "0"
+
+        @pyqtSlot(float, float, float, float, result=QPointF)
+        def origenApps(self, x0, y0, ancho, alto):
+            """Centro del botón de Aplicaciones en el dock (lo apunta el dock) dentro de la pantalla."""
+            iconos = _ajuste_kde("kwinrc", "Effect-aurora_ventanas", "Iconos", "")
+            m = re.search(r"(?:^|;)aurora-apps:(-?\d+),(-?\d+)", iconos)
+            if m:
+                x, y = int(m[1]) - x0, int(m[2]) - y0
+                if 0 <= x <= ancho and 0 <= y <= alto:
+                    return QPointF(x, y)
+            return QPointF(ancho / 2, alto - 41)
 
         # --- abrir y cerrar
         @pyqtSlot(result=bool)

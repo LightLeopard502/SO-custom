@@ -71,7 +71,7 @@ Item {
                         x: -8; y: -8; width: 21; height: 21; radius: 10.5; z: 5
                         color: "#FF453A"; border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.35)
                         scale: f.editando ? 1 : 0
-                        Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutBack } }
+                        Behavior on scale { SpringAnimation { spring: 5.4; damping: 0.48; epsilon: 0.002 } }
                         Rectangle { anchors.centerIn: parent; width: 10; height: 2; radius: 1; color: "white" }
                         MouseArea { anchors.fill: parent; anchors.margins: -4; enabled: f.editando
                             cursorShape: Qt.PointingHandCursor; onClicked: f.quitar(hueco.wid) }

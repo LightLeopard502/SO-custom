@@ -302,6 +302,8 @@ def main_isla():
             self.pedir_resumen = None
             self._subtitulos = {}         # subtítulos en directo puestos (aurora-subtitulos)
             self.listoResumen.connect(self._mostrar_resumen)
+            self._colocar = {}            # arrastrando una ventana hacia la isla (colocar.py): hueco bajo el ratón
+            self.colocar_visto = 0
             self.botones = {}             # id -> función de los botones del aviso actual
             self.ia_completa = ""
             self.ventana = None
@@ -421,6 +423,10 @@ def main_isla():
         @pyqtProperty("QVariantMap", notify=cambio)
         def subtitulos(self):
             return self._subtitulos
+
+        @pyqtProperty("QVariantMap", notify=cambio)
+        def colocar(self):
+            return self._colocar
 
         def _mostrar_resumen(self, datos):
             try:
@@ -549,7 +555,9 @@ def main_isla():
         def _decidir(self):
             # orden de importancia: aviso momentáneo > llamada > Auraxia > descargas y tareas
             # > Foco > música > reposo
-            if self._confirmar.get("id") and time.time() < self._confirmar.get("hasta", 0):
+            if self._colocar.get("activo"):
+                nuevo = "colocar"                # llevas una ventana en la mano: solo mientras dura
+            elif self._confirmar.get("id") and time.time() < self._confirmar.get("hasta", 0):
                 nuevo = "ordenConfirmar"         # una pregunta de seguridad gana a todo
             elif self._movil.get("llamada"):
                 nuevo = "movilLlamada"           # te están llamando al móvil
@@ -1316,6 +1324,14 @@ def main_isla():
         barra_progreso.arrancar(app, isla, conf)
     except Exception as e:  # sin D-Bus la isla sigue igual (barras sin porcentaje)
         print("barra_progreso:", e, file=sys.stderr)
+
+    # colocar ventanas: la isla enseña los repartos al arrastrar una ventana hacia ella
+    if wayland:
+        try:
+            import colocar
+            colocar.arrancar(app, isla)
+        except Exception as e:
+            print("Colocar ventanas:", e, file=sys.stderr)
 
     # servidores
     isla.servidores = {}

@@ -4,7 +4,6 @@ import QtQuick.Shapes
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.kirigami as Kirigami
-import org.kde.plasma.plasma5support as P5Support
 
 // Pastilla de la barra de arriba con el modo de Aurora en marcha (aurora-modo):
 //  - examen: birrete + cuenta atrás (naranja)
@@ -14,7 +13,7 @@ PlasmoidItem {
     id: root
     preferredRepresentation: fullRepresentation
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
-    property var estado: ({})
+    readonly property var estado: lector.estado
     readonly property string modo: estado.modo || ""
     readonly property bool oscuro: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.textColor) === Kirigami.ColorUtils.Light
     readonly property bool examen: modo === "examen" && (estado.fin || 0) > 0
@@ -22,17 +21,7 @@ PlasmoidItem {
     readonly property bool visible_: examen || espera
     property int quedan: 0
 
-    P5Support.DataSource {
-        id: exe; engine: "executable"; connectedSources: []
-        onNewData: (f, d) => {
-            var t = (d["stdout"] || "").trim()
-            try { root.estado = t ? JSON.parse(t) : ({}) } catch (e) { root.estado = ({}) }
-            disconnectSource(f)
-        }
-    }
-    // poco gasto: solo lee un archivo pequeño cada 3 s
-    Timer { interval: 3000; repeat: true; running: true; triggeredOnStart: true
-        onTriggered: exe.connectSource("sh -c 'f=\"${XDG_RUNTIME_DIR:-/tmp}/aurora-modo.json\"; [ -f \"$f\" ] && cat \"$f\"; true' # aurora-modo-barra") }
+    ModoAurora { id: lector }
     Timer { interval: 1000; repeat: true; running: root.examen; triggeredOnStart: true
         onTriggered: root.quedan = Math.max(0, Math.round((root.estado.fin || 0) - Date.now() / 1000)) }
 

@@ -8,8 +8,11 @@ Da datos en JSON a los widgets del escritorio de Aurora.
   aurora-estado equipo       -> uso de CPU, RAM y gráfica
   aurora-estado red          -> bytes recibidos/enviados (el widget calcula la velocidad)
   aurora-estado portapapeles -> lo último que has copiado
+  aurora-estado servicio     -> se queda escuchando en D-Bus (org.aurora.Estado) y contesta a todos los
+                                widgets desde un solo proceso. Se abre solo al pedirle algo y se cierra
+                                si nadie pregunta en dos minutos.
 """
-import json, os, socket, subprocess, sys, time, urllib.request
+import ctypes, json, os, socket, subprocess, sys, threading, time, urllib.request
 from pathlib import Path
 
 HOME = Path.home()
@@ -102,15 +105,62 @@ def ia():
                 res["cargado"] = m[0].get("name", "")
     except Exception:
         pass
-    try:
-        out = subprocess.run(["nvidia-smi", "--query-gpu=name,memory.used,memory.total,utilization.gpu",
-                              "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=3).stdout
-        if out.strip():
-            n, u, t, g = [x.strip() for x in out.splitlines()[0].split(",")]
-            res.update(gpu=n, vram_usada=int(u), vram_total=int(t), gpu_uso=int(g))
-    except Exception:
-        pass
+    g = _grafica()
+    if g:
+        res.update(gpu=g[0], vram_usada=g[2], vram_total=g[3], gpu_uso=g[1])
     return res
+
+
+class _Nvml:
+    """La gráfica leída de la biblioteca de NVIDIA (lo mismo que nvidia-smi, sin abrir un programa)."""
+    def __init__(self):
+        self.lib = ctypes.CDLL("libnvidia-ml.so.1")
+        if self.lib.nvmlInit_v2() != 0:
+            raise OSError("nvml")
+        self.dev = ctypes.c_void_p()
+        self._ok(self.lib.nvmlDeviceGetHandleByIndex_v2(0, ctypes.byref(self.dev)))
+        b = ctypes.create_string_buffer(96)
+        self._ok(self.lib.nvmlDeviceGetName(self.dev, b, 96))
+        self.nombre = b.value.decode(errors="replace")
+
+    @staticmethod
+    def _ok(r):
+        if r != 0:
+            raise OSError(f"nvml {r}")
+
+    def leer(self):
+        uso = (ctypes.c_uint * 2)()
+        mem = (ctypes.c_ulonglong * 3)()          # total, libre, usada
+        temp = ctypes.c_uint()
+        self._ok(self.lib.nvmlDeviceGetUtilizationRates(self.dev, uso))
+        self._ok(self.lib.nvmlDeviceGetMemoryInfo(self.dev, mem))
+        self._ok(self.lib.nvmlDeviceGetTemperature(self.dev, 0, ctypes.byref(temp)))
+        return self.nombre, int(uso[0]), mem[2] >> 20, mem[0] >> 20, int(temp.value)
+
+
+_nvml = None
+
+
+def _grafica():
+    """(nombre, uso %, MB usados, MB en total, grados) o None si no hay gráfica de NVIDIA."""
+    global _nvml
+    if _nvml is None:
+        try:
+            _nvml = _Nvml()
+        except (OSError, AttributeError):
+            _nvml = False
+    if _nvml:
+        try:
+            return _nvml.leer()
+        except OSError:
+            _nvml = None
+    try:
+        out = subprocess.run(["nvidia-smi", "--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu",
+                              "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=3).stdout
+        n, g, u, t, c = [x.strip() for x in out.splitlines()[0].split(",")]
+        return n, int(g), int(u), int(t), int(c)
+    except Exception:
+        return None
 
 
 def _cpu():
@@ -119,10 +169,16 @@ def _cpu():
     return sum(v), v[3] + (v[4] if len(v) > 4 else 0)
 
 
+_cpu_antes = None
+
+
 def equipo():
-    t1, i1 = _cpu()
-    time.sleep(0.25)
-    t2, i2 = _cpu()
+    global _cpu_antes
+    if _cpu_antes is None:                # la primera vez hace falta esperar un momento para comparar
+        _cpu_antes = _cpu()
+        time.sleep(0.25)
+    (t1, i1), (t2, i2) = _cpu_antes, _cpu()
+    _cpu_antes = (t2, i2)
     cpu = round(100 * (1 - (i2 - i1) / max(1, t2 - t1)))
     mem = {}
     with open("/proc/meminfo") as f:
@@ -139,15 +195,10 @@ def equipo():
         res.update(disco_usado=(d.total - d.free) / 1e9, disco_total=d.total / 1e9)
     except OSError:
         pass
-    try:
-        out = subprocess.run(["nvidia-smi", "--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu",
-                              "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=2).stdout
-        if out.strip():
-            n, g, u, t, c = [x.strip() for x in out.splitlines()[0].split(",")]
-            res.update(gpu=n.replace("NVIDIA GeForce ", ""), gpu_uso=int(g), vram_usada=int(u) / 1024,
-                       vram_total=int(t) / 1024, temp=int(c))
-    except Exception:
-        pass
+    g = _grafica()
+    if g:
+        res.update(gpu=g[0].replace("NVIDIA GeForce ", ""), gpu_uso=g[1], vram_usada=g[2] / 1024,
+                   vram_total=g[3] / 1024, temp=g[4])
     return res
 
 
@@ -167,20 +218,65 @@ def red():
 def portapapeles():
     """Últimas 3 cosas copiadas (del portapapeles de Plasma, Klipper)."""
     items = []
-    qdbus = "qdbus6" if subprocess.run(["which", "qdbus6"], capture_output=True).returncode == 0 else "qdbus"
-    for i in range(3):
-        try:
-            t = subprocess.run([qdbus, "org.kde.klipper", "/klipper", "org.kde.klipper.klipper.getClipboardHistoryItem",
-                                str(i)], capture_output=True, text=True, timeout=1).stdout.strip()
-        except Exception:
-            t = ""
-        if t:
-            items.append(t[:200])
+    try:
+        from jeepney import DBusAddress, MessageType, new_method_call
+        from jeepney.io.blocking import open_dbus_connection
+        klipper = DBusAddress("/klipper", "org.kde.klipper", "org.kde.klipper.klipper")
+        with open_dbus_connection(bus="SESSION") as c:
+            for i in range(3):
+                r = c.send_and_get_reply(new_method_call(klipper, "getClipboardHistoryItem", "i", (i,)), timeout=1)
+                if r.header.message_type == MessageType.method_return and r.body[0].strip():
+                    items.append(r.body[0].strip()[:200])
+    except Exception:
+        pass
     return {"items": items}
+
+
+COSAS = {"servidores": servidores, "proyectos": proyectos, "ia": ia,
+         "equipo": equipo, "red": red, "portapapeles": portapapeles}
+
+
+def servicio():
+    """Un solo proceso para todos los widgets (org.aurora.Estado.Dar(qué) -> JSON)."""
+    from jeepney import MessageType, new_error, new_method_return
+    from jeepney.bus_messages import message_bus
+    from jeepney.io.blocking import open_dbus_connection
+    from jeepney.low_level import HeaderFields
+    conn = open_dbus_connection(bus="SESSION")
+    if conn.send_and_get_reply(message_bus.RequestName("org.aurora.Estado", 4)).body[0] != 1:   # 4 = no esperar turno
+        return 0
+    enviar, cerrojos, hechas = threading.Lock(), {c: threading.Lock() for c in COSAS}, {}
+
+    def contestar(m, que):
+        # si lo piden dos a la vez (el widget y el dock), se mira una vez y vale para los dos
+        try:
+            with cerrojos[que]:
+                t, texto = hechas.get(que, (0, ""))
+                if time.monotonic() - t > 0.8:
+                    texto = json.dumps(COSAS[que](), ensure_ascii=False)
+                    hechas[que] = (time.monotonic(), texto)
+            r = new_method_return(m, "s", (texto,))
+        except Exception as e:
+            r = new_error(m, "org.freedesktop.DBus.Error.Failed", "s", (str(e),))
+        with enviar:
+            conn.send(r)
+
+    while True:
+        try:
+            m = conn.receive(timeout=120)
+        except TimeoutError:
+            return 0
+        if m.header.message_type != MessageType.method_call:
+            continue
+        if m.header.fields.get(HeaderFields.member) == "Dar" and m.body and m.body[0] in COSAS:
+            threading.Thread(target=contestar, args=(m, m.body[0]), daemon=True).start()
+        else:
+            with enviar:
+                conn.send(new_error(m, "org.freedesktop.DBus.Error.UnknownMethod", "s", ("Solo existe Dar(qué)",)))
 
 
 if __name__ == "__main__":
     que = sys.argv[1] if len(sys.argv) > 1 else "ia"
-    f = {"servidores": servidores, "proyectos": proyectos, "ia": ia,
-         "equipo": equipo, "red": red, "portapapeles": portapapeles}.get(que, ia)
-    print(json.dumps(f(), ensure_ascii=False))
+    if que == "servicio":
+        sys.exit(servicio())
+    print(json.dumps(COSAS.get(que, ia)(), ensure_ascii=False))

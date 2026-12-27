@@ -5,7 +5,7 @@ import QtCore
 
 // Cristal de Aurora para el modo edición del escritorio (pastilla de arriba, panel de widgets,
 // tarjetas de ajustes). Igual que el de los widgets: el fondo de pantalla de ahora
-// (~/.cache/aurora/fondo.jpg, lo mantiene aurora-fondo), desenfocado y recortado con la forma,
+// ya desenfocado (~/.cache/aurora/fondo-cristal.png, lo prepara aurora-fondo), recortado con la forma,
 // con un velo claro u oscuro encima y un filo de luz. Sin gráfica (máquina virtual sin 3D) se
 // queda en un velo casi opaco, que también se lee bien.
 Item {
@@ -14,7 +14,7 @@ Item {
     property real radio: 24
     property bool denso: true              // más tapado: aquí se lee texto
     property bool sombra: true
-    readonly property url fondo: StandardPaths.writableLocation(StandardPaths.GenericCacheLocation) + "/aurora/fondo.jpg"
+    readonly property url fondo: StandardPaths.writableLocation(StandardPaths.GenericCacheLocation) + "/aurora/fondo-cristal.png"
     readonly property bool conEfectos: GraphicsInfo.api !== GraphicsInfo.Software
 
     property point origen: Qt.point(0, 0)
@@ -48,21 +48,15 @@ Item {
     Item {
         id: vidrio
         anchors.fill: parent
-        visible: v.conEfectos && imgFondo.status === Image.Ready
+        visible: v.conEfectos && imgFondo.lista
         clip: true
         layer.enabled: visible
         layer.effect: MultiEffect { maskEnabled: true; maskSource: mascara; maskThresholdMin: 0.5; maskSpreadAtMin: 1.0 }
-        Image {
+        FondoCristal {
             id: imgFondo
             source: v.fondo
-            cache: false; asynchronous: true
-            sourceSize.width: 1280
-            fillMode: Image.PreserveAspectCrop
-            // un margen por fuera de la pantalla: el desenfoque no deja ver el borde de la imagen
-            width: Screen.width + 128; height: Screen.height + 128
-            x: v.origen.x - 64; y: v.origen.y - 64
-            layer.enabled: true
-            layer.effect: MultiEffect { blurEnabled: true; blur: 1.0; blurMax: 48; saturation: 0.5; brightness: 0.02 }
+            width: Screen.width; height: Screen.height
+            x: v.origen.x; y: v.origen.y
         }
     }
     // velo y borde de luz

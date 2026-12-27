@@ -10,6 +10,8 @@
     <entry name="tamano" type="Int"><default>52</default></entry>
     <entry name="lupa" type="Bool"><default>true</default></entry>
     <entry name="nombres" type="Bool"><default>true</default></entry>
+    <!-- vistas previas de las ventanas al parar el ratón en una app abierta -->
+    <entry name="previas" type="Bool"><default>true</default></entry>
     <entry name="aumento" type="Double"><default>1.9</default></entry>
     <!-- modo widgets (Super+W): qué widgets salen y en qué orden (ver ui/catalogo.js) -->
     <entry name="widgets" type="StringList"><default>reloj,evento,musica,equipo,foco,agua,rapidos</default></entry>

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtCore
 import QtQuick.Window
+import Qt.labs.folderlistmodel
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.extras as PlasmaExtras
@@ -115,22 +116,11 @@ PlasmoidItem {
         var u = String(dato(i, A.LauncherUrlWithoutIcon) || "").toLowerCase().replace(/^.*[\/:]/, "").replace(/\.desktop$/, "")
         return [a, u]
     }
-    // modo de Aurora en marcha (lo escribe aurora-modo): se mira cada 3 s, es un archivo pequeño
-    property var modoAurora: ({})
+    // modo de Aurora en marcha (lo escribe aurora-modo)
+    readonly property var modoAurora: lectorModo.estado
     property var bloqueado: []
     onModoAuroraChanged: rehacerGemelos.restart()
-    P5Support.DataSource { id: lectorModo; engine: "executable"; connectedSources: []
-        onNewData: (f, d) => {
-            var t = (d["stdout"] || "").trim(), nuevo = ({})
-            try { nuevo = t ? JSON.parse(t) : ({}) } catch (e) {}
-            if (JSON.stringify(nuevo.permitidas || []) + (nuevo.modo || "") + JSON.stringify(nuevo.bloqueadas || [])
-                    !== JSON.stringify(root.modoAurora.permitidas || []) + (root.modoAurora.modo || "") + JSON.stringify(root.modoAurora.bloqueadas || []))
-                root.modoAurora = nuevo
-            disconnectSource(f)
-        }
-    }
-    Timer { interval: 3000; running: true; repeat: true; triggeredOnStart: true
-        onTriggered: lectorModo.connectSource("sh -c 'f=\"${XDG_RUNTIME_DIR:-/tmp}/aurora-modo.json\"; [ -f \"$f\" ] && cat \"$f\"; true' # aurora-modo-dock") }
+    ModoAurora { id: lectorModo }
     Timer { id: rehacerGemelos; interval: 120; onTriggered: root.calcularGemelos() }
     Connections {
         target: modeloTareas
@@ -144,14 +134,11 @@ PlasmoidItem {
     function real(i) { return gemelo[i] !== undefined ? gemelo[i] : i }
 
     P5Support.DataSource { id: exe; engine: "executable"; connectedSources: []
-        onNewData: (f, d) => {
-            if (f.indexOf("aurora-papelera-llena") >= 0) root.papeleraLlena = (d["stdout"] || "").trim() === "si"
-            disconnectSource(f)
-        }
+        onNewData: (f) => disconnectSource(f)
     }
-    property bool papeleraLlena: false
-    Timer { interval: 5000; running: true; repeat: true; triggeredOnStart: true
-        onTriggered: exe.connectSource("sh -c '[ -n \"$(ls -A ~/.local/share/Trash/files 2>/dev/null)\" ] && echo si || echo no' # aurora-papelera-llena") }
+    // papelera llena o vacía: avisa la propia carpeta cuando cambia
+    readonly property bool papeleraLlena: papelera.count > 0
+    FolderListModel { id: papelera; folder: StandardPaths.writableLocation(StandardPaths.GenericDataLocation) + "/Trash/files"; showHidden: true }
 
     function indice(i) { return modeloTareas.makeModelIndex(i) }
     function dato(i, rol) { return modeloTareas.data(indice(i), rol) }
@@ -188,9 +175,14 @@ PlasmoidItem {
     }
 
     fullRepresentation: Item {
-        Layout.minimumWidth: dock.implicitWidth
-        Layout.preferredWidth: dock.implicitWidth
-        Layout.maximumWidth: dock.implicitWidth
+        // Al arrancar, Plasma a veces se queda con la zona del ratón de cuando la barra medía 176 px, y el
+        // dock no hace caso. Un cambio de tamaño con todo ya quieto (2 px, no se nota) se la hace rehacer.
+        property int asentado: 0
+        Timer { interval: 1500; running: true; onTriggered: parent.asentado = 2 }
+        readonly property real ancho: dock.implicitWidth + asentado
+        Layout.minimumWidth: ancho
+        Layout.preferredWidth: ancho
+        Layout.maximumWidth: ancho
         Layout.fillHeight: true
 
         Dock {
@@ -200,7 +192,7 @@ PlasmoidItem {
             tareas: root.modeloApps
             oscuro: root.oscuro
             // fondo de pantalla de ahora (lo mantiene aurora-fondo): se ve desenfocado detrás del cristal
-            fondo: StandardPaths.writableLocation(StandardPaths.GenericCacheLocation) + "/aurora/fondo.jpg"
+            fondo: StandardPaths.writableLocation(StandardPaths.GenericCacheLocation) + "/aurora/fondo-cristal.png"
             oculto: root.oculto
             gemelo: root.gemelo
             base: Plasmoid.configuration.tamano
@@ -232,6 +224,8 @@ PlasmoidItem {
                 }
             }
             onClic: (i, boton, item) => {
+                previas.quitar()
+                root.callada = i
                 if (boton === Qt.LeftButton) root.activar(i, item)
                 else if (boton === Qt.MiddleButton) { modeloTareas.requestNewInstance(root.indice(i)); dock.rebotar(i) }
                 else if (boton === Qt.RightButton) menu.abrir(i, item)
@@ -244,7 +238,12 @@ PlasmoidItem {
             onMover: (desde, hasta) => { modeloTareas.move(desde, hasta); modeloTareas.syncLaunchers() }
             // dónde está cada icono: la animación de minimizar (lámpara mágica) va hacia él.
             // (Plasma 6 cambió esta función: se prueba la forma nueva y, si no, la antigua)
+            conPrevias: previas.dentro
+            onSenaladoChanged: root.mirarPrevias()
+            onArrastrando: (si) => { if (si) previas.quitar(); else publicarIconos.restart() }
+            onNVisChanged: publicarIconos.restart()
             onPublicar: (i, item) => {
+                publicarIconos.restart()
                 if (!item) return
                 if (root.gemelo[i] !== undefined) i = root.gemelo[i]
                 // Plasma 6.6 pide (índice, rectángulo en pantalla, delegado); versiones nuevas, (índice, delegado)
@@ -256,6 +255,95 @@ PlasmoidItem {
                 }
             }
         }
+    }
+
+    // =============================================================================================
+    //  VISTAS PREVIAS: parar el ratón medio segundo en una app abierta enseña sus ventanas; con la
+    //  tarjeta ya puesta, pasar a otra app la lleva hasta allí sin esperar.
+    // =============================================================================================
+    property int callada: -1            // tras un clic no salen hasta que el ratón cambia de icono
+    readonly property int senalada: dockItem ? dockItem.senalado : -1
+    function mirarPrevias() {
+        var k = dockItem ? dockItem.senalado : -1
+        if (k !== callada) callada = -1
+        if (k >= 0 && k < dockItem.n && callada < 0) {
+            irse.stop()
+            if (previas.dentro) cambiarPrevia.restart(); else esperarPrevia.restart()
+        } else {
+            esperarPrevia.stop(); cambiarPrevia.stop()
+            if (previas.dentro) irse.restart()
+        }
+    }
+    Timer { id: esperarPrevia; interval: 480; onTriggered: root.ensenarPrevias() }
+    Timer { id: cambiarPrevia; interval: 70; onTriggered: root.ensenarPrevias() }
+    Timer { id: irse; interval: 220; onTriggered: if (!previas.encima && (root.senalada < 0 || root.senalada >= dock_n())) previas.quitar()
+        function dock_n() { return root.dockItem ? root.dockItem.n : 0 } }
+    Connections { target: previas; function onEncimaChanged() { if (!previas.encima && previas.dentro) irse.restart() } }
+    function ventanasDe(i) {
+        var A = TaskManager.AbstractTasksModel, idx = indice(real(i)), l = []
+        var una = (ix) => {
+            if (modeloTareas.data(ix, A.IsWindow) !== true) return
+            var g = modeloTareas.data(ix, A.Geometry), ids = modeloTareas.data(ix, A.WinIdList) || []
+            l.push({ wid: String(ids[0] || ""), titulo: String(modeloTareas.data(ix, Qt.DisplayRole) || "").replace(/\s+[-–—]\s+[^-–—]+$/, ""),
+                     minimizada: modeloTareas.data(ix, A.IsMinimized) === true, forma: g && g.height > 0 ? g.width / g.height : 1.6,
+                     fuente: modeloTareas.data(ix, Qt.DecorationRole), indice: ix })
+        }
+        if (modeloTareas.data(idx, A.IsGroupParent) === true)
+            for (var j = 0; j < modeloTareas.rowCount(idx) && j < 8; ++j) una(modeloTareas.makeModelIndex(real(i), j))
+        else una(idx)
+        return l
+    }
+    function ensenarPrevias() {
+        var k = senalada
+        if (k < 0 || !dockItem || k >= dockItem.n || modo !== "apps" || menu.visible || ventana.visible || bloqueado[k]
+                || !Plasmoid.configuration.previas) { previas.quitar(); return }
+        colocarPrevias()
+        previas.ensenar(k, ventanasDe(k), dockItem.centroVisto(k))
+    }
+    // si se cierra o se abre una ventana con la tarjeta puesta, se rehace en su sitio
+    Timer { id: rehacerPrevias; interval: 60
+        onTriggered: if (previas.dentro && previas.app >= 0) previas.ensenar(previas.app, root.ventanasDe(previas.app), previas.centro) }
+    Connections {
+        target: modeloTareas
+        enabled: previas.dentro
+        function onRowsInserted() { rehacerPrevias.restart() }
+        function onRowsRemoved() { rehacerPrevias.restart() }
+        function onModelReset() { rehacerPrevias.restart() }
+    }
+    function colocarPrevias() {
+        var g = dockItem.mapToGlobal(0, 0), s = dockItem.Screen
+        previas.margenIzq = Math.round(g.x - s.virtualX)
+        previas.margenAbajo = Math.round(dockItem.abajo + dockItem.relleno + dockItem.maximo + 14 - previas.aire)
+        previas.nombrePantalla = s.name
+    }
+    Previas {
+        id: previas
+        dock: root.dockItem
+        icono: root.dockItem ? root.dockItem.icono : null
+        oscuro: root.oscuro
+        fondo: StandardPaths.writableLocation(StandardPaths.GenericCacheLocation) + "/aurora/fondo-cristal.png"
+        onElegida: (ix) => modeloTareas.requestActivate(ix)
+        onCerrada: (ix) => modeloTareas.requestClose(ix)
+    }
+
+    // --- dónde está cada icono: lo lee el efecto de ventanas de KWin (aurora_ventanas) para que cada
+    //     ventana salga del suyo, y Aplicaciones para salir de su botón
+    property string iconosDichos: ""
+    Timer { id: publicarIconos; interval: 1200; onTriggered: root.decirIconos() }
+    function decirIconos() {
+        if (!dockItem || modo !== "apps") return
+        var g = dockItem.mapToGlobal(0, 0), t = []
+        var y = Math.round(g.y + dockItem.height - dockItem.abajo - dockItem.relleno - dockItem.base / 2)
+        for (var i = 0; i < dockItem.n; ++i) {
+            if (oculto[i]) continue
+            var ids = idsApp(i).filter((x, k, l) => /^[\w.\-]+$/.test(x) && l.indexOf(x) === k)
+            for (var a of ids) t.push(a + ":" + Math.round(g.x + dockItem.centroReposo(i)) + "," + y)
+        }
+        var texto = t.join(";")
+        if (texto === iconosDichos) return
+        iconosDichos = texto
+        exe.connectSource("sh -c \"kwriteconfig6 --file kwinrc --group Effect-aurora_ventanas --key Iconos '" + texto + "' && "
+            + "dbus-send --session --dest=org.kde.KWin /Effects org.kde.kwin.Effects.reconfigureEffect string:aurora_ventanas\"")
     }
 
     // =============================================================================================
@@ -301,26 +389,33 @@ PlasmoidItem {
             if (!clave) return
             var j = null
             try { j = JSON.parse(salida) } catch (e) { return }
-            if (clave === "equipo") {
-                var h = (root.datos.historiaCpu || []).concat([j.cpu || 0])
-                if (h.length > 40) h = h.slice(h.length - 40)
-                var d2 = Object.assign({}, root.datos); d2.equipo = j; d2.historiaCpu = h; root.datos = d2
-            } else if (clave === "red") {
-                var antes = root.redAntes
-                root.redAntes = j
-                if (antes && j.t > antes.t)
-                    root.poner("red", { bajada: (j.rx - antes.rx) * 8 / 1e6 / (j.t - antes.t), subida: (j.tx - antes.tx) * 8 / 1e6 / (j.t - antes.t) })
-            } else if (clave === "control") {
-                var d3 = Object.assign({}, root.datos); d3.control = j; d3.musica = j.musica || {}; root.datos = d3
-            } else if (clave === "juego") {
-                root.poner("juego", !!j.activo)
-            } else {
-                root.poner(clave, j)
-            }
+            root.llegaDato(clave, j)
+        }
+    }
+    Datos { id: servicio; onLlega: (que, j) => root.llegaDato(que, j) }
+    function llegaDato(clave, j) {
+        if (clave === "equipo") {
+            var h = (root.datos.historiaCpu || []).concat([j.cpu || 0])
+            if (h.length > 40) h = h.slice(h.length - 40)
+            var d2 = Object.assign({}, root.datos); d2.equipo = j; d2.historiaCpu = h; root.datos = d2
+        } else if (clave === "red") {
+            var antes = root.redAntes
+            root.redAntes = j
+            if (antes && j.t > antes.t)
+                root.poner("red", { bajada: (j.rx - antes.rx) * 8 / 1e6 / (j.t - antes.t), subida: (j.tx - antes.tx) * 8 / 1e6 / (j.t - antes.t) })
+        } else if (clave === "control") {
+            var d3 = Object.assign({}, root.datos); d3.control = j; d3.musica = j.musica || {}; root.datos = d3
+        } else if (clave === "juego") {
+            root.poner("juego", !!j.activo)
+        } else {
+            root.poner(clave, j)
         }
     }
     property var redAntes: null
-    function pedir(clave, orden) { datosW.connectSource(orden + " # w:" + clave) }
+    function pedir(clave, orden) {
+        if (orden === "aurora-estado " + clave) servicio.pedir(clave)
+        else datosW.connectSource(orden + " # w:" + clave)
+    }
     function pedirTodo() {
         pedir("agua", "aurora-widgets agua")
         if (tiene("evento")) pedir("evento", "aurora-widgets evento")
@@ -502,7 +597,7 @@ PlasmoidItem {
         mainItem: VentanaCristal {
             id: cristalV
             oscuro: root.oscuro
-            fondo: StandardPaths.writableLocation(StandardPaths.GenericCacheLocation) + "/aurora/fondo.jpg"
+            fondo: StandardPaths.writableLocation(StandardPaths.GenericCacheLocation) + "/aurora/fondo-cristal.png"
             anchoContenido: paneles.implicitWidth
             altoContenido: paneles.implicitHeight
             conPico: ventana.que !== "galeria"
@@ -539,6 +634,7 @@ PlasmoidItem {
         property var opciones: []
         function abrir(i, item) {
             if (ventana.visible) ventana.cerrar()
+            previas.quitar()
             if (visible) visible = false
             menu.orig = i
             menu.i = root.real(i)
@@ -579,7 +675,7 @@ PlasmoidItem {
             id: cristalM
             radio: 14
             oscuro: root.oscuro
-            fondo: StandardPaths.writableLocation(StandardPaths.GenericCacheLocation) + "/aurora/fondo.jpg"
+            fondo: StandardPaths.writableLocation(StandardPaths.GenericCacheLocation) + "/aurora/fondo-cristal.png"
             anchoContenido: opcionesM.implicitWidth
             altoContenido: opcionesM.implicitHeight
             picoX: {

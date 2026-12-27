@@ -143,7 +143,7 @@ Item {
         Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
         Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
         // entrada
-        NumberAnimation on scale { from: 0.9; to: 1; duration: 380; easing.type: Easing.OutBack; easing.overshoot: 1.3 }
+        SpringAnimation on scale { from: 0.9; to: 1; spring: 3.6; damping: 0.41; epsilon: 0.001 }
         NumberAnimation on opacity { from: 0; to: 1; duration: 260; easing.type: Easing.OutCubic }
         MouseArea { anchors.fill: parent }   // los clics en la tarjeta no la cierran
 

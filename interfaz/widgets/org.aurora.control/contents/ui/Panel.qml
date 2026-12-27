@@ -62,7 +62,7 @@ Item {
         color: panel.cTeja; border.color: panel.cBordeTeja
         opacity: panel.editando && oculta ? 0.4 : 1
         scale: panel.editando ? 0.97 : 1
-        Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
+        Behavior on scale { SpringAnimation { spring: 5.4; damping: 0.48; epsilon: 0.002 } }
         Behavior on opacity { NumberAnimation { duration: 180 } }
         Item { id: dentro; anchors.fill: parent; enabled: !panel.editando }
         Rectangle {    // − / + en modo edición

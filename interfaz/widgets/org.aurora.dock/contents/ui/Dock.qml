@@ -50,6 +50,7 @@ Item {
     signal clic(int indice, int boton, var item)
     signal clicExtra(string id)
     signal mover(int desde, int hasta)
+    signal arrastrando(bool si)
     signal publicar(int indice, var item)  // para que la animación de minimizar vaya al icono
 
     readonly property int n: repe.count
@@ -71,6 +72,15 @@ Item {
     implicitWidth: Math.ceil(Math.max(anchoBase + crecimiento + 2 * 60, filaW.implicitWidth + 84 + 2 * 24))
     // alto: cristal + lo que sube el icono con la lupa + la etiqueta (30) + el salto del rebote
     implicitHeight: Math.ceil(alturaCristal + abajo + (maximo - base) + 30 + 6 + base * 0.42 + 8)
+
+    // con las vistas previas delante, el nombre de la app sobra
+    property bool conPrevias: false
+    // icono bajo el ratón (-1 si ninguno, o si se está pulsando o moviendo)
+    readonly property int senalado: raton.pressed || arrastre.activo ? -1 : cercano
+    // centro del icono k tal como se ve, medido en el dock
+    function centroVisto(k) { var it = repe.itemAt(k); return it ? fila.x + it.x + it.width / 2 : width / 2 }
+    // y en reposo, sin lupa (dónde nace la animación de abrir una ventana)
+    function centroReposo(k) { return izquierdaBase + centroBase(k) }
 
     // --- la lupa ---
     property real ratonX: -1000
@@ -130,7 +140,7 @@ Item {
     //  los iconos; como el dock está sobre el escritorio, se pinta aquí el mismo fondo desenfocado)
     Item {
         id: vidrio
-        visible: dock.fondo != "" && dock.conEfectos && imgFondo.status === Image.Ready
+        visible: dock.fondo != "" && dock.conEfectos && imgFondo.lista
         x: cristal.x; y: cristal.y; width: cristal.width; height: cristal.height
         clip: true
         layer.enabled: visible
@@ -138,23 +148,13 @@ Item {
             maskEnabled: true; maskSource: mascaraVidrio
             maskThresholdMin: 0.5; maskSpreadAtMin: 1.0
         }
-        Image {
+        FondoCristal {
             id: imgFondo
             source: dock.fondo
-            cache: false; asynchronous: true
-            sourceSize.width: 1280
-            fillMode: Image.PreserveAspectCrop
             width: Screen.width; height: Screen.height
             // se coloca donde está en la pantalla, para que coincida con el fondo de verdad
             x: { cristal.x; cristal.width; dock.width; return Screen.virtualX - vidrio.mapToGlobal(0, 0).x }
             y: { cristal.y; cristal.height; dock.height; return Screen.virtualY - vidrio.mapToGlobal(0, 0).y }
-            layer.enabled: true
-            layer.effect: MultiEffect { blurEnabled: true; blur: 1.0; blurMax: 40; saturation: 0.6; brightness: 0.03 }
-        }
-        // el fondo cambia poco a poco durante el día (aurora-fondo, cada 10 min)
-        Timer {
-            interval: 600000; repeat: true; running: true
-            onTriggered: { imgFondo.source = ""; imgFondo.source = dock.fondo }
         }
     }
     Item {
@@ -216,6 +216,33 @@ Item {
                 readonly property int k: index
                 width: dock.tam(k); height: fila.height
                 visible: !dock.oculto[index]
+                z: cogido || posando.running ? 2 : 0
+
+                // al reordenar, los demás se apartan para hacer sitio y el que se lleva va con el ratón
+                readonly property bool cogido: arrastre.activo && arrastre.indice === index
+                property real meta: arrastre.apartar(index)
+                property real aparte: 0
+                property real alza: 0                    // 0 = en el dock, 1 = en la mano
+                property real aprieta: 1
+                onMetaChanged: { muelleAparte.to = meta; muelleAparte.restart() }
+                SpringAnimation { id: muelleAparte; target: elem; property: "aparte"; spring: 3.6; damping: 0.41; epsilon: 0.1 }
+                SpringAnimation { id: posando; target: elem; property: "alza"; to: 0; spring: 3.6; damping: 0.41; epsilon: 0.002 }
+                // cambia de sitio sin que se note: sale desde donde se veía
+                function recolocar(desde, soltado) {
+                    muelleAparte.stop()
+                    aparte = desde
+                    muelleAparte.to = 0; muelleAparte.restart()
+                    subir.stop(); posando.stop()
+                    alza = soltado ? 1 : 0
+                    if (soltado) posando.restart()
+                }
+                onCogidoChanged: if (cogido) { posando.stop(); muelleAparte.stop(); subir.restart() }
+                SpringAnimation { id: subir; target: elem; property: "alza"; to: 1; spring: 5.4; damping: 0.48; epsilon: 0.002 }
+                Binding { target: elem; property: "aparte"; when: elem.cogido; restoreMode: Binding.RestoreNone
+                    value: arrastre.x - (fila.x + elem.x + elem.width / 2) }
+                states: State { name: "apretado"; when: elem.apretado && !elem.cogido; PropertyChanges { elem.aprieta: 0.88 } }
+                transitions: Transition { SpringAnimation { property: "aprieta"; spring: 7; damping: 0.55; epsilon: 0.002 } }
+                transform: Translate { x: elem.aparte }
                 property real salto: 0
                 readonly property bool abierta: model.IsWindow === true || dock.gemelo[index] !== undefined
                 readonly property bool lanzando: model.IsStartup === true
@@ -252,12 +279,18 @@ Item {
                     id: dibujo
                     width: parent.width; height: width
                     anchors.bottom: parent.bottom
-                    anchors.bottomMargin: dock.abajo + dock.relleno - elem.salto
+                    anchors.bottomMargin: dock.abajo + dock.relleno - elem.salto + 22 * elem.alza
+                    scale: elem.aprieta * (1 + 0.12 * elem.alza)
                     sourceComponent: dock.icono
                     property var fuente: model.decoration
-                    opacity: (elem.apretado ? 0.7 : 1) * (elem.bloq ? 0.38 : 1)
-                    layer.enabled: elem.bloq
-                    layer.effect: MultiEffect { saturation: -1 }
+                    opacity: elem.bloq ? 0.38 : 1
+                    layer.enabled: elem.bloq || elem.alza > 0.01
+                    layer.smooth: true
+                    layer.effect: MultiEffect {
+                        saturation: elem.bloq ? -1 : 0
+                        shadowEnabled: elem.alza > 0.01
+                        shadowColor: Qt.rgba(0.03, 0.04, 0.13, 0.45 * elem.alza); shadowBlur: 0.7; shadowVerticalOffset: 9 * elem.alza
+                    }
                     Behavior on opacity { NumberAnimation { duration: 90 } }
                 }
                 // candado del modo examen (abajo a la derecha del icono)
@@ -284,14 +317,14 @@ Item {
                     anchors.bottom: parent.bottom; anchors.bottomMargin: dock.abajo + 2.5
                     width: 4.5; height: 4.5; radius: 2.25
                     color: dock.cPunto
-                    opacity: elem.abierta && !elem.bloq ? 1 : 0
+                    opacity: elem.abierta && !elem.bloq && !elem.cogido ? 1 : 0
                     scale: elem.abierta ? 1 : 0.2
                     Behavior on opacity { NumberAnimation { duration: 200 } }
-                    Behavior on scale { NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
+                    Behavior on scale { SpringAnimation { spring: 5.4; damping: 0.48; epsilon: 0.002 } }
                 }
                 Etiqueta {
                     texto: model.AppName || model.display || ""
-                    mostrar: dock.nombres && dock.cercano === elem.k && !arrastre.activo
+                    mostrar: dock.nombres && dock.cercano === elem.k && !arrastre.activo && !dock.conPrevias
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: dibujo.y - height - 6
                 }
@@ -311,6 +344,7 @@ Item {
         }
 
         Repeater {
+            id: repeEx
             model: dock.extras
             delegate: Item {
                 id: ex
@@ -325,11 +359,12 @@ Item {
                     anchors.bottom: parent.bottom; anchors.bottomMargin: dock.abajo + dock.relleno
                     sourceComponent: dock.icono
                     property var fuente: ex.modelData.fuente
-                    opacity: ex.apretado ? 0.7 : 1
+                    scale: ex.apretado ? 0.88 : 1
+                    Behavior on scale { SpringAnimation { spring: 7; damping: 0.55; epsilon: 0.002 } }
                 }
                 Etiqueta {
                     texto: ex.modelData.nombre
-                    mostrar: dock.nombres && dock.cercano === ex.k
+                    mostrar: dock.nombres && dock.cercano === ex.k && !dock.conPrevias
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: dibujoEx.y - height - 6
                 }
@@ -452,11 +487,12 @@ Item {
         function encima(y) { return y >= cristal.y - (dock.maximo - dock.base) * dock.h - 4 }
         onPositionChanged: (e) => {
             dock.ratonX = e.x
-            dock.dentro = encima(e.y)
-            dock.h = dock.dentro ? 1 : 0
             if (pressed && arrastre.indice >= 0) arrastre.seguir(e.x)
+            dock.dentro = encima(e.y) && !arrastre.activo
+            dock.h = dock.dentro ? 1 : 0
         }
-        onExited: { dock.dentro = false; dock.h = 0; arrastre.soltar() }
+        onExited: { dock.dentro = false; dock.h = 0 }
+        onCanceled: { var it = elemento(apretado); if (it) it.apretado = false; apretado = -1; arrastre.soltar(false) }
         function quien(x) {
             var xb = x - dock.izquierdaBase
             for (var k = 0; k < dock.nTotal; ++k) {
@@ -477,7 +513,7 @@ Item {
         onReleased: (e) => {
             var it = elemento(apretado); if (it) it.apretado = false
             var fueArrastre = arrastre.activo
-            arrastre.soltar()
+            arrastre.soltar(true)
             if (fueArrastre || apretado < 0 || quien(e.x) !== apretado) { apretado = -1; return }
             if (apretado < dock.n) {
                 var el = repe.itemAt(apretado)
@@ -490,25 +526,56 @@ Item {
         function elemento(k) {
             if (k < 0) return null
             if (k < dock.n) return repe.itemAt(k)
-            return null
+            return k > dock.n ? repeEx.itemAt(k - dock.n - 1) : null
         }
     }
 
+    // Reordenar: mientras se lleva un icono solo se apartan los demás (con muelle); el orden de verdad
+    // cambia una vez, al soltarlo.
     QtObject {
         id: arrastre
-        property int indice: -1
+        property int indice: -1                 // el que se lleva
+        property int destino: -1                // el hueco en el que caería
         property bool activo: false
-        function seguir(x) {
-            if (!activo && Math.abs(x - raton.xInicio) > 12) activo = true
-            if (!activo) return
-            var k = raton.quien(x)
-            if (k >= 0 && k < dock.n && k !== indice) {
-                dock.mover(indice, k)
-                indice = k
-                raton.apretado = k
+        property real x: 0
+        readonly property real paso: dock.base + dock.hueco
+        onActivoChanged: dock.arrastrando(activo)
+        function apartar(k) {
+            if (!activo || k === indice) return 0
+            return k > indice && k <= destino ? -paso : k < indice && k >= destino ? paso : 0
+        }
+        function seguir(rx) {
+            if (!activo) {
+                if (Math.abs(rx - raton.xInicio) <= 12) return
+                destino = indice; x = rx; activo = true
+            }
+            var xb = rx - dock.izquierdaBase
+            x = dock.izquierdaBase + Math.max(dock.centroBase(primero()), Math.min(dock.centroBase(ultimo()), xb))
+            // el hueco más cercano
+            var mejor = indice, md = 1e9
+            for (var k = 0; k < dock.n; ++k) {
+                if (!dock.vis(k)) continue
+                var d = Math.abs(xb - dock.centroBase(k))
+                if (d < md) { md = d; mejor = k }
+            }
+            destino = mejor
+        }
+        function primero() { for (var k = 0; k < dock.n; ++k) if (dock.vis(k)) return k; return 0 }
+        function ultimo() { for (var k = dock.n - 1; k >= 0; --k) if (dock.vis(k)) return k; return 0 }
+        function soltar(vale) {
+            var a = indice, b = vale ? destino : indice, iba = activo
+            if (!iba) { indice = -1; return }
+            var visto = []                       // dónde se ve cada uno ahora mismo
+            for (var j = 0; j < dock.n; ++j) { var p = repe.itemAt(j); visto.push(dock.centroBase(j) + (p ? p.aparte : 0)) }
+            activo = false; indice = -1; destino = -1
+            if (a !== b) dock.mover(a, b)
+            // (al cambiar el orden Plasma puede rehacer algún icono: se mira quién hay ahora en cada sitio)
+            for (var m = 0; m < dock.n; ++m) {
+                var antes = m === b ? a : (a < b && m >= a && m < b ? m + 1 : a > b && m > b && m <= a ? m - 1 : m)
+                var q = repe.itemAt(m)
+                if (q && q.recolocar) q.recolocar(visto[antes] - dock.centroBase(m), antes === a)
             }
         }
-        function soltar() { indice = -1; activo = false }
     }
 
     function rebotar(i) { var el = repe.itemAt(i); if (el) el.rebotar() }

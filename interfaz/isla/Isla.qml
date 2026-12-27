@@ -95,6 +95,7 @@ Item {
         "movilCodigo":   [392, 78, 26],
         "resumen":       [780, 372, 30],
         "subtitulos":    [310, 32, 16],
+        "colocar":       [560, 112, 26],
         "oculta":        [50, 10, 5]
     })
     // barras de progreso con textura viva (Ajustes › Isla): estilo, movimiento, números que ruedan
@@ -116,7 +117,7 @@ Item {
     // mariposa) para dejarle sitio
     readonly property bool menuTapa: isla.menuFin * Screen.width > (Screen.width - tam["reposo"][0]) / 2 - 8
     readonly property bool oculta: (vista === "reposo" && !isla.mostrarEnReposo && nPuntos === 0)
-                                   || (isla.escondida && !menuAbierto)
+                                   || (isla.escondida && !menuAbierto && vista !== "colocar")
     readonly property var t: oculta ? tam["oculta"]
                            : vista === "menu" ? [300, 22 + opciones.length * 32, 22]
                            : vista === "reposoEncima" && hayEntorno ? [420, 70, 26]
@@ -1362,6 +1363,36 @@ Item {
                 color: parent.principal && !parent.peligro ? "black" : "white" }
             HoverHandler { id: sobreC; cursorShape: Qt.PointingHandCursor }
             TapHandler { id: pulsaC; onTapped: parent.pulsado() }
+        }
+
+        // colocar ventanas: los cinco repartos. Los huecos miden y están donde dice el script de KWin
+        // «aurora_colocar» (bandeja de 560 px, uno cada 100 px, de 78 × 50); si cambian aquí, también allí.
+        Capa { id: capaColocar; nombre: "colocar"
+            Repeater {
+                model: [[[0, 0, 1, 1]], [[0, 0, 0.5, 1], [0.5, 0, 0.5, 1]], [[0, 0, 0.66, 1], [0.66, 0, 0.34, 1]],
+                        [[0, 0, 1 / 3, 1], [1 / 3, 0, 1 / 3, 1], [2 / 3, 0, 1 / 3, 1]],
+                        [[0, 0, 0.5, 0.5], [0.5, 0, 0.5, 0.5], [0, 0.5, 0.5, 0.5], [0.5, 0.5, 0.5, 0.5]]]
+                delegate: Item {
+                    id: reparto
+                    required property var modelData
+                    required property int index
+                    x: (capaColocar.width - 560) / 2 + 41 + index * 100; y: 38
+                    width: 78; height: 50
+                    Repeater {
+                        model: reparto.modelData
+                        delegate: Rectangle {
+                            required property var modelData
+                            required property int index
+                            readonly property bool elegido: isla.colocar.zona === "" + reparto.index + index
+                            x: modelData[0] * 78 + 1.5; y: modelData[1] * 50 + 1.5
+                            width: modelData[2] * 78 - 3; height: modelData[3] * 50 - 3
+                            radius: 5; antialiasing: true
+                            color: elegido ? "#ffffff" : Qt.rgba(1, 1, 1, 0.2)
+                            Behavior on color { ColorAnimation { duration: 110; easing.type: Easing.OutCubic } }
+                        }
+                    }
+                }
+            }
         }
 
         // temporizador Foco
