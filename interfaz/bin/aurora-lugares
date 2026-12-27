@@ -6,15 +6,45 @@ abrir/guardar) como en Aurora: Favoritos, Ubicaciones y Etiquetas.
   - Esconde los grupos técnicos de KDE: «Remoto», «Guardado recientemente» y «Buscar».
   - Llama «Inicio» a la carpeta personal.
   - Añade Dropbox si la carpeta existe y aún no está.
+  - Da a cada lugar su icono con color (Documentos naranja, Descargas verde...). Si has elegido tú
+    otro icono para un lugar, lo respeta.
 Se puede repetir sin problema (se lanza al entrar en la sesión). No borra nada tuyo.
 """
 import os
+import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 RUTA = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "user-places.xbel"
+MARCA = "{http://www.freedesktop.org/standards/desktop-bookmarks}icon"
 KDE = "http://www.kde.org"
 OCULTAR = ("GroupState-Remote-IsHidden", "GroupState-RecentlySaved-IsHidden", "GroupState-SearchFor-IsHidden")
+
+
+# iconos que trae KDE para cada lugar: solo se cambian estos
+DE_SERIE = {"user-home", "folder-home", "user-desktop", "folder-desktop", "folder-documents", "folder-download",
+            "folder-downloads", "folder-pictures", "folder-images", "folder-music", "folder-videos", "folder-video",
+            "folder-dropbox", "folder-network", "network-workgroup", "folder", "inode-directory"}
+
+
+def carpeta(clave, defecto):
+    """Dirección de Documentos, Descargas... (cada idioma las llama de una manera)."""
+    try:
+        r = subprocess.run(["xdg-user-dir", clave], capture_output=True, text=True, timeout=5).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        r = ""
+    ruta = Path(r) if r and Path(r) != Path.home() else Path.home() / defecto
+    return ruta.as_uri()
+
+
+def colores():
+    return {
+        Path.home().as_uri(): "inicio", carpeta("DESKTOP", "Escritorio"): "escritorio",
+        carpeta("DOCUMENTS", "Documentos"): "documentos", carpeta("DOWNLOAD", "Descargas"): "descargas",
+        carpeta("PICTURES", "Imágenes"): "imagenes", carpeta("MUSIC", "Música"): "musica",
+        carpeta("VIDEOS", "Vídeos"): "videos", (Path.home() / "Dropbox").as_uri(): "dropbox",
+        "remote:": "red",
+    }
 
 
 def metadatos(nodo):
@@ -61,9 +91,16 @@ def main():
         ET.SubElement(b, "title").text = "Dropbox"
         info = ET.SubElement(b, "info")
         fd = ET.SubElement(info, "metadata", owner="http://freedesktop.org")
-        ET.SubElement(fd, "{http://www.freedesktop.org/standards/desktop-bookmarks}icon", name="folder-dropbox")
+        ET.SubElement(fd, MARCA, name="folder-dropbox")
         ET.SubElement(ET.SubElement(info, "metadata", owner=KDE), "isSystemItem").text = "false"
         cambiado = True
+    lugares = colores()
+    for b in raiz.iter("bookmark"):
+        lugar = lugares.get(b.get("href", "").rstrip("/"))
+        icono = b.find(f".//{MARCA}")
+        if lugar and icono is not None and icono.get("name") in DE_SERIE:
+            icono.set("name", f"aurora-lugar-{lugar}")
+            cambiado = True
     if cambiado:
         ET.register_namespace("bookmark", "http://www.freedesktop.org/standards/desktop-bookmarks")
         ET.register_namespace("mime", "http://www.freedesktop.org/standards/shared-mime-info")

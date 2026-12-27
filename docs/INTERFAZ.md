@@ -261,3 +261,44 @@ Ratón, Mi móvil, Impresoras, Energía, Privacidad, Usuarios, Fecha y hora, Act
 Código en `interfaz/ajustes/` (`sistema.py` lee y cambia el sistema; cada página en `paginas/`).
 Lo técnico sigue en «Más opciones del sistema» (los ajustes de KDE, ocultos del lanzador).
 Capturas de prueba sin tocar el sistema: `AURORA_AJUSTES_DEMO=1 AURORA_AJUSTES_CAPTURA=f.png`.
+
+## Vista rápida, escribir con Auraxia, cristal y ventana en uso (27-dic)
+
+- **Vista rápida (espacio en el explorador):** `interfaz/vista` enseña el archivo elegido sin abrir su
+  app: PDF, fotos, vídeo, audio, Markdown, código, carpetas y documentos. Las flechas pasan al siguiente,
+  espacio o Escape cierran. Dolphin no deja poner atajos a sus menús, así que la tecla la recoge el estilo
+  «aurora» (`estilo/vista.cpp`, biblioteca aparte que solo carga el explorador) y avisa por D-Bus a
+  `org.aurora.Vista`. Sin esa biblioteca, espacio hace lo de siempre. Probar: `aurora-vista archivo.pdf`.
+- **Escribir con Auraxia (Super+Mayús+E):** `interfaz/redactar`. Con un texto seleccionado en cualquier app,
+  corregirlo, cambiarle el tono, acortarlo, traducirlo o pedir otra cosa; sin nada seleccionado, escribe
+  desde cero. El resultado se pone en su sitio y se puede volver al texto de antes.
+- **Regulador del cristal (Aspecto → Cristal y Ajustes → Aspecto):** `aurora-cristal 0..100`. En 50 se usan
+  los temas del sistema; en otro nivel se hace una copia en la carpeta del usuario con otra opacidad (la
+  rehace el instalador con `aurora-cristal repetir`). El dock y los widgets leen el nivel de `aurora-estado`
+  (`Nivel.qml`, el mismo archivo en todos). Los menús de una app ya abierta cambian al volver a abrirla.
+- **Ventana en uso:** más sombra (bordes de `herramientas/generar-ventanas.py`) y toda su luz; las demás se
+  apagan un poco (`enUso` en el efecto `aurora_ventanas`), salvo las que están siempre encima, a pantalla
+  completa o detrás de su propio diálogo.
+
+## Automatizaciones, grabar la pantalla, permisos, esquinas y barra (27-dic)
+
+- **Automatizaciones con tus palabras** (`aurora-automatizaciones`, carpeta `interfaz/automatizaciones`):
+  escribes o dictas la frase y salen los pasos, que se tocan para cambiarlos. `recetas.py` la entiende con la
+  IA del PC (Ollama, con la respuesta obligada a un esquema) y, sin ella, con reglas; `hacer.py` va dentro de
+  la isla y vigila carpetas, horas, USB y el encendido. Solo mueve o copia archivos (sin borrar ni pisar
+  nada), avisa, abre cosas y pone un modo, el tema o el volumen. «Probar» no toca los archivos.
+  Se guardan en `~/.config/aurora/automatizaciones.json`.
+- **Grabar la pantalla (Super+Mayús+S → Vídeo):** `captura/grabadora.py`. La imagen de la zona la da KWin
+  por PipeWire (`captura/emisor.c` → `aurora-emisor`; el permiso está en su `.desktop`) y GStreamer hace el
+  MP4 con el sonido del PC y el micro. Usa la gráfica (NVENC o VA-API, 60 imágenes) o el procesador (30). La
+  isla lleva el tiempo y el botón de parar; el mismo atajo también para. Va a `Vídeos/Grabaciones`.
+- **Permisos por app (Ajustes → Privacidad):** `interfaz/permisos`. La isla mira `pw-dump`, apunta qué app usa
+  el micro, la cámara o la pantalla y se lo corta a las que no tienen permiso: el micro se silencia y la
+  pantalla se desconecta, en cualquier app. La cámara que una app abre por su cuenta y los documentos solo se
+  pueden quitar a las Flatpak (`flatpak override --user`); en las demás la isla avisa. Con el ratón en el
+  icono de la isla sale quién es, con «Cortar».
+- **Todas las ventanas (Super+Mayús+W) y esquinas (Ajustes → Ventanas):** efecto de KWin `aurora_todas`. De
+  serie solo hace algo la esquina de arriba a la derecha.
+- **Iconos de la barra (Ajustes → Dock y barra):** `aurora-barra` los enciende, apaga y ordena.
+- **Barras laterales con color:** iconos `aurora-lugar-*` y `aurora-lugares`, que respeta los que elijas tú.
+- **Al desbloquear:** el fondo se acerca y se enfoca (`bloqueo/parche.py` y el efecto `aurora_ventanas`).

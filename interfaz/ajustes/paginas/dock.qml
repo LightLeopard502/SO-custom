@@ -28,6 +28,17 @@ Pagina {
         }
     }
     Grupo {
+        titulo: "Iconos de la barra"
+        nota: "Enciende los que quieras y arrástralos para cambiar el orden."
+        ListaOrden {
+            elementos: p.d.iconos || []
+            iconos: ({ avisos: "notificaciones", energia: "energia", movil: "movil", apps: "apps", portapapeles: "portapapeles",
+                       wifi: "wifi", sonido: "sonido", buscar: "buscar", auraxia: "auraxia", control: "control" })
+            onOrdenar: (claves) => aj.hacer("barra-orden", [claves.join(",")])
+            onEncender: (clave, activo) => aj.hacer("barra-icono", [clave, activo])
+        }
+    }
+    Grupo {
         titulo: "Apps del dock"
         nota: "Para añadir una app, arrástrala desde Aplicaciones al dock. Para quitarla, sácala del dock arrastrando."
         Fila { titulo: "Barra de arriba y widgets"; subtitulo: "Mover, añadir o quitar widgets del escritorio"; pulsable: true; flecha: true

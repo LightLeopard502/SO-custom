@@ -7,6 +7,9 @@ La pantalla se congela, eliges una zona arrastrando y decides qué hacer con ell
   Preguntar a Auraxia la IA local mira la imagen y te explica qué es o cómo arreglarlo
   Copiar imagen       la imagen al portapapeles, para pegarla en WhatsApp, un correo...
   Guardar             en Imágenes/Capturas
+o, en «Vídeo», la grabas con el sonido del PC y tu micro (en Vídeos/Grabaciones). Mientras graba, la isla
+enseña el tiempo y el botón de parar; Super+Shift+S también para.
+  aurora-captura video   empieza en «Vídeo»        aurora-captura parar   para la grabación
 Esc cancela. Todo funciona en tu PC (la IA es Qwen 3.5 en Ollama, la misma de Auraxia).
 """
 import base64
@@ -14,6 +17,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -21,6 +25,8 @@ import threading
 import time
 import urllib.request
 from pathlib import Path
+
+import grabadora
 
 DIR = Path(__file__).resolve().parent
 COMUN = DIR.parent / "comun"
@@ -113,8 +119,13 @@ def main():
     if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help", "ayuda"):
         print(__doc__)
         return 0
+    if grabadora.parar():          # ya se está grabando: el mismo atajo la termina
+        return 0
+    if len(sys.argv) > 1 and sys.argv[1] == "parar":
+        return 0
     tmp = Path(tempfile.mkdtemp(prefix="aurora-captura-"))
     pantalla = tmp / "pantalla.png"
+    en_video = "video" in sys.argv[1:]
     if len(sys.argv) > 2 and sys.argv[1] == "--imagen":       # para pruebas: usar una imagen ya hecha
         shutil.copy(sys.argv[2], pantalla)
     elif not hacer_captura(pantalla):
@@ -124,22 +135,29 @@ def main():
     wayland = os.environ.get("XDG_SESSION_TYPE") == "wayland" or bool(os.environ.get("WAYLAND_DISPLAY"))
     if wayland:
         os.environ.setdefault("QT_WAYLAND_SHELL_INTEGRATION", "layer-shell")
-    from PyQt6.QtCore import QObject, QRect, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
+    from PyQt6.QtCore import QObject, QRect, QTimer, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
     from PyQt6.QtGui import QGuiApplication, QImage
     from PyQt6.QtQml import QQmlApplicationEngine
 
     app = QGuiApplication(sys.argv)
     app.setApplicationName("aurora-captura")
     app.setDesktopFileName("aurora-captura")
+    app.setQuitOnLastWindowClosed(False)
 
     class Captura(QObject):
         cambio = pyqtSignal()
         trozoListo = pyqtSignal(str)
         finListo = pyqtSignal(str)
+        videoListo = pyqtSignal(str, str)
 
         def __init__(self):
             super().__init__()
-            self._estado = "eligiendo"     # eligiendo → pensando → respuesta
+            self._estado = "eligiendo"     # eligiendo → pensando → respuesta, o eligiendo → grabando
+            self._sonido = grabadora.sonido_elegido()
+            self._guardando = False
+            self.grabacion = None
+            self._video = {}
+            self.videoListo.connect(self._video_listo)
             self._titulo = ""
             self._respuesta = ""
             self._comando = ""
@@ -179,6 +197,89 @@ def main():
             for a, v in k.items():
                 setattr(self, "_" + a, v)
             self.cambio.emit()
+
+        # --- vídeo
+        @pyqtProperty(bool, constant=True)
+        def empiezaEnVideo(self):
+            return en_video
+
+        @pyqtProperty(bool, notify=cambio)
+        def sonidoPc(self):
+            return self._sonido["pc"]
+
+        @pyqtProperty(bool, notify=cambio)
+        def sonidoMicro(self):
+            return self._sonido["micro"]
+
+        @pyqtProperty(bool, notify=cambio)
+        def guardando(self):
+            return self._guardando
+
+        @pyqtProperty(str, notify=cambio)
+        def miniatura(self):
+            return self._video.get("miniatura", "")
+
+        @pyqtProperty(str, notify=cambio)
+        def duracion(self):
+            return self._video.get("duracion", "")
+
+        @pyqtProperty(str, notify=cambio)
+        def carpetaVideo(self):
+            return self._video.get("carpeta", "")
+
+        @pyqtSlot(str, bool)
+        def ponerSonido(self, cual, si):
+            self._sonido[cual] = si
+            grabadora.guardar_sonido(self._sonido)
+            self.cambio.emit()
+
+        @pyqtSlot(float, float, float, float, int, int, float)
+        def grabar(self, x, y, w, h, dx, dy, escala):
+            if self._estado != "eligiendo":
+                return
+            self._poner(estado="grabando")
+            self.grabacion = grabadora.Grabacion(dx + round(x), dy + round(y), round(w), round(h), escala, dict(self._sonido), wayland)
+            # el velo se va primero (y con él la foto de la pantalla), y entonces empieza
+            QTimer.singleShot(260, self._empezar)
+
+        def _empezar(self):
+            error = self.grabacion.empezar()
+            if error:
+                aviso_isla("No se pudo grabar", error)
+                app.quit()
+                return
+            signal.signal(signal.SIGINT, lambda *_: self._parar())
+            signal.signal(signal.SIGTERM, lambda *_: self._parar())
+            self.vigila = QTimer(self, interval=200, timeout=self._vigilar)     # también deja que lleguen las señales
+            self.vigila.start()
+
+        def _vigilar(self):
+            if not self._guardando and self.grabacion.se_ha_parado():
+                self._parar()
+
+        def _parar(self):
+            if self._guardando:
+                return
+            self._poner(guardando=True)
+            threading.Thread(target=lambda: self.videoListo.emit(*self.grabacion.terminar(tmp)), daemon=True).start()
+
+        def _video_listo(self, ruta, error):
+            self.vigila.stop()
+            for v in motor.rootObjects():
+                v.setProperty("visible", False)
+            if error:
+                aviso_isla("No se pudo grabar", error)
+                app.quit()
+                return
+            self._video = {"ruta": ruta, "miniatura": QUrl.fromLocalFile(str(tmp / "miniatura.png")).toString(),
+                           "duracion": self.grabacion.duracion(), "carpeta": " › ".join(Path(ruta).parent.parts[-2:])}
+            self.cambio.emit()
+            motor.load(QUrl.fromLocalFile(str(DIR / ("GuardadaWayland.qml" if wayland else "GuardadaX11.qml"))))
+
+        @pyqtSlot()
+        def abrirVideo(self):
+            subprocess.Popen(["xdg-open", self._video["ruta"]], start_new_session=True,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
         # --- recorte
         def _recortar(self, x, y, w, h):

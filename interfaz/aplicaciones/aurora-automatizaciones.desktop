@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Automatizaciones
+GenericName=Que el PC haga cosas solo
+Comment=Di con tus palabras qué quieres que pase solo: guardar facturas, copias, avisos, modos...
+Exec=aurora-automatizaciones
+Icon=aurora-automatizaciones
+Terminal=false
+Categories=Utility;
+Keywords=automatizacion;automatizar;automatico;atajos;tareas;programar;regla;cuando;facturas;copia;
+StartupNotify=true
+StartupWMClass=aurora-automatizaciones

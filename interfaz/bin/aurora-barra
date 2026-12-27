@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+"""
+aurora-barra — qué iconos hay en la barra de arriba y en qué orden (Ajustes › Dock y barra)
+
+  aurora-barra estado               los iconos, en su orden, y si están encendidos (JSON)
+  aurora-barra poner ICONO si|no    enciende o apaga uno (avisos, energia, movil, apps, portapapeles,
+                                    wifi, sonido, buscar, auraxia, control)
+  aurora-barra orden a,b,c...       los ordena de izquierda a derecha
+  aurora-barra repetir              vuelve a poner lo elegido (tras colocar la barra de cero)
+  aurora-barra normal               los iconos y el orden de Aurora
+
+El logo, el nombre de la app, sus menús y la hora no se tocan. Lo elegido se guarda en
+~/.config/aurora/barra.json, así se respeta al reinstalar.
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+CONF = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "aurora/barra.json"
+BOTON = "org.aurora.boton"
+# clave: (nombre, widget, {icono, orden, texto} si es un botón, encendido de serie)
+ICONOS = {
+    "avisos": ("Notificaciones", "org.aurora.avisos", None, True),
+    "energia": ("Energía", "org.aurora.energia", None, True),
+    "movil": ("Mi móvil", "org.aurora.mimovil", None, True),
+    "apps": ("Iconos de otras apps", "org.kde.plasma.systemtray", None, True),
+    "portapapeles": ("Portapapeles", BOTON, {
+        "icono": "aurora-portapapeles-symbolic", "texto": "Portapapeles (Super+V)",
+        "orden": "qdbus6 org.kde.kglobalaccel /component/plasmashell "
+                 "org.kde.kglobalaccel.Component.invokeShortcut show-on-mouse-pos"}, False),
+    "wifi": ("Wi-Fi", BOTON, {"icono": "aurora-wifi-symbolic", "orden": "aurora-ajustes wifi", "texto": "Wi-Fi"}, False),
+    "sonido": ("Sonido", BOTON, {"icono": "aurora-sonido-symbolic", "orden": "aurora-ajustes sonido", "texto": "Sonido"}, False),
+    "buscar": ("Buscar", BOTON, {"icono": "search", "orden": "aurora-apps buscar", "texto": "Buscar (Super+Espacio)"}, True),
+    "auraxia": ("Auraxia", BOTON, {"icono": "aurora-auraxia-symbolic", "orden": "auraxia", "texto": "Auraxia"}, True),
+    "control": ("Centro de control", "org.aurora.control", None, True),
+}
+
+# Se ejecuta dentro de Plasma. «iconos» es la lista de arriba; «quiero», lo elegido (o null: solo mirar).
+GUION = r"""
+var iconos = __ICONOS__, quiero = __QUIERO__, estrenar = __ESTRENAR__;
+var barra = null, ps = panels();
+for (var i = 0; i < ps.length && !barra; i++) if (ps[i].location == "top" && ps[i].widgets("org.aurora.menu").length) barra = ps[i];
+function general(w) { w.currentConfigGroup = ["General"]; return w; }
+function buscar(c) {
+    var ws = barra.widgets(iconos[c].tipo);
+    if (!iconos[c].boton) return ws.length ? ws[0] : null;
+    for (var i = 0; i < ws.length; i++) if (String(general(ws[i]).readConfig("orden", "")) == iconos[c].boton.orden) return ws[i];
+    return null;
+}
+function apagado(w) { return String(general(w).readConfig("fuera", "false")) == "true"; }
+if (barra) {
+    var nuevos = [], bandeja = null;
+    if (quiero) {
+        for (var i = 0; i < quiero.length; i++) {
+            var q = quiero[i], w = buscar(q.clave), esBandeja = q.clave == "apps";
+            if (!w && q.activo) {
+                w = general(barra.addWidget(iconos[q.clave].tipo));
+                if (iconos[q.clave].boton) for (var k in iconos[q.clave].boton) w.writeConfig(k, iconos[q.clave].boton[k]);
+                if (esBandeja) { for (var k in q.bandeja || {}) w.writeConfig(k, q.bandeja[k]); }
+                else { w.writeConfig("fuera", true); nuevos.push(q.clave); }     // nace sin hueco y crece después
+                w.reloadConfig();
+            } else if (w && esBandeja && !q.activo) {
+                bandeja = {};
+                var claves = ["extraItems", "knownItems", "shownItems", "hiddenItems", "showAllItems", "iconSpacing", "scaleIconsToFit"];
+                general(w);
+                for (var k = 0; k < claves.length; k++) { var v = w.readConfig(claves[k], ""); if (String(v) !== "") bandeja[claves[k]] = v; }
+                w.remove();
+            } else if (w && !esBandeja && apagado(w) == q.activo) {
+                w.writeConfig("fuera", !q.activo);
+                w.reloadConfig();
+            }
+        }
+        for (var c in iconos) {                         // dibujo y orden, siempre los de esta versión
+            var w = iconos[c].boton ? buscar(c) : null;
+            if (w && String(w.readConfig("icono", "")) != iconos[c].boton.icono) { w.writeConfig("icono", iconos[c].boton.icono); w.reloadConfig(); }
+        }
+        // orden: detrás del hueco del centro (y del modo en marcha); la rayita va siempre tras las otras apps
+        var fijo = barra.widgets("org.aurora.modo").concat(barra.widgets("org.kde.plasma.panelspacer"));
+        var sitio = fijo.length ? fijo[0].index + 1 : 0, raya = barra.widgets("org.aurora.separador");
+        for (var i = 0; i < quiero.length; i++) {
+            var w = buscar(quiero[i].clave);
+            if (!w) continue;
+            if (w.index != sitio) w.index = sitio;
+            sitio++;
+            if (quiero[i].clave == "apps") {
+                if (!raya.length) raya = [barra.addWidget("org.aurora.separador")];
+                if (raya[0].index != sitio) raya[0].index = sitio;
+                sitio++;
+            }
+        }
+        if (bandeja && raya.length) raya[0].remove();
+    }
+    if (estrenar) for (var i = 0; i < estrenar.length; i++) { var w = buscar(estrenar[i]); if (w) { general(w).writeConfig("fuera", false); w.reloadConfig(); } }
+    var lista = [];
+    for (var c in iconos) { var w = buscar(c); if (w) lista.push({ clave: c, activo: !apagado(w), sitio: w.index }); }
+    print(JSON.stringify({ lista: lista, nuevos: nuevos, bandeja: bandeja }));
+}
+"""
+
+
+def plasma(quiero=None, estrenar=None):
+    """Pregunta a la barra (o la cambia). None si el escritorio no responde."""
+    qd = shutil.which("qdbus6") or shutil.which("qdbus")
+    if not qd:
+        return None
+    iconos = {c: {"tipo": t, "boton": b} for c, (_, t, b, _) in ICONOS.items()}
+    guion = GUION.replace("__ICONOS__", json.dumps(iconos)).replace("__QUIERO__", json.dumps(quiero)) \
+        .replace("__ESTRENAR__", json.dumps(estrenar))
+    try:
+        r = subprocess.run([qd, "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.evaluateScript", guion],
+                           capture_output=True, text=True, timeout=15)
+        return json.loads(r.stdout.strip().splitlines()[-1])
+    except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+        return None
+
+
+def guardado():
+    try:
+        d = json.loads(CONF.read_text(encoding="utf-8"))
+        return [i for i in d["iconos"] if i.get("clave") in ICONOS], d.get("bandeja") or {}
+    except (OSError, ValueError, KeyError, TypeError):
+        return [], {}
+
+
+def completa(lista):
+    """La lista con todos los iconos: los que falten, apagados, en su sitio de serie."""
+    hay = {i["clave"] for i in lista}
+    serie = list(ICONOS)
+    salida = [{"clave": i["clave"], "activo": bool(i["activo"])} for i in lista]
+    for n, c in enumerate(serie):
+        if c in hay:
+            continue
+        antes = next((a for a in reversed(serie[:n]) if a in hay), None)
+        p = next((k + 1 for k, i in enumerate(salida) if i["clave"] == antes), 0)
+        salida.insert(p, {"clave": c, "activo": False})
+        hay.add(c)
+    return salida
+
+
+def ahora():
+    d = plasma()
+    if d:
+        puestos = sorted(d["lista"], key=lambda i: i["sitio"])
+        # los que no están en la barra conservan el sitio en el que los dejaste
+        orden = [i["clave"] for i in guardado()[0]]
+        lista = completa(puestos)
+        if sorted(orden) == sorted(i["clave"] for i in lista):
+            en_barra = [i["clave"] for i in puestos]
+            if [c for c in orden if c in en_barra] == en_barra:
+                activo = {i["clave"]: i["activo"] for i in lista}
+                return [{"clave": c, "activo": activo[c]} for c in orden]
+        return lista
+    lista, _ = guardado()
+    return completa(lista) if lista else serie()
+
+
+def serie():
+    return [{"clave": c, "activo": v[3]} for c, v in ICONOS.items()]
+
+
+def aplicar(lista):
+    _, bandeja = guardado()
+    quiero = [dict(i, bandeja=bandeja) if i["clave"] == "apps" else i for i in lista]
+    d = plasma(quiero)
+    if d and d.get("bandeja"):
+        bandeja = d["bandeja"]
+    CONF.parent.mkdir(parents=True, exist_ok=True)
+    CONF.write_text(json.dumps({"iconos": lista, "bandeja": bandeja}, ensure_ascii=False, indent=1), encoding="utf-8")
+    if d is None:
+        print("(se aplicará la próxima vez que entres en la sesión)")
+    elif d["nuevos"]:
+        time.sleep(0.15)
+        plasma(None, d["nuevos"])
+
+
+def main():
+    a = sys.argv[1:]
+    orden = a[0] if a else ""
+    if orden == "estado":
+        print(json.dumps([dict(i, nombre=ICONOS[i["clave"]][0]) for i in ahora()], ensure_ascii=False))
+    elif orden == "poner" and len(a) == 3 and a[1] in ICONOS:
+        lista = ahora()
+        for i in lista:
+            if i["clave"] == a[1]:
+                i["activo"] = a[2] in ("si", "sí", "1", "true")
+        aplicar(lista)
+    elif orden == "orden" and len(a) == 2:
+        pedido = [c for c in a[1].split(",") if c in ICONOS]
+        lista = ahora()
+        aplicar(sorted(lista, key=lambda i: pedido.index(i["clave"]) if i["clave"] in pedido else len(pedido)))
+    elif orden == "repetir":
+        lista, _ = guardado()
+        if lista:
+            aplicar(completa(lista))
+    elif orden == "normal":
+        aplicar(serie())
+    else:
+        print(__doc__.strip())
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

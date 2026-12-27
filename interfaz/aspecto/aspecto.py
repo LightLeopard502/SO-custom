@@ -4,6 +4,7 @@
   - Modo claro, oscuro o automático (y a qué hora cambia)        -> aurora-tema
   - Estilo de los iconos: color, tintado (con su color) o cristal  -> aurora-iconos
   - Cómo se comporta el dock                                       -> aurora-dock
+  - Cuánto se ve el fondo a través del cristal                     -> aurora-cristal
   - Fondo dinámico (cambia con la luz del día) o el clásico         -> aurora-fondo
 
 Se abre desde Aplicaciones («Aspecto»), desde el buscador o con: aurora-aspecto
@@ -111,6 +112,8 @@ def main():
             self._color = i["COLOR"].upper()
             self._dock = leer_conf("dock.conf", {"MODO": "inteligente"})["MODO"]
             self._fondo = leer_conf("fondo.conf", {"FONDO": "dinamico"})["FONDO"]
+            c = leer_conf("cristal.conf", {"NIVEL": "50"})["NIVEL"]
+            self._cristal = min(100, int(c)) if c.isdigit() else 50
             self._oscuro = self._esta_oscuro()
 
         @staticmethod
@@ -214,6 +217,9 @@ def main():
         @pyqtProperty(str, constant=True)
         def fondoClasico(self): return fondo(False)
 
+        @pyqtProperty(int, notify=cambiado)
+        def cristal(self): return self._cristal
+
         # --- acciones ------------------------------------------------------------------
         @pyqtSlot(str)
         def ponerModo(self, m):
@@ -275,6 +281,14 @@ def main():
             self._fondo = m
             self.cambiado.emit()
             self._lanzar("aurora-fondo", m)
+
+        @pyqtSlot(int)
+        def ponerCristal(self, nivel):
+            if nivel == self._cristal:
+                return
+            self._cristal = nivel
+            self.cambiado.emit()
+            self._lanzar("aurora-cristal", str(nivel))
 
         @pyqtSlot(str)
         def ponerDock(self, m):

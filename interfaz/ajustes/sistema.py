@@ -12,6 +12,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -446,6 +447,7 @@ def aspecto():
     colores = [{"nombre": k, "hex": v} for k, v in _ICONOS.COLORES.items()] if _ICONOS else []
     return {"modo": t["MODO"], "claroDesde": int(t["CLARO_DESDE"] or 8), "oscuroDesde": int(t["OSCURO_DESDE"] or 20),
             "estilo": i["ESTILO"], "color": i["COLOR"].upper(), "colores": colores,
+            "cristal": int(leer_kv(AURORA / "cristal.conf", {"NIVEL": "50"})["NIVEL"] or 50),
             "acento": kleer("kdeglobals", ["General"], "AccentColor", "")}
 
 
@@ -554,7 +556,29 @@ def poner_fondo(modo):
 # ------------------------------------------------------------------ Dock e isla
 def dock():
     c = leer_kv(AURORA / "dock.conf", {"MODO": "inteligente", "ESTILO": "aurora"})
-    return {"modo": c["MODO"], "estilo": "clasico" if c["ESTILO"] == "clasico" else "aurora"}
+    return {"modo": c["MODO"], "estilo": "clasico" if c["ESTILO"] == "clasico" else "aurora",
+            "iconos": barra_iconos()}
+
+
+ESQUINAS = {"ArribaIzquierda": "nada", "ArribaDerecha": "todas", "AbajoIzquierda": "nada", "AbajoDerecha": "nada"}
+
+
+def ventanas():
+    return {"esquinas": {c: kleer("kwinrc", ["Effect-aurora_todas"], c, v) for c, v in ESQUINAS.items()}}
+
+
+def poner_esquina(cual, que):
+    if cual not in ESQUINAS or que not in ("nada", "todas", "escritorio", "apps", "bloquear"):
+        return "Esa esquina no existe"
+    return kescribir("kwinrc", ["Effect-aurora_todas"], cual, que) or \
+        corre("qdbus6", "org.kde.KWin", "/Effects", "org.kde.kwin.Effects.reconfigureEffect", "aurora_todas")
+
+
+def barra_iconos():
+    try:
+        return json.loads(sh(orden_aurora("aurora-barra"), "estado"))
+    except (ValueError, TypeError):
+        return []
 
 
 def _isla_mod():
@@ -677,9 +701,11 @@ def auraxia_poner(clave, valor):
 ATAJOS = [
     ("Super", "Abrir las aplicaciones"), ("Super + Espacio", "Buscar"), ("Super + A", "Auraxia"),
     ("Super + D", "Dictar por voz"), ("Super + Mayús + S", "Captura inteligente"),
-    ("Super + V", "Portapapeles"), ("Super + E", "Archivos"), ("Super + T", "Terminal"),
+    ("Super + V", "Portapapeles"), ("Super + E", "Archivos"), ("Super + T", "Traducir lo seleccionado"),
+    ("Super + Mayús + E", "Escribir con Auraxia"), ("Espacio, en Archivos", "Vista rápida"),
     ("Super + ← / →", "Ventana a media pantalla"), ("Super + ↑", "Maximizar"),
     ("Super + Ctrl + D", "Ver el escritorio"), ("Alt + Tab", "Cambiar de ventana"),
+    ("Super + Mayús + W", "Todas las ventanas"),
 ]
 
 
@@ -750,13 +776,25 @@ def energia_tiempo(que, minutos):
     return err
 
 
+def _permisos():
+    if str(DIR.parent / "permisos") not in sys.path:
+        sys.path.insert(0, str(DIR.parent / "permisos"))
+    import permisos
+    return permisos
+
+
+def marca_permisos():
+    p = _permisos()
+    return [f.stat().st_mtime_ns if f.exists() else 0 for f in (p.CONF, p.AHORA)]
+
+
 def privacidad():
     try:
         minutos = int(kleer("kscreenlockerrc", ["Daemon"], "Timeout", "5"))
     except ValueError:
         minutos = 5
     return {"bloqueo": kleer("kscreenlockerrc", ["Daemon"], "Autolock", "true") != "false",
-            "minutos": minutos,
+            "minutos": minutos, "permisos": _permisos().resumen(),
             "alDespertar": kleer("kscreenlockerrc", ["Daemon"], "LockOnResume", "true") != "false",
             "recientes": kleer("kactivitymanagerdrc", ["Plugins"], "org.kde.ActivityManager.ResourceScoringEnabled", "true") != "false"}
 
@@ -924,7 +962,7 @@ def modos():
 LECTORES = {
     "wifi": wifi, "bluetooth": bluetooth, "red": red, "servidores": servidores,
     "notificaciones": notificaciones, "modos": modos, "sonido": sonido, "pantalla": pantalla, "aspecto": aspecto,
-    "fondo": fondo, "dock": dock, "isla": isla, "auraxia": auraxia, "teclado": teclado, "raton": raton,
+    "fondo": fondo, "dock": dock, "ventanas": ventanas, "isla": isla, "auraxia": auraxia, "teclado": teclado, "raton": raton,
     "movil": movil, "impresoras": impresoras, "energia": energia, "privacidad": privacidad,
     "usuarios": usuarios, "hora": hora, "actualizaciones": actualizaciones, "general": general,
 }
@@ -978,10 +1016,14 @@ def hacer(accion, args):
         "tema": lambda: lanzar(orden_aurora("aurora-tema"), a[0]),
         "horas": lambda: poner_horas(a[0], a[1]),
         "iconos": lambda: lanzar(orden_aurora("aurora-iconos"), *(["tintado", leer_kv(AURORA / "iconos.conf", {"COLOR": "#A58BFF"})["COLOR"]] if a[0] == "tintado" else [a[0]])),
+        "cristal": lambda: lanzar(orden_aurora("aurora-cristal"), str(int(a[0]))),
         "color-iconos": lambda: poner_color_iconos(a[0]),
         "fondo": lambda: poner_fondo(a[0]),
         "fondo-propio": lambda: fondo_propio(a[0]),
         "dock": lambda: lanzar(orden_aurora("aurora-dock"), a[0]),
+        "barra-icono": lambda: corre(orden_aurora("aurora-barra"), "poner", a[0], "si" if a[1] else "no"),
+        "barra-orden": lambda: corre(orden_aurora("aurora-barra"), "orden", a[0]),
+        "esquina": lambda: poner_esquina(a[0], a[1]),
         "isla": lambda: isla_poner(a[0], "1" if a[1] else "0"),
         "isla-valor": lambda: isla_poner(a[0], str(a[1])),
         "isla-calendario": lambda: lanzar(orden_aurora("aurora-isla"), "calendario"),
@@ -998,6 +1040,7 @@ def hacer(accion, args):
         "bloqueo": lambda: kescribir("kscreenlockerrc", ["Daemon"], "Autolock", "true" if a[0] else "false", "bool"),
         "bloqueo-minutos": lambda: kescribir("kscreenlockerrc", ["Daemon"], "Timeout", str(int(a[0]))),
         "bloqueo-despertar": lambda: kescribir("kscreenlockerrc", ["Daemon"], "LockOnResume", "true" if a[0] else "false", "bool"),
+        "permiso": lambda: _permisos().poner(a[0], a[1], bool(a[2])),
         "borrar-recientes": borrar_recientes,
         "hora-auto": lambda: corre("timedatectl", "set-ntp", "true" if a[0] else "false", t=60),
         "zona": lambda: corre("timedatectl", "set-timezone", a[0], t=60),

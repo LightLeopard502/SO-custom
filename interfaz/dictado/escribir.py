@@ -3,6 +3,7 @@
 
   aurora-escribir "texto"            lo escribe donde esté el cursor (también ñ, tildes y emojis)
   aurora-escribir --teclas ctrl+s    pulsa una combinación de teclas (enter, tab, ctrl+shift+t...)
+  aurora-escribir --atras 20 "texto" lo escribe en lugar de los 20 caracteres anteriores al cursor
 
 Cómo: el texto se pone un momento en el portapapeles y se pega (Ctrl+V; en las terminales,
 Ctrl+Mayús+V), y luego se deja el portapapeles como estaba. Las teclas las «pulsa» ydotool,
@@ -62,8 +63,23 @@ def pulsar(combinacion):
     return _ydotool("key", *secuencia)
 
 
+def seleccionar_atras(n):
+    """Selecciona los n caracteres que hay antes del cursor (Mayús + ←)."""
+    izq = TECLAS["izquierda"]
+    ok = True
+    for i in range(0, n, 100):
+        veces = min(100, n - i)
+        ok = _ydotool("key", "--key-delay", "2", "42:1", *[f"{izq}:1", f"{izq}:0"] * veces, "42:0") and ok
+    return ok
+
+
 def clase_ventana_activa():
-    """Clase de la ventana activa (p. ej. «org.kde.konsole»), preguntándole a KWin con un script de un uso."""
+    """Clase de la ventana activa (p. ej. «org.kde.konsole»)."""
+    return preguntar_kwin("workspace.activeWindow ? workspace.activeWindow.resourceClass : ''").lower()
+
+
+def preguntar_kwin(que):
+    """Lo que vale una expresión dentro de KWin (con un script de un solo uso); «» si no contesta."""
     try:
         from PyQt6.QtCore import QCoreApplication, QEventLoop, QObject, QTimer, pyqtSlot, pyqtClassInfo
         from PyQt6.QtDBus import QDBusConnection, QDBusInterface
@@ -87,8 +103,8 @@ def clase_ventana_activa():
     receptor = Receptor()
     if not bus.registerObject("/aurora/escribir", receptor, QDBusConnection.RegisterOption.ExportAllSlots):
         return ""
-    js = ("var w = workspace.activeWindow; callDBus('%s', '/aurora/escribir', 'org.aurora.Escribir', "
-          "'clase', w ? String(w.resourceClass) : '');" % bus.baseService())
+    js = ("callDBus('%s', '/aurora/escribir', 'org.aurora.Escribir', 'clase', String(%s));"
+          % (bus.baseService(), que))
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
         f.write(js)
         ruta = f.name
@@ -110,7 +126,7 @@ def clase_ventana_activa():
             os.unlink(ruta)
         except OSError:
             pass
-    return (resultado["clase"] or "").lower()
+    return resultado["clase"] or ""
 
 
 def _leer_portapapeles():
@@ -170,6 +186,12 @@ def main():
         return 0
     if a[0] == "--teclas":
         return 0 if all(pulsar(c) for c in a[1:]) else 1
+    if a[0] == "--atras" and len(a) > 2 and a[1].isdigit():
+        if not seleccionar_atras(int(a[1])):
+            return 1
+        a = a[2:]
+    if a[0] == "--":
+        a = a[1:]
     return 0 if escribir(" ".join(a)) else 1
 
 

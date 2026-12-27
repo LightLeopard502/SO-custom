@@ -1,0 +1,16 @@
+{
+    "KPackageStructure": "KWin/Effect",
+    "KPlugin": {
+        "Authors": [{ "Name": "Aurora" }],
+        "Category": "Window Management",
+        "Description": "Enseña todas las ventanas a la vez y hace lo que elijas en cada esquina de la pantalla",
+        "EnabledByDefault": false,
+        "Icon": "preferences-system-windows-effect-presentwindows",
+        "Id": "aurora_todas",
+        "License": "GPL-3.0",
+        "Name": "Todas las ventanas"
+    },
+    "X-KDE-Ordering": 60,
+    "X-KWin-Border-Activate": true,
+    "X-Plasma-API": "declarativescript"
+}

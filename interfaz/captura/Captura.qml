@@ -22,19 +22,27 @@ Item {
     readonly property real sh: Math.abs(y1 - y0)
     // la foto está en píxeles reales de la pantalla; la ventana, en píxeles lógicos
     readonly property real escala: fondo.sourceSize.width > 0 ? fondo.sourceSize.width / width : 1
-    readonly property bool hayTarjeta: captura.estado !== "eligiendo"
+    readonly property bool grabando: captura.estado === "grabando"
+    readonly property bool hayTarjeta: captura.estado !== "eligiendo" && !grabando
+    property bool video: captura.empiezaEnVideo
+    readonly property bool entera: sw >= width - 2 && sh >= height - 2
 
     function hacer(que) {
         captura.accion(que, sx * escala, sy * escala, sw * escala, sh * escala)
     }
 
     Keys.onEscapePressed: captura.cerrar()
-    Keys.onReturnPressed: if (elegida && !hayTarjeta) hacer("copiar-imagen")
+    Keys.onReturnPressed: if (elegida && !hayTarjeta && !grabando) { if (video) grabar(); else hacer("copiar-imagen") }
 
-    Image { id: fondo; anchors.fill: parent; source: captura.imagen; smooth: true; cache: false }
+    // al empezar a grabar se quita el velo, se va la foto (debajo está la pantalla de verdad, igual que
+    // en la foto) y se queda solo el marco, en rojo y por fuera de la zona
+    function grabar() { captura.grabar(sx, sy, sw, sh, ventana.screen.virtualX, ventana.screen.virtualY, escala) }
+    Image { id: fondo; anchors.fill: parent; source: captura.imagen; smooth: true; cache: false; visible: !raiz.grabando || oscurece > 0.01
+        property real oscurece: raiz.grabando ? 0 : 1
+        Behavior on oscurece { NumberAnimation { duration: 170; easing.type: Easing.OutQuad } } }
 
     // velo oscuro alrededor de la zona elegida
-    readonly property color velo: Qt.rgba(0, 0, 0, 0.45)
+    readonly property color velo: Qt.rgba(0, 0, 0, 0.45 * fondo.oscurece)
     Rectangle { color: raiz.velo; x: 0; y: 0; width: parent.width; height: raiz.sw > 0 ? raiz.sy : parent.height }
     Rectangle { visible: raiz.sw > 0; color: raiz.velo; x: 0; y: raiz.sy + raiz.sh; width: parent.width; height: parent.height - y }
     Rectangle { visible: raiz.sw > 0; color: raiz.velo; x: 0; y: raiz.sy; width: raiz.sx; height: raiz.sh }
@@ -43,29 +51,38 @@ Item {
     MouseArea {
         anchors.fill: parent
         cursorShape: Qt.CrossCursor
-        enabled: !raiz.hayTarjeta
+        enabled: !raiz.hayTarjeta && !raiz.grabando
         onPressed: (m) => { raiz.elegida = false; raiz.arrastrando = true; raiz.x0 = raiz.x1 = m.x; raiz.y0 = raiz.y1 = m.y }
         onPositionChanged: (m) => { if (raiz.arrastrando) { raiz.x1 = m.x; raiz.y1 = m.y } }
         onReleased: {
             raiz.arrastrando = false
-            if (raiz.sw < 6 || raiz.sh < 6) { raiz.x1 = raiz.x0; raiz.y1 = raiz.y0; return }
+            if (raiz.sw < 6 || raiz.sh < 6) {      // un clic sin arrastrar: toda la pantalla
+                raiz.x0 = 0; raiz.y0 = 0; raiz.x1 = raiz.width; raiz.y1 = raiz.height
+            }
             raiz.elegida = true
         }
     }
 
     // marco de la zona
     Rectangle {
-        visible: raiz.sw > 0
-        x: raiz.sx - 1; y: raiz.sy - 1; width: raiz.sw + 2; height: raiz.sh + 2
-        color: "transparent"; border.color: "#A58BFF"; border.width: 2; radius: 3
+        id: marco
+        visible: raiz.sw > 0 && !(raiz.entera && raiz.grabando)
+        // grabando va entero por fuera de la zona, para no salir en el vídeo
+        readonly property real fuera: raiz.grabando ? 4 : 1
+        x: raiz.sx - fuera; y: raiz.sy - fuera; width: raiz.sw + 2 * fuera; height: raiz.sh + 2 * fuera
+        color: "transparent"; border.color: raiz.grabando ? "#FF453A" : raiz.video ? "white" : "#A58BFF"
+        border.width: raiz.grabando ? 2.5 : 2; radius: raiz.grabando ? 5 : 3
+        Behavior on border.color { ColorAnimation { duration: Estilo.normal } }
+        opacity: captura.guardando ? 0 : 1
+        Behavior on opacity { NumberAnimation { duration: 160 } }
         Repeater {
             model: [[0, 0], [1, 0], [0, 1], [1, 1]]
-            Rectangle { width: 11; height: 11; radius: 5.5; color: "white"; border.color: "#A58BFF"; border.width: 2
+            Rectangle { visible: !raiz.video; width: 11; height: 11; radius: 5.5; color: "white"; border.color: "#A58BFF"; border.width: 2
                 x: modelData[0] * parent.width - 5.5; y: modelData[1] * parent.height - 5.5 }
         }
     }
     Rectangle {
-        visible: raiz.sw > 0
+        visible: raiz.sw > 0 && !raiz.grabando && !raiz.entera
         x: raiz.sx; y: Math.max(4, raiz.sy - 28)
         width: medida.implicitWidth + 14; height: 22; radius: 6; color: Qt.rgba(0, 0, 0, 0.7)
         Text { id: medida; anchors.centerIn: parent; color: "white"; font.family: "Inter"; font.pixelSize: 12
@@ -79,19 +96,19 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         y: 70; width: pista.implicitWidth + 36; height: 40; radius: 20
         Text { id: pista; anchors.centerIn: parent; color: Estilo.texto; font.family: Estilo.letra; font.pixelSize: 14
-            text: "Arrastra para elegir una zona  ·  Esc para salir" }
+            text: "Arrastra para elegir una zona  ·  Clic para toda la pantalla  ·  Esc para salir" }
     }
 
     // iconos de línea (mismo trazo que el resto de Aurora)
     component Icono: Shape {
         property string d
         property color tinta: Estilo.texto
-        width: 18; height: 18
+        width: 20; height: 20
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
             strokeColor: tinta; strokeWidth: 1.9; fillColor: "transparent"
             capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin
-            scale: Qt.size(0.75, 0.75)
+            scale: Qt.size(0.625, 0.625)
             PathSvg { path: d }
         }
     }
@@ -100,21 +117,74 @@ Item {
     Cristal {
         id: barra
         popup: true
-        visible: raiz.elegida && !raiz.hayTarjeta && !raiz.arrastrando
+        visible: raiz.elegida && !raiz.hayTarjeta && !raiz.arrastrando && !raiz.grabando
         radius: 16
-        width: filaAcc.implicitWidth + 12; height: 50
+        width: filaAcc.implicitWidth + 12; height: 54
+        Behavior on width { enabled: barra.opacity > 0.9; SpringAnimation { spring: 3.6; damping: 0.41; epsilon: 0.2 } }
         x: Math.max(8, Math.min(raiz.width - width - 8, raiz.sx + raiz.sw / 2 - width / 2))
         y: (raiz.sy + raiz.sh + 14 + height < raiz.height - 8) ? raiz.sy + raiz.sh + 14
-           : (raiz.sy - height - 14 > 8 ? raiz.sy - height - 14 : raiz.sy + raiz.sh - height - 12)
+           : (raiz.sy - height - 14 > 8 ? raiz.sy - height - 14 : Math.min(raiz.sy + raiz.sh - height - 12, raiz.height - height - 104))   // sin tapar el dock
         opacity: visible ? 1 : 0
         scale: visible ? 1 : 0.96
         Behavior on opacity { NumberAnimation { duration: Estilo.normal } }
         Behavior on scale { NumberAnimation { duration: Estilo.lenta; easing.type: Estilo.curva } }
         Row {
             id: filaAcc
-            anchors.centerIn: parent; spacing: 2
+            x: 6; anchors.verticalCenter: parent.verticalCenter; spacing: 2
+            // Foto o vídeo
+            Rectangle {
+                id: selector
+                width: 146; height: 40; radius: 13; anchors.verticalCenter: parent.verticalCenter
+                color: Estilo.oscuro ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0.08, 0.07, 0.2, 0.06)
+                Rectangle {
+                    x: 3 + (raiz.video ? 70 : 0); y: 3; width: 70; height: 34; radius: 10
+                    color: Estilo.oscuro ? Qt.rgba(1, 1, 1, 0.18) : "white"
+                    Behavior on x { SpringAnimation { spring: 5.4; damping: 0.48; epsilon: 0.1 } }
+                }
+                Repeater {
+                    model: ["Foto", "Vídeo"]
+                    Text { required property string modelData; required property int index
+                        x: 3 + 70 * index; width: 70; height: 40; text: modelData; color: Estilo.texto
+                        font.family: Estilo.letra; font.pixelSize: 14; font.weight: Font.Medium
+                        horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: raiz.video = index === 1 } }
+                }
+            }
+            Item { width: 6; height: 1 }
+            // vídeo: qué sonido se graba
+            component Sonido: Rectangle {
+                id: so
+                property string texto
+                property string d
+                property bool activo
+                signal pulsado()
+                visible: raiz.video
+                width: filaSo.implicitWidth + 26; height: 40; radius: 13; anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+                color: activo ? Qt.rgba(0.486, 0.302, 1, 0.2) : zonaS.containsMouse ? Estilo.hover : "transparent"
+                Behavior on color { ColorAnimation { duration: Estilo.rapida } }
+                Row { id: filaSo; anchors.centerIn: parent; spacing: 8
+                    Icono { d: so.d; tinta: tS.color; anchors.verticalCenter: parent.verticalCenter }
+                    Text { id: tS; text: so.texto; color: so.activo ? (Estilo.oscuro ? "#C3ADFF" : "#6233E8") : Estilo.texto; font.family: Estilo.letra
+                        font.pixelSize: 14; font.weight: Font.Medium; anchors.verticalCenter: parent.verticalCenter } }
+                MouseArea { id: zonaS; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: so.pulsado() }
+            }
+            Sonido { texto: "Sonido del PC"; activo: captura.sonidoPc; onPulsado: captura.ponerSonido("pc", !activo)
+                d: "M5 12.500 H10 L16 7 V25 L10 19.500 H5 Z M20.500 12 A5.600 5.600 0 0 1 20.500 20 M24.500 8.500 A10.500 10.500 0 0 1 24.500 23.500" }
+            Sonido { texto: "Micro"; activo: captura.sonidoMicro; onPulsado: captura.ponerSonido("micro", !activo)
+                d: "M12 8 A4 4 0 0 1 20 8 V14.500 A4 4 0 0 1 12 14.500 Z M7.300 15 A8.700 8.700 0 0 0 24.700 15 M16 23.700 V28" }
+            Item { visible: raiz.video; width: 6; height: 1 }
+            Rectangle {
+                visible: raiz.video
+                width: tG.implicitWidth + 40; height: 40; radius: 20; anchors.verticalCenter: parent.verticalCenter
+                color: Estilo.oscuro ? "white" : "#16152B"
+                scale: zonaG.pressed ? 0.95 : 1
+                Behavior on scale { SpringAnimation { spring: 5.4; damping: 0.48; epsilon: 0.002 } }
+                Text { id: tG; anchors.centerIn: parent; text: "Grabar"; color: Estilo.oscuro ? "#16152B" : "white"
+                    font.family: Estilo.letra; font.pixelSize: 14; font.weight: Font.DemiBold }
+                MouseArea { id: zonaG; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: raiz.grabar() }
+            }
             Repeater {
-                model: [
+                model: raiz.video ? [] : [
                     { id: "copiar-texto", t: "Copiar texto", d: "M5 9 V5 H27 V9 M12 27 H20 M16 5 V27" },
                     { id: "traducir", t: "Traducir", d: "M4 7 H18 M11 4 V7 M7 7 C8 12 12 16 16 18 M15 7 C14 12 10 16 5 19 M17 28 L23 14 L29 28 M19 24 H27" },
                     { id: "preguntar", t: "Preguntar a Auraxia", d: "" },

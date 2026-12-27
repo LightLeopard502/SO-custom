@@ -2,26 +2,52 @@
 """Genera los bordes de ventana estilo Mac (Aurorae) de Aurora: claro y oscuro.
 Uso: python3 generar-ventanas.py <carpeta-destino>
 Crea <destino>/AuroraClaro y <destino>/AuroraOscuro."""
-import json, sys
+import json, math, sys
 from pathlib import Path
 
-P = 18      # margen para la sombra
+P = 56      # margen para la sombra
 R = 11      # radio de las esquinas de arriba
 S = P + R   # tamaño de las esquinas
 E = 10      # tamaño de los trozos que se estiran
 
 TEMAS = {
     "AuroraOscuro": dict(nombre="Aurora oscuro", act="#1b1a31", inact="#16152a", txt="#efeffb", txtin="#8a8aa8",
-                         linea="rgba", la="#ffffff", lo=0.09, sombra=0.55, gris="#45445e"),
+                         linea="rgba", la="#ffffff", lo=0.09, sombra=0.62, gris="#45445e"),
     "AuroraClaro": dict(nombre="Aurora claro", act="#ecebf6", inact="#f4f3fa", txt="#16152b", txtin="#8f8fa8",
-                        linea="rgba", la="#1e145a", lo=0.13, sombra=0.30, gris="#cfcfda"),
+                        linea="rgba", la="#1e145a", lo=0.13, sombra=0.44, gris="#cfcfda"),
 }
+
+
+# Hasta dónde llega la sombra por arriba, por los lados y por abajo (la luz viene de arriba).
+# La ventana en uso queda levantada; las demás, casi apoyadas en el fondo.
+ACTIVA, INACTIVA = (28, 42, 56), (11, 17, 25)
+
+
+def luz(u):
+    """Caída suave de la sombra: 1 en el centro, 0 en el borde (campana, sin corte)."""
+    return max(0.0, (math.exp(-(u / 0.5) ** 2) - math.exp(-4)) / (1 - math.exp(-4)))
+
+
+def paradas(alfa, desde=0.0, al_reves=False, n=12):
+    out = []
+    for i in range(n + 1):
+        t = i / n
+        a = alfa * luz(desde + (1 - desde) * (1 - t if al_reves else t))
+        out.append(f'<stop offset="{t:.3f}" stop-color="#050616" stop-opacity="{a:.4f}"/>')
+    return "".join(out)
 
 
 def decoracion(c):
     partes = []
-    def g(pref, color, alfa, lo):
-        a_top, a_lado, a_bajo = alfa * 0.55, alfa * 0.7, alfa
+    def g(pref, color, alfa, lo, alcance):
+        arriba, lado, abajo = alcance
+        # esquina: la misma caída, estirada para casar con los dos lados que une
+        def esquina(id_, cx, cy, ry):
+            return (f'<radialGradient id="{id_}" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" '
+                    f'gradientTransform="translate({cx} {cy}) scale({lado + R} {ry + R})">{paradas(alfa)}</radialGradient>')
+        def recta(id_, x1, y1, x2, y2, largo, al_reves):
+            return (f'<linearGradient id="{id_}" gradientUnits="userSpaceOnUse" x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}">'
+                    f'{paradas(alfa, R / (largo + R), al_reves)}</linearGradient>')
         out = []
         def tile(nombre, w, h, cuerpo, defs=""):
             out.append(f'<g id="{pref}{nombre}"><defs>{defs}</defs>'
@@ -33,49 +59,41 @@ def decoracion(c):
              f'<rect width="{S}" height="{S}" fill="url(#{k}tl)"/>'
              f'<path d="M{P} {S} A{R} {R} 0 0 1 {S} {P} L{S} {S} Z" fill="{color}"/>'
              f'<path d="M{P} {S} A{R} {R} 0 0 1 {S} {P} L{S} {P+1} A{R-1} {R-1} 0 0 0 {P+1} {S} Z" {lin}/>',
-             f'<radialGradient id="{k}tl" cx="{S}" cy="{S}" r="{S}" gradientUnits="userSpaceOnUse">'
-             f'<stop offset="{R/S:.3f}" stop-color="#000" stop-opacity="{a_top}"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>')
+             esquina(f"{k}tl", S, S, arriba))
         tile("topright", S, S,
              f'<rect width="{S}" height="{S}" fill="url(#{k}tr)"/>'
              f'<path d="M{R} {S} A{R} {R} 0 0 0 0 {P} L0 {S} Z" fill="{color}"/>'
              f'<path d="M{R} {S} A{R} {R} 0 0 0 0 {P} L0 {P+1} A{R-1} {R-1} 0 0 1 {R-1} {S} Z" {lin}/>',
-             f'<radialGradient id="{k}tr" cx="0" cy="{S}" r="{S}" gradientUnits="userSpaceOnUse">'
-             f'<stop offset="{R/S:.3f}" stop-color="#000" stop-opacity="{a_top}"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>')
+             esquina(f"{k}tr", 0, S, arriba))
         tile("top", E, S,
              f'<rect width="{E}" height="{P}" fill="url(#{k}t)"/><rect y="{P}" width="{E}" height="{R}" fill="{color}"/>'
              f'<rect y="{P}" width="{E}" height="1" {lin}/>',
-             f'<linearGradient id="{k}t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/>'
-             f'<stop offset="1" stop-color="#000" stop-opacity="{a_top}"/></linearGradient>')
+             recta(f"{k}t", 0, P - arriba, 0, P, arriba, True))
         tile("left", S, E,
              f'<rect width="{P}" height="{E}" fill="url(#{k}l)"/><rect x="{P}" width="{R}" height="{E}" fill="{color}"/>'
              f'<rect x="{P}" width="1" height="{E}" {lin}/>',
-             f'<linearGradient id="{k}l" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity="0"/>'
-             f'<stop offset="1" stop-color="#000" stop-opacity="{a_lado}"/></linearGradient>')
+             recta(f"{k}l", P - lado, 0, P, 0, lado, True))
         tile("right", S, E,
              f'<rect x="{R}" width="{P}" height="{E}" fill="url(#{k}r)"/><rect width="{R}" height="{E}" fill="{color}"/>'
              f'<rect x="{R-1}" width="1" height="{E}" {lin}/>',
-             f'<linearGradient id="{k}r" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity="{a_lado}"/>'
-             f'<stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>')
+             recta(f"{k}r", R, 0, R + lado, 0, lado, False))
         tile("center", E, E, f'<rect width="{E}" height="{E}" fill="{color}"/>')
         # abajo (esquinas rectas, la sombra más marcada, como en Mac)
         tile("bottom", E, S,
              f'<rect y="{R}" width="{E}" height="{P}" fill="url(#{k}b)"/><rect width="{E}" height="{R}" fill="{color}"/>'
              f'<rect y="{R-1}" width="{E}" height="1" {lin}/>',
-             f'<linearGradient id="{k}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="{a_bajo}"/>'
-             f'<stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>')
+             recta(f"{k}b", 0, R, 0, R + abajo, abajo, False))
         tile("bottomleft", S, S,
              f'<rect width="{S}" height="{S}" fill="url(#{k}bl)"/><rect x="{P}" width="{R}" height="{R}" fill="{color}"/>'
              f'<rect x="{P}" width="1" height="{R}" {lin}/><rect x="{P}" y="{R-1}" width="{R}" height="1" {lin}/>',
-             f'<radialGradient id="{k}bl" cx="{S}" cy="0" r="{S}" gradientUnits="userSpaceOnUse">'
-             f'<stop offset="{R/S:.3f}" stop-color="#000" stop-opacity="{a_bajo*0.8}"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>')
+             esquina(f"{k}bl", S, 0, abajo))
         tile("bottomright", S, S,
              f'<rect width="{S}" height="{S}" fill="url(#{k}br)"/><rect width="{R}" height="{R}" fill="{color}"/>'
              f'<rect x="{R-1}" width="1" height="{R}" {lin}/><rect y="{R-1}" width="{R}" height="1" {lin}/>',
-             f'<radialGradient id="{k}br" cx="0" cy="0" r="{S}" gradientUnits="userSpaceOnUse">'
-             f'<stop offset="{R/S:.3f}" stop-color="#000" stop-opacity="{a_bajo*0.8}"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>')
+             esquina(f"{k}br", 0, 0, abajo))
         return out
-    partes += g("decoration-", c["act"], c["sombra"], c["lo"])
-    partes += g("decoration-inactive-", c["inact"], c["sombra"] * 0.55, c["lo"] * 0.8)
+    partes += g("decoration-", c["act"], c["sombra"], c["lo"], ACTIVA)
+    partes += g("decoration-inactive-", c["inact"], c["sombra"] * 0.6, c["lo"] * 0.8, INACTIVA)
     # Cada trozo se dibuja por su id, así que pueden compartir el mismo sitio del lienzo
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{S}" height="{S}" viewBox="0 0 {S} {S}">'
             + "".join(partes) + "</svg>")

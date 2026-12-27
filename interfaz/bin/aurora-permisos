@@ -1,0 +1,3 @@
+#!/bin/sh
+# Qué puede usar cada app (micro, cámara, pantalla, documentos). Ver: aurora-permisos ayuda
+exec /usr/bin/python3 /usr/local/share/aurora/permisos/permisos.py "$@"

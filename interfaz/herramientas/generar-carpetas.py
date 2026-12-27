@@ -34,6 +34,8 @@ GLIFOS = {
     "movil": '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
     "red": '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
     "reciente": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    "wifi": '<path d="M3 9.500a13 13 0 0 1 18 0M6.300 13a8.300 8.300 0 0 1 11.400 0M9.500 16.300a3.700 3.700 0 0 1 5 0"/><circle cx="12" cy="19.300" r=".5"/>',
+    "sonido": '<path d="M4 9.500h3.500L12 5.500v13l-4.500-4H4z"/><path d="M15.500 9a4.200 4.200 0 0 1 0 6M18.300 6.500a8 8 0 0 1 0 11"/>',
     # iconos de apps para la barra de arriba (bandeja): de línea, como el resto
     "spotify": '<circle cx="12" cy="12" r="9"/><path d="M7.5 9.6c3-.9 6.4-.6 9 .9M8 12.6c2.5-.7 5.2-.4 7.3.8M8.6 15.4c2-.5 4-.3 5.6.6"/>',
     "claude": '<path d="M12 3.5v17M3.5 12h17M6 6l12 12M18 6 6 18"/>',
@@ -105,8 +107,20 @@ LINEAS = {
     "folder-network": "red", "document-open-recent": "reciente", "folder-development": "codigo",
 }
 
+# los mismos dibujos con su color, para Inicio, Documentos, Descargas... (los pone aurora-lugares)
+LUGARES = {
+    "aurora-lugar-inicio": ("casa", "#7c4dff"), "aurora-lugar-escritorio": ("escritorio", "#2e8bff"),
+    "aurora-lugar-documentos": ("documentos", "#ff9f0a"), "aurora-lugar-descargas": ("descargas", "#34c759"),
+    "aurora-lugar-imagenes": ("imagenes", "#ff2d78"), "aurora-lugar-musica": ("musica", "#ff453a"),
+    "aurora-lugar-videos": ("videos", "#8b5cff"), "aurora-lugar-dropbox": ("nube", "#2e8bff"),
+    "aurora-lugar-red": ("red", "#22b8e0"),
+    # KDE pone siempre estos dos nombres a la papelera, según esté vacía o llena
+    "user-trash": ("papelera", "#8e8ea0"), "user-trash-full": ("papelera", "#8e8ea0"),
+}
+
 # bandeja de la barra de arriba: nombres que usan las apps para su icono pequeño
 BANDEJA = {
+    "aurora-wifi-symbolic": "wifi", "aurora-sonido-symbolic": "sonido", "aurora-portapapeles-symbolic": "pegar",
     "spotify-indicator": "spotify", "spotify-client": "spotify", "spotify": "spotify",
     "spotify-linux-16": "spotify", "spotify-linux-22": "spotify", "spotify-linux-24": "spotify", "spotify-linux-32": "spotify",
     "claude": "claude", "claude-desktop": "claude", "claude-tray": "claude",
@@ -261,6 +275,12 @@ def linea(glifo, color):
             f'stroke-linecap="round" stroke-linejoin="round">{GLIFOS[glifo]}</g></svg>\n')
 
 
+def linea_color(glifo, color):
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">'
+            f'<g fill="none" stroke="{color}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
+            f'{GLIFOS[glifo]}</g></svg>\n')
+
+
 def asegurar_directorio(tema, directorio, bloque, primero=False):
     idx = ICONOS / tema / "index.theme"
     texto = idx.read_text(encoding="utf-8")
@@ -296,6 +316,8 @@ def main():
         dl.mkdir(parents=True, exist_ok=True)
         for nombre, glifo in LINEAS.items():
             (dl / f"{nombre}.svg").write_text(linea(glifo, color), encoding="utf-8")
+        for nombre, (glifo, tono) in LUGARES.items():
+            (dl / f"{nombre}.svg").write_text(linea_color(glifo, tono), encoding="utf-8")
         asegurar_directorio(tema, "lineas/places",
                             "[lineas/places]\nSize=16\nMinSize=16\nMaxSize=24\nContext=Places\nType=Scalable\n")
         # lo mismo para pantallas a doble escala (si no, a 2x saldría la carpeta grande en pequeño)
@@ -303,6 +325,8 @@ def main():
         d2.mkdir(parents=True, exist_ok=True)
         for nombre, glifo in LINEAS.items():
             (d2 / f"{nombre}.svg").write_text(linea(glifo, color), encoding="utf-8")
+        for nombre, (glifo, tono) in LUGARES.items():
+            (d2 / f"{nombre}.svg").write_text(linea_color(glifo, tono), encoding="utf-8")
         asegurar_directorio(tema, "lineas@2x/places",
                             "[lineas@2x/places]\nSize=16\nScale=2\nMinSize=16\nMaxSize=24\nContext=Places\nType=Scalable\n")
         # acciones de los menús (16-32 px)
@@ -323,7 +347,7 @@ def main():
             asegurar_directorio(tema, f"{sub}/status",
                                 f"[{sub}/status]\nSize=22\n{escala}MinSize=16\nMaxSize=24\nContext=Status\nType=Scalable\n",
                                 primero=True)
-    print("carpetas:", len(CARPETAS), "· documentos:", len(DOCUMENTOS), "· iconos de línea:", len(LINEAS), "· bandeja:", len(BANDEJA), "· acciones:", len(ACCIONES))
+    print("carpetas:", len(CARPETAS), "· documentos:", len(DOCUMENTOS), "· iconos de línea:", len(LINEAS), "· lugares:", len(LUGARES), "· bandeja:", len(BANDEJA), "· acciones:", len(ACCIONES))
 
 
 if __name__ == "__main__":

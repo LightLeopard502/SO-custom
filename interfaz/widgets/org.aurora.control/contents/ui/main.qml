@@ -74,11 +74,14 @@ PlasmoidItem {
     }
 
     // En la barra: dos interruptores, monocromo como el resto de iconos
+    Sitio { id: sitio; icono: root }
     compactRepresentation: MouseArea {
         id: boton
         hoverEnabled: true
         onClicked: root.expanded = !root.expanded
-        Layout.minimumWidth: Math.round(height * 1.05)
+        Layout.minimumWidth: Math.round(height * 1.05 * sitio.ancho)
+        opacity: sitio.ancho; scale: 0.4 + 0.6 * sitio.ancho
+        transform: Translate { x: sitio.salto }
         Layout.preferredWidth: Layout.minimumWidth
         Layout.maximumWidth: Layout.minimumWidth
         Rectangle {

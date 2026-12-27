@@ -1,0 +1,4 @@
+#!/bin/sh
+# Automatizaciones de Aurora: dices lo que quieres que pase solo. aurora-automatizaciones ["frase"]
+unset QT_WAYLAND_SHELL_INTEGRATION
+exec /usr/bin/python3 /usr/local/share/aurora/automatizaciones/app.py "$@"

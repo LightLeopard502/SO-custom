@@ -257,6 +257,26 @@ Window {
                 }
             }
 
+            // ---------- Cristal ----------
+            Seccion {
+                Column {
+                    width: parent.width; spacing: 5
+                    Titulo { text: "Cristal" }
+                    Nota { width: parent.width; text: "Cuánto se ve el fondo a través de la barra, el dock, los paneles y los menús." }
+                }
+                MuestraCristal {
+                    width: parent.width
+                    fondo: aspecto.oscuro ? aspecto.fondoOscuro : aspecto.fondoClaro
+                    oscuro: aspecto.oscuro; nivel: regulador.local / 100
+                }
+                ReguladorCristal {
+                    id: regulador
+                    width: parent.width
+                    valor: aspecto.cristal
+                    onSoltar: (v) => aspecto.ponerCristal(v)
+                }
+            }
+
             // ---------- Fondo ----------
             Seccion {
                 Titulo { text: "Fondo de pantalla" }
@@ -348,7 +368,7 @@ Window {
 
             Nota {
                 width: parent.width
-                text: "También desde la terminal: aurora-tema, aurora-iconos, aurora-fondo y aurora-dock."
+                text: "También desde la terminal: aurora-tema, aurora-iconos, aurora-cristal, aurora-fondo y aurora-dock."
                 horizontalAlignment: Text.AlignHCenter
             }
         }

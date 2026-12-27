@@ -491,6 +491,15 @@ def propios(oscuro):
         '<linearGradient id="cg" gradientUnits="userSpaceOnUse" x1="50" y1="15" x2="50" y2="79">'
         f'<stop offset="0" stop-color="{CIAN}"/><stop offset=".55" stop-color="{VIOLETA}"/><stop offset="1" stop-color="{MAGENTA}"/></linearGradient>')
 
+    # Automatizaciones: una cosa lleva a la otra (dos pasos unidos por un hilo)
+    r["automatizaciones"] = I(NOCHE if oscuro else [(0, "#FFFFFF"), (1, "#E9EBF4")],
+        '<path d="M41 32 H60 a10.5 10.5 0 0 1 0 21 H40 a10.5 10.5 0 0 0 0 21 H59" '
+        'stroke="url(#cg)" stroke-width="5.5" stroke-linecap="round" fill="none"/>'
+        '<circle cx="31" cy="32" r="8" stroke="url(#cg)" stroke-width="5.5" fill="none"/>'
+        '<circle cx="69" cy="74" r="10.5" fill="url(#cg)"/>',
+        '<linearGradient id="cg" gradientUnits="userSpaceOnUse" x1="50" y1="22" x2="50" y2="84">'
+        f'<stop offset="0" stop-color="{CIAN}"/><stop offset=".55" stop-color="{VIOLETA}"/><stop offset="1" stop-color="{MAGENTA}"/></linearGradient>')
+
     # Spotify
     r["spotify"] = I(placa_neutra,
         '<circle cx="50" cy="50" r="28" fill="#1ED760"/>'
@@ -516,6 +525,7 @@ ALIAS = {
     "dictado": ["aurora-dictado"],
     "captura": ["aurora-captura"],
     "imagenes": ["aurora-imagenes"],
+    "automatizaciones": ["aurora-automatizaciones"],
     "music": ["aurora-music"],
     "office": ["aurora-office"],
     "settings": ["aurora-settings"],

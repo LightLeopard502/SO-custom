@@ -34,83 +34,10 @@ def tema_oscuro():
 
 
 def main():
-    from PyQt6.QtCore import QObject, QSize, Qt, QTimer, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
-    from PyQt6.QtGui import QColor, QGuiApplication, QIcon, QImage, QPainter
+    import dibujos
+    from PyQt6.QtCore import QObject, QTimer, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
+    from PyQt6.QtGui import QGuiApplication, QIcon
     from PyQt6.QtQml import QQmlApplicationEngine
-    from PyQt6.QtQuick import QQuickImageProvider
-    try:
-        from PyQt6.QtSvg import QSvgRenderer
-    except ImportError:          # sin QtSvg: los iconos se cargan como imagen normal
-        QSvgRenderer = None
-
-    class Iconos(QQuickImageProvider):
-        """image://icono/NOMBRE/RRGGBB -> el icono vectorial pintado del color pedido, al tamaño exacto."""
-        def __init__(self):
-            super().__init__(QQuickImageProvider.ImageType.Image)
-            self._cache = {}
-
-        def requestImage(self, ident, tam, *_):
-            nombre, _, color = ident.partition("/")
-            w = tam.width() if tam.width() > 0 else 48
-            h = tam.height() if tam.height() > 0 else w
-            clave = (nombre, color, w, h)
-            if clave in self._cache:
-                img = self._cache[clave]
-                return img, img.size()
-            f = DIR / "iconos" / f"{nombre}.svg"
-            img = QImage(w, h, QImage.Format.Format_ARGB32_Premultiplied)
-            img.fill(Qt.GlobalColor.transparent)
-            try:
-                texto = f.read_text()
-            except OSError:
-                return img, img.size()
-            if QSvgRenderer is not None:
-                r = QSvgRenderer(texto.encode())
-                p = QPainter(img)
-                p.setRenderHint(QPainter.RenderHint.Antialiasing)
-                p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-                r.render(p)
-                p.end()
-            else:
-                img.loadFromData(texto.encode(), "SVG")
-            if color:      # se pinta todo del color pedido (también la mariposa, que es de colores)
-                p = QPainter(img)
-                p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
-                p.fillRect(img.rect(), QColor("#" + color))
-                p.end()
-            if len(self._cache) > 400:
-                self._cache.clear()
-            self._cache[clave] = img
-            return img, img.size()
-
-    class Svg(QQuickImageProvider):
-        """image://svg/<svg codificado> -> ese dibujo vectorial al tamaño exacto (formas con degradado)."""
-        def __init__(self):
-            super().__init__(QQuickImageProvider.ImageType.Image)
-            self._cache = {}
-
-        def requestImage(self, ident, tam, *_):
-            from urllib.parse import unquote
-            w = tam.width() if tam.width() > 0 else 64
-            h = tam.height() if tam.height() > 0 else 64
-            clave = (ident, w, h)
-            if clave in self._cache:
-                return self._cache[clave], QSize(w, h)
-            img = QImage(w, h, QImage.Format.Format_ARGB32_Premultiplied)
-            img.fill(Qt.GlobalColor.transparent)
-            datos = unquote(ident).encode()
-            if QSvgRenderer is not None:
-                r = QSvgRenderer(datos)
-                p = QPainter(img)
-                p.setRenderHint(QPainter.RenderHint.Antialiasing)
-                r.render(p)
-                p.end()
-            else:
-                img.loadFromData(datos, "SVG")
-            if len(self._cache) > 300:
-                self._cache.clear()
-            self._cache[clave] = img
-            return img, QSize(w, h)
 
     class Ajustes(QObject):
         cambio = pyqtSignal()
@@ -132,6 +59,9 @@ def main():
             self._reloj.start()
             self._tema = QTimer(self, interval=1500, timeout=self._mirar_tema)
             self._tema.start()
+            self._marca_permisos = None
+            self._permisos = QTimer(self, interval=600, timeout=self._mirar_permisos)
+            self._permisos.start()
 
         # --- datos -------------------------------------------------------------------
         def _leer_en_hilo(self, pagina, extra=None):
@@ -159,6 +89,15 @@ def main():
             # la página abierta se mantiene al día (volumen cambiado con las teclas, Wi-Fi nuevo...)
             if self._pagina and self._pagina not in ("actualizaciones", "general", "teclado") and not self._ocupado:
                 self._leer_en_hilo(self._pagina)
+
+        def _mirar_permisos(self):
+            # una app acaba de empezar a usar el micro, o se lo has cortado desde la isla: se ve al momento
+            if self._pagina != "privacidad":
+                return
+            marca = sistema.marca_permisos()
+            if marca != self._marca_permisos:
+                self._marca_permisos = marca
+                self._leer_en_hilo("privacidad")
 
         def _mirar_tema(self):
             o = tema_oscuro()
@@ -243,8 +182,7 @@ def main():
     aj = Ajustes()
     aj.setParent(app)     # que lo guarde Qt (si no, a veces QML lo ve vacío al arrancar)
     motor = QQmlApplicationEngine()
-    motor.addImageProvider("icono", Iconos())
-    motor.addImageProvider("svg", Svg())
+    dibujos.poner(motor)
     for comun in (Path("/usr/local/share/aurora/comun"), DIR.parent / "comun"):
         if (comun / "Aurora" / "qmldir").is_file():
             motor.addImportPath(str(comun))
