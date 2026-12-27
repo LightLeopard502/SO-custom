@@ -26,11 +26,14 @@ const ISLA_ANCHO = 340, ISLA_ALTO = 130, ENCOGIDA = 0.42;
 class VentanasAurora {
     constructor() {
         this.iconos = [];
+        this.elevada = null;
+        this.isla = null;           // la isla, si está en marcha (sin ella no hay nada que encoger)
         this.cambiando = null;      // ventana que tenía el foco al abrir Alt+Tab
         effect.configChanged.connect(this.leer.bind(this));
         effect.animationEnded.connect(this.soltarCristal.bind(this));
         effects.windowAdded.connect(this.abierta.bind(this));
         effects.windowClosed.connect(this.cerrada.bind(this));
+        effects.windowDeleted.connect((w) => { if (w === this.isla) { this.isla = null; } if (w === this.elevada) { this.elevada = null; } });
         effects.windowDataChanged.connect(this.datos.bind(this));
         effects.tabBoxAdded.connect(() => { this.cambiando = effects.activeWindow; });
         effects.tabBoxClosed.connect(this.alFrente.bind(this));
@@ -55,6 +58,9 @@ class VentanasAurora {
 
     // --- qué ventanas se animan (mismo criterio que el efecto «scale» de KWin)
     static sirve(w) {
+        if (!String(w.windowClass).trim()) {
+            return false;           // las del propio KWin (el hueco de cristal, «¿Qué pones al lado?») se animan solas
+        }
         if (w.windowClass == "plasmashell plasmashell" || w.windowClass == "plasmashell org.kde.plasmashell") {
             return w.hasDecoration;
         }
@@ -101,6 +107,9 @@ class VentanasAurora {
     // --- abrir: sale de su icono del dock
     abierta(w) {
         this.vigilar(w);
+        if (w.outline) {
+            this.elevar(true);
+        }
         if (effects.hasActiveFullScreenEffect || !VentanasAurora.sirve(w) || !w.visible
                 || effect.isGrabbed(w, Effect.WindowAddedGrabRole)) {
             return;
@@ -128,6 +137,9 @@ class VentanasAurora {
 
     // --- cerrar: se encoge un poco y se va
     cerrada(w) {
+        if (w.outline) {
+            this.elevar(false);
+        }
         if (effects.hasActiveFullScreenEffect || !VentanasAurora.sirve(w) || !w.visible || w.skipsCloseAnimation
                 || effect.isGrabbed(w, Effect.WindowClosedGrabRole)) {
             return;
@@ -178,6 +190,11 @@ class VentanasAurora {
             return;
         }
         w.auroraVigilada = true;
+        // la isla: la misma prueba que en el script «aurora_colocar»
+        if (!w.moveable && w.width === 800 && w.height === 420 && /^python/.test(w.windowClass)) {
+            this.isla = w;
+            return;
+        }
         w.windowFrameGeometryAboutToChange.connect(this.vaACambiar.bind(this));
         w.windowFrameGeometryChanged.connect(this.haCambiado.bind(this));
         w.windowMaximizedStateChanged.connect((v) => { v.auroraPedido = Date.now(); });
@@ -282,6 +299,19 @@ class VentanasAurora {
         this.quitar(w, "auroraFundido");
     }
 
+    // el hueco de cristal que enseña dónde va a caer se dibuja debajo de la ventana (y la isla, encima)
+    elevar(si) {
+        const w = si ? effects.stackingOrder.find((v) => v.move) : this.elevada;
+        if (!w) {
+            return;
+        }
+        this.elevada = si ? w : null;
+        effects.setElevatedWindow(w, si);
+        if (this.isla) {
+            effects.setElevatedWindow(this.isla, si);
+        }
+    }
+
     escalar(w, a) {
         const de = this.escalaAhora(w);
         if (Math.abs(de - a) < 0.005 && w.auroraEncogida && w.auroraEncogida.a === a) {
@@ -301,7 +331,7 @@ class VentanasAurora {
     }
 
     lleva(w) {
-        if (!w.move || !w.auroraAgarre || !w.normalWindow) {
+        if (!w.move || !w.auroraAgarre || !w.normalWindow || !this.isla || this.isla.screen !== w.screen) {
             return;
         }
         const c = effects.cursorPos;
@@ -316,6 +346,7 @@ class VentanasAurora {
     }
 
     suelta(w) {
+        this.elevar(false);
         if (w.auroraEncogida && w.auroraEncogida.a < 1) {
             this.escalar(w, 1);     // si cae en un hueco, «haCambiado» sigue desde aquí
         }

@@ -109,10 +109,17 @@ KWin.TabBoxSwitcher {
                         layer.enabled: true
                         layer.smooth: true
                         layer.effect: MultiEffect { maskEnabled: true; maskSource: recorte; maskThresholdMin: 0.5; maskSpreadAtMin: 1.0 }
-                        KWin.WindowThumbnail {
-                            id: miniatura
-                            anchors.fill: parent
-                            wId: una.windowId
+                        // a su tamaño y reducida con mipmaps: el texto pequeño no se rompe
+                        Item {
+                            width: miniatura.client ? miniatura.client.width : marco.width
+                            height: miniatura.client ? miniatura.client.height : marco.height
+                            scale: marco.width / width; transformOrigin: Item.TopLeft
+                            layer.enabled: true; layer.smooth: true; layer.mipmap: true
+                            KWin.WindowThumbnail {
+                                id: miniatura
+                                anchors.fill: parent
+                                wId: una.windowId
+                            }
                         }
                     }
                     Item {

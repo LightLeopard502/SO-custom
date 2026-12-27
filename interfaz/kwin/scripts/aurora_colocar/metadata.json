@@ -1,0 +1,14 @@
+{
+    "KPackageStructure": "KWin/Script",
+    "KPlugin": {
+        "Authors": [{ "Name": "Aurora" }],
+        "Description": "Arrastra una ventana a la isla para elegir su sitio, y elige qué poner al lado",
+        "EnabledByDefault": false,
+        "Icon": "preferences-system-windows",
+        "Id": "aurora_colocar",
+        "License": "GPL-3.0",
+        "Name": "Colocar ventanas de Aurora"
+    },
+    "X-Plasma-API": "declarativescript",
+    "X-Plasma-MainScript": "ui/main.qml"
+}
