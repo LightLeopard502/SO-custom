@@ -478,6 +478,19 @@ def propios(oscuro):
         'fill="url(#cg)"/>',
         grad("cg", [(0, CIAN), (.55, VIOLETA), (1, MAGENTA)]))
 
+    # Imágenes: un cuadro con montañas y la chispa de la IA (el marco se abre para dejarle sitio)
+    r["imagenes"] = I(NOCHE if oscuro else [(0, "#FFFFFF"), (1, "#E9EBF4")],
+        '<path d="M52 31 H28 a9 9 0 0 0 -9 9 V67 a9 9 0 0 0 9 9 H60 a9 9 0 0 0 9 -9 V50" '
+        'stroke="url(#cg)" stroke-width="5.5" stroke-linecap="round" fill="none"/>'
+        '<path d="M24.5 70 L37 54.5 Q39.5 52 42 54.5 L49 62.5 L53.5 58 Q56 55.5 58.5 58 L64 64" '
+        'stroke="url(#cg)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'
+        '<path d="M71 15 C72.6 24.4 75.6 27.4 85 29 C75.6 30.6 72.6 33.6 71 43 C69.4 33.6 66.4 30.6 57 29 C66.4 27.4 69.4 24.4 71 15 Z" '
+        'fill="url(#cg)"/>'
+        '<path d="M82 45 C82.7 48.8 84 50.2 87.5 51 C84 51.8 82.7 53.2 82 57 C81.3 53.2 80 51.8 76.5 51 C80 50.2 81.3 48.8 82 45 Z" '
+        'fill="url(#cg)"/>',
+        '<linearGradient id="cg" gradientUnits="userSpaceOnUse" x1="50" y1="15" x2="50" y2="79">'
+        f'<stop offset="0" stop-color="{CIAN}"/><stop offset=".55" stop-color="{VIOLETA}"/><stop offset="1" stop-color="{MAGENTA}"/></linearGradient>')
+
     # Spotify
     r["spotify"] = I(placa_neutra,
         '<circle cx="50" cy="50" r="28" fill="#1ED760"/>'
@@ -502,6 +515,7 @@ ALIAS = {
     "movil": ["aurora-movil"],
     "dictado": ["aurora-dictado"],
     "captura": ["aurora-captura"],
+    "imagenes": ["aurora-imagenes"],
     "music": ["aurora-music"],
     "office": ["aurora-office"],
     "settings": ["aurora-settings"],

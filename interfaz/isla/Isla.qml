@@ -38,6 +38,8 @@ Item {
                                   : (isla.estado === "iaLista" && encima) ? "iaListaBotones"
                                   : (isla.estado === "descarga" && abierta) ? "descargaGrande"
                                   : (isla.estado === "progreso" && abierta) ? "progresoGrande"
+                                  // imagen que se está creando: grande si se pidió por voz o con el ratón encima
+                                  : (isla.estado === "imagen" && (abierta || isla.imagen.grande)) ? "imagenGrande"
                                   : (isla.estado === "reposo" && encima && isla.mostrarEnReposo) ? "reposoEncima"
                                   : isla.estado
     // el contenido nuevo aparece cuando la pastilla ya ha empezado a cambiar de forma
@@ -50,7 +52,7 @@ Item {
 
     onEncimaChanged: {
         if (encima) { cierre.stop(); cierreMenu.stop()
-                      if (["musica", "descarga", "progreso"].indexOf(isla.estado) >= 0 && !menuAbierto) abierta = true }
+                      if (["musica", "descarga", "progreso", "imagen"].indexOf(isla.estado) >= 0 && !menuAbierto) abierta = true }
         else { cierre.restart(); if (menuAbierto) cierreMenu.restart() }   // sin el ratón, el menú se cierra solo
     }
     Timer { id: cierre; interval: 450; onTriggered: raiz.abierta = false }
@@ -70,6 +72,8 @@ Item {
         // al pasar el ratón por una descarga o una tarea larga: tarjeta con la barra viva grande
         "descargaGrande": [520, 128, 30],
         "progresoGrande": [520, 128, 30],
+        "imagen":        [350, 32, 16],
+        "imagenGrande":  [560, 154, 30],
         "ia":            [310, 30, 15],
         "iaLista":       [420, 92, 26],
         "iaListaBotones": [420, 136, 26],
@@ -508,6 +512,7 @@ Item {
                     "whatsapp": "M12 3.5 A8.5 8.5 0 0 0 4.6 16.2 L3.5 20.5 L7.9 19.4 A8.5 8.5 0 1 0 12 3.5 Z M9.3 8.2 C8.8 8.2 8.4 8.7 8.4 9.3 C8.4 12 11.9 15.6 14.7 15.6 C15.3 15.6 15.8 15.2 15.8 14.7 L15.7 14.1 L14.1 13.3 L13.3 14.1 C12.1 13.6 11 12.5 10.5 11.3 L11.3 10.5 L10.5 8.9 Z",
                     "telefono": "M6.6 3.5 H9.2 L10.6 7.5 L8.6 9.1 A11 11 0 0 0 14.9 15.4 L16.5 13.4 L20.5 14.8 V17.4 A2 2 0 0 1 18.3 19.4 A16.5 16.5 0 0 1 4.6 5.7 A2 2 0 0 1 6.6 3.5 Z",
                     "calendario": "M5 6 H19 A1.5 1.5 0 0 1 20.5 7.5 V18.5 A1.5 1.5 0 0 1 19 20 H5 A1.5 1.5 0 0 1 3.5 18.5 V7.5 A1.5 1.5 0 0 1 5 6 Z M3.5 10.5 H20.5 M8 3.5 V7.5 M16 3.5 V7.5",
+                    "imagen":  "M7 4.5 H17 A2.5 2.5 0 0 1 19.5 7 V17 A2.5 2.5 0 0 1 17 19.5 H7 A2.5 2.5 0 0 1 4.5 17 V7 A2.5 2.5 0 0 1 7 4.5 Z M5 17 L9.5 12 L12.7 15.4 L14.8 13.2 L19 17 M15 8.8 V8.9",
                     "foto":    "M4 7.5 H7 L8.6 5 H15.4 L17 7.5 H20 V19 H4 Z M15.5 13 A3.5 3.5 0 1 1 8.5 13 A3.5 3.5 0 1 1 15.5 13 Z",
                     "copiar":  "M8.5 8.5 H18.5 V19.5 H8.5 Z M5.5 15.5 V4.5 H15.5",
                     "caja":    "M12 3 L20 7.5 V16.5 L12 21 L4 16.5 V7.5 Z M4 7.5 L12 12 L20 7.5 M12 12 V21",
@@ -783,9 +788,12 @@ Item {
                 Avatar { visible: parent.parent.persona; iniciales: isla.aviso.iniciales || ""; app: isla.aviso.app || "" }
                 Rectangle {
                     visible: parent.parent.imagen && !parent.parent.persona
-                    anchors.fill: parent; radius: 8; clip: true; color: Qt.rgba(1, 1, 1, 0.08)
-                    Image { anchors.fill: parent; source: isla.aviso.imagen || ""; fillMode: Image.PreserveAspectCrop
-                        asynchronous: true; sourceSize.width: 256; smooth: true; mipmap: true }
+                    anchors.fill: parent; radius: 8; color: Qt.rgba(1, 1, 1, 0.08)
+                    Image { id: fotoA; anchors.fill: parent; source: isla.aviso.imagen || ""; fillMode: Image.PreserveAspectCrop
+                        asynchronous: true; sourceSize.width: 256; smooth: true; mipmap: true; visible: false }
+                    Rectangle { id: mascaraA; anchors.fill: parent; radius: 8; visible: false; layer.enabled: true; antialiasing: true }
+                    MultiEffect { anchors.fill: parent; source: fotoA; visible: fotoA.status === Image.Ready; autoPaddingEnabled: false
+                        maskEnabled: true; maskSource: mascaraA; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
                     Rectangle { anchors.fill: parent; radius: 8; color: "transparent"; border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.15) }
                 }
                 Losa {
@@ -1558,6 +1566,63 @@ Item {
                 detalle: "Lleva " + Math.floor(seg / 60) + ":" + ("0" + (seg % 60)).slice(-2)
                 pct: raiz.pctProgreso
                 boton: "Ocultar"; accionBoton: "quitar-progreso"
+            }
+        }
+
+        // imagen que se está creando en el PC: la vista previa se va aclarando según avanza
+        Capa { nombre: "imagen"
+            Row {
+                anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 14; spacing: 9
+                Icono { que: "imagen"; lado: 16; grosor: 1.7; tinta: "white"; anchors.verticalCenter: parent.verticalCenter }
+                Texto { width: parent.width - 16 - pctImg.implicitWidth - 64 - 27; anchors.verticalCenter: parent.verticalCenter
+                    text: isla.imagen.texto || ""; font.weight: Font.DemiBold }
+                Texto { id: pctImg; anchors.verticalCenter: parent.verticalCenter; font.weight: Font.DemiBold
+                    text: Math.round(isla.imagen.porcentaje || 0) + " %"; font.features: { "tnum": 1 } }
+                A.BarraViva { width: 64; height: 5; anchors.verticalCenter: parent.verticalCenter
+                    visible: raiz.capa === "imagen"; estilo: raiz.estiloBarra; vivo: raiz.barraViva
+                    valor: isla.imagen.porcentaje > 0 ? isla.imagen.porcentaje / 100 : -1 }
+            }
+        }
+        Capa { nombre: "imagenGrande"
+            Item {
+                anchors.fill: parent; anchors.margins: 18
+                Rectangle {
+                    id: marcoImg; width: 118; height: 118; radius: 14; color: Qt.rgba(1, 1, 1, 0.08)
+                    Icono { anchors.centerIn: parent; que: "imagen"; lado: 30; grosor: 1.5; tinta: Qt.rgba(1, 1, 1, 0.35)
+                        visible: !isla.imagen.vista }
+                    Image { id: vistaImg; anchors.fill: parent; source: isla.imagen.vista || ""; visible: false
+                        fillMode: Image.PreserveAspectCrop; smooth: true; mipmap: true; asynchronous: false; cache: false }
+                    Rectangle { id: mascaraImg; anchors.fill: parent; radius: 14; visible: false; layer.enabled: true; antialiasing: true }
+                    MultiEffect { anchors.fill: parent; source: vistaImg; visible: !!isla.imagen.vista
+                        maskEnabled: true; maskSource: mascaraImg; maskThresholdMin: 0.5; maskSpreadAtMin: 1
+                        blurEnabled: true; blurMax: 24; autoPaddingEnabled: false
+                        blur: Math.max(0.12, 0.9 * (1 - (isla.imagen.porcentaje || 0) / 100)) }
+                }
+                Column {
+                    anchors.left: marcoImg.right; anchors.leftMargin: 18; anchors.right: parent.right; spacing: 0
+                    Item { width: parent.width; height: 20
+                        Texto { width: parent.width - pctImgG.width - 8; text: isla.imagen.texto || ""; font.pixelSize: 13
+                            color: raiz.gris1; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
+                        Texto { id: pctImgG; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                            text: Math.round(isla.imagen.porcentaje || 0) + " %"; font.pixelSize: 13; color: raiz.gris2
+                            font.weight: Font.DemiBold; font.features: { "tnum": 1 } }
+                    }
+                    Item { width: 1; height: 5 }
+                    Text { width: parent.width; height: 42; text: isla.imagen.frase || ""; color: "white"; font.family: "Inter"
+                        font.pixelSize: 16; font.weight: Font.DemiBold; font.letterSpacing: -0.15; wrapMode: Text.WordWrap
+                        maximumLineCount: 2; elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter }
+                    Item { width: 1; height: 7 }
+                    A.BarraViva { width: parent.width; height: 6; visible: raiz.capa === "imagenGrande"
+                        estilo: raiz.estiloBarra; vivo: raiz.barraViva
+                        valor: isla.imagen.porcentaje > 0 ? isla.imagen.porcentaje / 100 : -1 }
+                    Item { width: 1; height: 6 }
+                    Item { width: parent.width; height: 32
+                        Texto { width: parent.width - cancelarImg.width - 8; anchors.verticalCenter: parent.verticalCenter
+                            text: isla.imagen.detalle || "Preparando…"; font.pixelSize: 13; color: raiz.gris2; font.features: { "tnum": 1 } }
+                        BotonPastilla { id: cancelarImg; anchors.right: parent.right; texto: "Cancelar"
+                            onPulsado: isla.accion("cancelar-imagen") }
+                    }
+                }
             }
         }
 

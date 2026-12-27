@@ -18,14 +18,15 @@ Sigue al modo claro/oscuro en directo y recuerda su tamaño y su sitio.
 import json
 import re
 import os
+import subprocess
 import sys
 import threading
 import time
 import urllib.request
 from pathlib import Path
 
-from PyQt6.QtCore import QUrl, Qt, QObject, QEvent, QSettings, pyqtSignal, QPoint, QPropertyAnimation, QEasingCurve, QTimer
-from PyQt6.QtGui import QTextDocument, QDesktopServices, QColor, QPainter, QPainterPath, QLinearGradient, QPixmap, QIcon, QGuiApplication, QPen, QBrush
+from PyQt6.QtCore import QUrl, Qt, QPointF, QRectF, QObject, QEvent, QSettings, pyqtSignal, QPoint, QPropertyAnimation, QEasingCurve, QTimer
+from PyQt6.QtGui import QTextDocument, QFont, QFontMetricsF, QDesktopServices, QColor, QPainter, QPainterPath, QLinearGradient, QPixmap, QIcon, QGuiApplication, QPen, QBrush
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 from PyQt6.QtWidgets import (
     QApplication, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
@@ -309,6 +310,86 @@ class Ajustes(QDialog):
         guardar_conf(self.conf)
 
 
+# ---------------------------------------------------------------- imágenes dentro del chat
+class Chat(QTextBrowser):
+    """El chat. Además de texto enseña las miniaturas y los botones de las imágenes creadas, dibujados
+    a la resolución real de la pantalla (nítidos también en 2K/4K)."""
+    LADO = 178
+
+    def __init__(self):
+        super().__init__()
+        self.oscuro = False
+        self.vistas = {}            # «clave» → bytes de la vista previa mientras se crea
+        self._hechas = {}
+
+    def loadResource(self, tipo, url):
+        u = url.toString()
+        if not u.startswith("aurora-img:"):
+            return super().loadResource(tipo, url)
+        clave = (u, self.oscuro, self.devicePixelRatioF())
+        if clave not in self._hechas:
+            _, que, resto = u.split(":", 2)
+            pm = self._boton(QUrl.fromPercentEncoding(resto.encode())) if que == "boton" else self._mini(que, resto)
+            if que == "vista":
+                return pm           # cambia a cada paso: no se guarda
+            self._hechas[clave] = pm
+        return self._hechas[clave]
+
+    def _lienzo(self, w, h):
+        d = self.devicePixelRatioF()
+        pm = QPixmap(round(w * d), round(h * d))
+        pm.setDevicePixelRatio(d)
+        pm.fill(Qt.GlobalColor.transparent)
+        p = QPainter(pm)
+        p.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform)
+        return pm, p, d
+
+    def _mini(self, que, resto):
+        numero, _, dato = resto.partition(":")
+        pm, p, d = self._lienzo(self.LADO, self.LADO)
+        forma = QPainterPath()
+        forma.addRoundedRect(0.0, 0.0, self.LADO, self.LADO, 12, 12)
+        p.setClipPath(forma)
+        p.fillRect(0, 0, self.LADO, self.LADO, QColor(255, 255, 255, 18) if self.oscuro else QColor(0, 0, 0, 14))
+        im = QPixmap()
+        if que == "vista":
+            im.loadFromData(self.vistas.get(numero, b""))
+        elif que == "foto":
+            im.load(QUrl.fromPercentEncoding(dato.encode()))
+        if not im.isNull():
+            tam = round(self.LADO * d)
+            im = im.scaled(tam, tam, Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.SmoothTransformation)
+            im.setDevicePixelRatio(d)
+            p.drawPixmap(QPointF((self.LADO - im.width() / d) / 2, (self.LADO - im.height() / d) / 2), im)
+        if que == "foto" and numero != "0":
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(0, 0, 0, 125))
+            p.drawEllipse(QRectF(8, 8, 23, 23))
+            f = QFont("Inter")
+            f.setPixelSize(12)
+            f.setWeight(QFont.Weight.Bold)
+            p.setFont(f)
+            p.setPen(QColor("white"))
+            p.drawText(QRectF(8, 8, 23, 23), Qt.AlignmentFlag.AlignCenter, numero)
+        p.end()
+        return pm
+
+    def _boton(self, texto):
+        f = QFont("Inter")
+        f.setPixelSize(13)
+        f.setWeight(QFont.Weight.DemiBold)
+        ancho = QFontMetricsF(f).horizontalAdvance(texto) + 28
+        pm, p, _ = self._lienzo(ancho, 32)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(255, 255, 255, 26) if self.oscuro else QColor(22, 21, 43, 18))
+        p.drawRoundedRect(QRectF(0, 0, ancho, 32), 16, 16)
+        p.setFont(f)
+        p.setPen(QColor("#F2F2FA") if self.oscuro else QColor("#1D1D2B"))
+        p.drawText(QRectF(0, 0, ancho, 32), Qt.AlignmentFlag.AlignCenter, texto)
+        p.end()
+        return pm
+
+
 # ---------------------------------------------------------------- ventana principal
 class Auraxia(QWidget):
     ANCHO, ALTO = 760, 560
@@ -327,6 +408,7 @@ class Auraxia(QWidget):
         self._arrastre = None
         # control del PC
         self.agente = None
+        self._imagenes_recientes = False
         self.bloques = []           # lo que se ve en modo control: yo / pasos / permiso / texto
         self.puente = PuenteControl()
         self.puente.evento.connect(self._evento_control)
@@ -424,7 +506,7 @@ class Auraxia(QWidget):
         self.l_asig.setTextFormat(Qt.TextFormat.RichText)
         v.addWidget(self.l_asig)
 
-        self.chat = QTextBrowser()
+        self.chat = Chat()
         self.chat.setOpenLinks(False)
         self.chat.anchorClicked.connect(self._enlace)
         self.chat.setObjectName("chat")
@@ -480,6 +562,7 @@ class Auraxia(QWidget):
 
     def _estilo(self):
         o = self.oscuro
+        self.chat.oscuro = o
         texto = "#F2F2FA" if o else "#1D1D2B"     # colores del estilo común de Aurora
         suave = "#9a9ac0" if o else "#5f5f7e"
         caja = "rgba(255,255,255,0.06)" if o else "rgba(255,255,255,0.75)"
@@ -490,6 +573,10 @@ class Auraxia(QWidget):
             QLabel#titulo {{ font-size:19px; font-weight:700; }}
             QLabel#estado {{ color:{suave}; font-size:12px; }}
             QTextBrowser#chat {{ background:transparent; border:none; font-size:14.5px; selection-background-color:{acento}; }}
+            QTextBrowser#chat QScrollBar:vertical {{ background:transparent; width:8px; margin:0; border:none; }}
+            QTextBrowser#chat QScrollBar::handle:vertical {{ background:{suave}; border-radius:3px; min-height:36px; margin:0 1px; }}
+            QTextBrowser#chat QScrollBar::add-line:vertical, QTextBrowser#chat QScrollBar::sub-line:vertical {{ height:0; }}
+            QTextBrowser#chat QScrollBar::add-page:vertical, QTextBrowser#chat QScrollBar::sub-page:vertical {{ background:transparent; }}
             QPushButton#pildora {{ background:{caja}; border:1px solid {borde}; border-radius:13px; padding:4px 14px; font-weight:600; }}
             QPushButton#pildora:checked {{ background:{acento}; color:white; border-color:{acento}; }}
             QPushButton#control {{ background:{caja}; border:1px solid {borde}; border-radius:13px; padding:4px 14px 4px 10px; font-weight:600; color:{suave}; }}
@@ -583,7 +670,8 @@ class Auraxia(QWidget):
         self.chat.setMarkdown(
             "### Hola, soy Auraxia 🦋\n\n"
             "Pregúntame lo que quieras: un comando de Linux, un error que no entiendes, "
-            "un correo para un cliente o una idea de automatización.\n\n"
+            "un correo para un cliente o una idea de automatización. También creo imágenes: "
+            "*«hazme una foto de…»*, *«4 ideas de logo para…»*.\n\n"
             "- **Local**: funciona en tu PC, gratis y sin internet (Ollama).\n"
             "- **Nube**: más potente (Claude), necesita internet y tu clave.\n\n"
             "**Consejo:** copia un texto o un error y pulsa «Explicar lo copiado»."
@@ -629,6 +717,16 @@ class Auraxia(QWidget):
             modo = "test" if re.match(r"(?i)hazme un test\b", texto) else "pregunta"
             self.tutora.preguntar(texto, modo)
             return
+        # «hazme un logo…»: lo crea la IA de tu PC. Mientras haya imágenes en la conversación, lo que sigas
+        # diciendo («la 2 en vertical») también va por ahí
+        import control
+        if control.pide_imagen(texto) or any(b["tipo"] == "imagenes" for b in self.bloques):
+            if not self.bloques:
+                self.bloques = [{"tipo": "yo" if m["role"] == "user" else "texto", "texto": m["content"]} for m in self.historial]
+            self._enviar_control(texto, solo_imagenes=True)
+            return
+        if self.bloques:                    # pidió una imagen y no llegó a salir: se sigue como siempre
+            self.bloques = []
         if not self.historial:
             self.chat.clear()
         self.entrada.clear()
@@ -745,7 +843,7 @@ class Auraxia(QWidget):
             self._bienvenida()
         self.entrada.setFocus()
 
-    def _enviar_control(self, texto):
+    def _enviar_control(self, texto, solo_imagenes=False):
         import control
         if not self.bloques:
             self.chat.clear()
@@ -755,8 +853,11 @@ class Auraxia(QWidget):
         self.ocupado = True
         self.b_enviar.setEnabled(False)
         self._pintar_control()
-        avisar_isla_control("marcha", "Auraxia está usando el PC")
-        self.agente = control.Agente(self.conf["modelo_local"], self.puente.evento.emit)
+        if solo_imagenes:
+            avisar_isla("pensando")
+        else:
+            avisar_isla_control("marcha", "Auraxia está usando el PC")
+        self.agente = control.Agente(self.conf["modelo_local"], self.puente.evento.emit, solo_imagenes=solo_imagenes)
         previo = list(self.historial)
         self.historial.append({"role": "user", "content": texto})
         threading.Thread(target=self.agente.hacer, args=(texto, previo), daemon=True).start()
@@ -775,21 +876,110 @@ class Auraxia(QWidget):
             # si no la estás mirando, que se vea: la pregunta no puede esperar escondida
             self.mostrar()
             QApplication.alert(self)
+        elif t in ("imagen-vista", "imagen-lista", "imagenes-fin"):
+            self._evento_imagen(t, e)
         elif t == "texto":
             self.bloques.append({"tipo": "texto", "texto": e.get("texto", "")})
-            self.historial.append({"role": "assistant", "content": e.get("texto", "")})
+            # para poder decir después «la 2 pero con fondo blanco», la IA recuerda qué imágenes hay
+            imgs = next((b for b in reversed(self.bloques) if b["tipo"] == "imagenes"), None)
+            nota = ""
+            if imgs and not imgs.get("contada") and imgs["rutas"]:
+                imgs["contada"] = True
+                nota = "\n\n[Imágenes enseñadas: " + "; ".join(f"{i + 1} = {x}" for i, x in enumerate(imgs["rutas"])) + "]"
+            self.historial.append({"role": "assistant", "content": e.get("texto", "") + nota})
         elif t == "fin":
             self.ocupado = False
             self.b_enviar.setEnabled(True)
             avisar_isla_control("fin")
-            if not (self.isVisible() and self.isActiveWindow()):
+            if self.agente and self.agente.solo_imagenes:
+                avisar_isla("fin")
+            con_imagen = bool(self.bloques) and self.bloques[-1]["tipo"] == "texto" and self._imagenes_recientes
+            self._imagenes_recientes = False
+            if not con_imagen and not (self.isVisible() and self.isActiveWindow()):
                 ultimo = next((b["texto"] for b in reversed(self.bloques) if b["tipo"] == "texto"), "Hecho")
                 avisar_isla("lista", re.sub(r"[*_#`>\[\]]", "", ultimo).split("\n")[0][:140], ultimo)
             self.entrada.setFocus()
         self._pintar_control()
 
+    def _evento_imagen(self, t, e):
+        """Imágenes del generador: un hueco por imagen, la vista previa mientras se crea y luego la buena."""
+        b = next((b for b in self.bloques if b["tipo"] == "imagenes" and b["id"] == e["id"] and b.get("viva")), None)
+        if b is None:
+            if t == "imagenes-fin":
+                return
+            b = {"tipo": "imagenes", "id": e["id"], "rutas": [], "de": e.get("de", 1), "viva": True}
+            self.bloques.append(b)
+        if t == "imagen-vista":
+            self.chat.vistas["viva"] = e["jpeg"]
+            b["con_vista"] = True
+        elif t == "imagen-lista":
+            b["rutas"].append(e["ruta"])
+            b["con_vista"] = False
+        else:
+            b["viva"] = False
+            if not b["rutas"]:
+                self.bloques.remove(b)
+            elif not (self.isVisible() and self.isActiveWindow()):
+                self._imagenes_recientes = True         # no la estás mirando: que lo diga la isla
+                import generador
+                generador.isla_lista(b["rutas"], e.get("segundos", 0))
+
+    def _accion_imagen(self, u):
+        partes = u.split(":", 3)
+        que, i = partes[2], int(partes[3])
+        rutas = self._imagenes()[i]["rutas"] if que != "ver" else None
+        if que == "ver":
+            ruta = self._todas_las_rutas()[i]
+            subprocess.Popen(["aurora-imagenes", ruta], start_new_session=True)
+        elif que == "fondo":
+            subprocess.Popen(["aurora-fondo", "imagen", rutas[-1]], start_new_session=True)
+        elif que == "abrir":
+            subprocess.Popen(["aurora-imagenes", rutas[-1]], start_new_session=True)
+        elif que == "carpeta":
+            subprocess.Popen(["dolphin", "--select", rutas[-1]], start_new_session=True)
+        elif que == "otra" and not self.ocupado:
+            self.entrada.setText("Hazme otra versión" if len(rutas) == 1 else "Hazme otra tanda distinta")
+            self.enviar()
+
+    def _imagenes(self):
+        return [b for b in self.bloques if b["tipo"] == "imagenes"]
+
+    def _todas_las_rutas(self):
+        return [r for b in self._imagenes() for r in b["rutas"]]
+
+    def _html_imagenes(self, b, suave):
+        lado = Chat.LADO
+        todas = self._todas_las_rutas()
+        por_fila = max(1, (self.chat.viewport().width() - 40) // (lado + 12))
+        celdas = []
+        for i, ruta in enumerate(b["rutas"]):
+            numero = i + 1 if b["de"] > 1 else 0
+            src = f"aurora-img:foto:{numero}:" + bytes(QUrl.toPercentEncoding(ruta)).decode()
+            celdas.append(f"<a href='auraxia:imagen:ver:{todas.index(ruta)}'><img src='{src}' width='{lado}' height='{lado}'></a>")
+        if b.get("viva"):
+            faltan = max(0, b["de"] - len(b["rutas"]))
+            for k in range(faltan):
+                que = "vista:viva" if k == 0 and b.get("con_vista") else "hueco:0"
+                celdas.append(f"<img src='aurora-img:{que}' width='{lado}' height='{lado}'>")
+        filas = ["<tr>" + "".join(f"<td style='padding:6px'>{c}</td>" for c in celdas[k:k + por_fila]) + "</tr>"
+                 for k in range(0, len(celdas), por_fila)]
+        html = "<table cellspacing='0' cellpadding='0' style='margin-left:20px; margin-top:4px'>" + "".join(filas) + "</table>"
+        if not b.get("viva"):
+            i = self._imagenes().index(b)
+            botones = [("Otra versión" if len(b["rutas"]) == 1 else "Otra tanda", "otra"), ("Abrir en Imágenes", "abrir")]
+            if len(b["rutas"]) == 1:
+                botones.insert(0, ("Poner de fondo", "fondo"))
+            botones.append(("Abrir carpeta", "carpeta"))
+            html += "<p style='margin-left:26px; margin-top:6px; margin-bottom:8px'>" + "&nbsp;&nbsp;".join(
+                f"<a href='auraxia:imagen:{que}:{i}'><img src='aurora-img:boton:{bytes(QUrl.toPercentEncoding(t)).decode()}'></a>"
+                for t, que in botones) + "</p>"
+        return html
+
     def _enlace(self, url):
         u = url.toString()
+        if u.startswith("auraxia:imagen:"):
+            self._accion_imagen(u)
+            return
         if self.tutora.enlace(u):
             return
         if u.startswith("auraxia:permiso:"):
@@ -818,7 +1008,7 @@ class Auraxia(QWidget):
         html = [f"<div style='color:{texto_c}'>"]
         for b in self.bloques:
             if b["tipo"] == "yo":
-                html.append(f"<table width='100%' cellspacing='0' cellpadding='0' style='margin-top:6px; margin-bottom:10px'><tr><td width='18%'></td>"
+                html.append(f"<table width='100%' cellspacing='0' cellpadding='0' style='margin-top:{16 if html else 6}px; margin-bottom:10px'><tr><td width='18%'></td>"
                             f"<td bgcolor='{burbuja}' style='padding:10px 14px'>{esc(b['texto'])}</td></tr></table>")
             elif b["tipo"] == "pasos" and b["lista"]:
                 html.append(f"<p style='color:{suave}; font-size:12px; margin-bottom:2px'>Auraxia</p>")
@@ -850,10 +1040,12 @@ class Auraxia(QWidget):
                             f"<span style='color:{suave}; font-size:12.5px'>Para seguir necesito hacer esto (puede borrar, instalar o cambiar algo importante):</span><br>"
                             f"<code style='font-family:JetBrains Mono,monospace; font-size:12.5px'>{esc(b.get('comando', ''))}</code><br><br>"
                             f"{botones}</td></tr></table>")
+            elif b["tipo"] == "imagenes":
+                html.append(self._html_imagenes(b, suave))
             elif b["tipo"] == "texto":
                 html.append(md_a_html(b["texto"]))
         if self.ocupado and not any(b["tipo"] == "permiso" and b["respondido"] is None for b in self.bloques):
-            html.append(f"<p style='color:{suave}'><i>Trabajando…</i></p>")
+            html.append(f"<p style='color:{suave}'><i>Trabajando…</i></p>" if not any(b.get("viva") for b in self.bloques) else "")
         html.append("</div>")
         self.chat.setHtml("".join(html))
         self.chat.verticalScrollBar().setValue(self.chat.verticalScrollBar().maximum())

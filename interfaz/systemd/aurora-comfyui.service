@@ -1,0 +1,12 @@
+[Unit]
+Description=Aurora: generador de imágenes en local (ComfyUI). Se enciende al pedir una imagen.
+
+[Service]
+Type=simple
+WorkingDirectory=%h/ia/comfyui
+# Solo escucha en este PC (127.0.0.1): nadie de la red puede usarlo.
+# --preview-method latent2rgb: vista previa ligera mientras se crea (la isla y la app la enseñan)
+ExecStart=%h/ia/comfyui/venv/bin/python main.py --listen 127.0.0.1 --port 8188 --preview-method latent2rgb --preview-size 256 --output-directory %h/.cache/aurora/comfyui-salida --disable-auto-launch
+Nice=5
+Restart=on-failure
+RestartSec=5

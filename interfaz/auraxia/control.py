@@ -99,7 +99,8 @@ Datos útiles del sistema:
 - Volumen: aurora-control volumen 0-100 · silenciar: aurora-control mudo · brillo: aurora-control brillo 0-100
 - Wi-Fi: aurora-control wifi · Bluetooth: aurora-control bluetooth · No molestar: aurora-control no-molestar
 - Música (Spotify): aurora-control musica play|siguiente|anterior · playerctl --player spotify pause|play
-- Fondo de pantalla: aurora-fondo dinamico | clasico
+- Fondo de pantalla: aurora-fondo dinamico | clasico · una imagen: herramienta poner_de_fondo
+- Crear imágenes (fotos realistas, logos, fondos...): herramienta crear_imagen. «la 2 más grande / vertical / otra versión» = vuelve a llamarla cambiando formato o descripción
 - Aviso en la isla: aurora-isla aviso "Título" "Texto"
 - VS Code en una carpeta: code RUTA · Terminal: konsole --workdir RUTA
 - Modo juego / rendimiento: aurora-rendimiento estado · aurora-juego estado
@@ -239,7 +240,59 @@ HERRAMIENTAS = [
         "parameters": {"type": "object", "properties": {
             "teclas": {"type": "string"}, "que_hace": {"type": "string"}},
             "required": ["teclas", "que_hace"]}}},
+    {"type": "function", "function": {
+        "name": "crear_imagen",
+        "description": ("Crea imágenes en el PC con el generador local (fotos realistas por defecto, sin internet). "
+                        "Úsala cuando pida una imagen, foto, logo, dibujo o fondo de pantalla. En descripcion escribe "
+                        "en INGLÉS una descripción detallada (sujeto, lugar, composición, luz, colores); los textos que "
+                        "deban salir en la imagen, tal cual y entre comillas. Nunca nada sexual con menores ni de "
+                        "personas reales."),
+        "parameters": {"type": "object", "properties": {
+            "descripcion": {"type": "string"},
+            "formato": {"type": "string", "enum": ["cuadrada", "horizontal", "vertical", "fondo"]},
+            "estilo": {"type": "string", "enum": ["foto", "libre", "ilustracion", "3d", "anime", "logo", "acuarela"],
+                       "description": "foto (realista) si no dice otra cosa"},
+            "cantidad": {"type": "integer", "description": "1 a 4"},
+            "parecida_a": {"type": "string", "description": "Opcional: ruta de una imagen ya creada, para hacer una versión parecida con cambios"},
+            "que_hace": {"type": "string"}},
+            "required": ["descripcion", "que_hace"]}}},
+    {"type": "function", "function": {
+        "name": "poner_de_fondo",
+        "description": "Pone una imagen como fondo de pantalla.",
+        "parameters": {"type": "object", "properties": {"ruta": {"type": "string"}}, "required": ["ruta"]}}},
 ]
+
+# En el chat normal (sin «Control del PC») las peticiones de imágenes también se hacen, pero la IA
+# solo tiene estas dos herramientas: no puede tocar nada más del PC.
+DE_IMAGENES = [h for h in HERRAMIENTAS if h["function"]["name"] in ("crear_imagen", "poner_de_fondo")]
+SISTEMA_IMAGENES = """Eres Auraxia, la IA del sistema Aurora. Aquí creas imágenes en el PC del usuario con la herramienta
+crear_imagen. Reglas: para crear o cambiar una imagen llama SIEMPRE a la herramienta (nunca digas que la has hecho sin
+llamarla). «la 2 pero…», «otra versión», «más grande», «vertical» = vuelve a llamarla con la descripción de esa imagen
+cambiada y su ruta en parecida_a. «ponla de fondo» = poner_de_fondo. Si te pregunta otra cosa, respóndele normal.
+Al acabar responde en español de España con una frase corta, sin rutas ni enlaces. Hoy es {fecha}."""
+
+_COSA = (r"(imagen|imagenes|foto|fotos|fotografia|fotografias|dibujo|dibujos|ilustracion|ilustraciones|logo|logos|"
+         r"logotipo|logotipos|fondo de pantalla|fondos de pantalla|cartel|carteles|poster|retrato|retratos|acuarela|render)")
+_PIDE_IMAGEN = re.compile(
+    r"^(oye |auraxia |por favor |me |puedes |podrias |quiero que (me )?)*"
+    r"(crea|creame|crear|crearme|genera|generame|generar|haz|hazme|hacer|hacerme|hagas|crees|generes|disena|disename|"
+    r"inventa|inventame|imagina)\s+(una?s? |el |la |otr[ao]s? |\d+ |dos |tres |cuatro |varias? |varios |ideas? (de|para) )*"
+    + _COSA + r"\b|^(por favor )?(dibuja|dibujame|pintame|ilustra|ilustrame)\b")
+
+
+# «…y ponla de fondo», «…y mándasela a Eric»: tras la imagen queda algo por hacer
+PIDE_MAS = re.compile(r"\b(y|luego|despues)\s+(luego |despues |me |la |las |lo )*(pon|ponla|ponlo|ponmela|abre|abrela|envia|manda|"
+                      r"copia|mueve|guarda|usa|dime|crea|haz)|\bde fondo\b(?! de pantalla)")
+
+
+def pide_imagen(texto):
+    """¿Está pidiendo que se cree una imagen? («hazme 4 logos para…», «dibuja un dragón»)"""
+    t = re.sub(r"[¿?¡!,.:;]+", " ", acciones.sin_acentos(texto))
+    t = re.sub(r"\s+", " ", t).strip()
+    # «haz una foto de la pantalla», «genera una imagen ISO / de Docker»: no son dibujos
+    if re.search(r"\b(pantallazo|captura|de la pantalla|iso|docker|disco)\b", t):
+        return False
+    return bool(_PIDE_IMAGEN.search(t))
 
 # --- qué puede hacer sola, qué pregunta y qué NUNCA hace ---------------------------------------
 # Decisión del usuario (6-dic): Auraxia hace CUALQUIER orden razonable sin preguntar, salvo:
@@ -604,10 +657,12 @@ class Agente:
         {"tipo": "fin"}
     """
 
-    def __init__(self, modelo, avisar, voz=False):
+    def __init__(self, modelo, avisar, voz=False, solo_imagenes=False):
         # voz=True (órdenes por voz): además se pregunta antes de pulsar Intro, que suele ENVIAR
         # (un WhatsApp, un correo...), porque no estás mirando lo que se ha escrito
         self.voz = voz
+        self.solo_imagenes = solo_imagenes
+        self._orden, self._imagen_lista = "", False
         self.modelo = modelo
         self.avisar = avisar
         self.parar = threading.Event()
@@ -632,7 +687,8 @@ class Agente:
         return bool(self._respuestas.get(ident))
 
     def _llamar(self):
-        cuerpo = {"model": self.modelo, "messages": self.mensajes, "tools": HERRAMIENTAS, "stream": False,
+        cuerpo = {"model": self.modelo, "messages": self.mensajes,
+                  "tools": DE_IMAGENES if self.solo_imagenes else HERRAMIENTAS, "stream": False,
                   "think": False, "keep_alive": "30m", "options": {"num_ctx": 16384, "temperature": 0.2}}
         req = urllib.request.Request(OLLAMA + "/api/chat", data=json.dumps(cuerpo).encode(),
                                      headers={"Content-Type": "application/json"})
@@ -645,10 +701,11 @@ class Agente:
     def hacer(self, peticion, historial=None):
         self.parar.clear()
         hoy = time.strftime("%A %d/%m/%Y %H:%M")
-        sistema = SISTEMA.format(home=Path.home(), fecha=hoy)
+        sistema = SISTEMA_IMAGENES.format(fecha=hoy) if self.solo_imagenes else SISTEMA.format(home=Path.home(), fecha=hoy)
         orden = peticion.split("\n\n(Te lo he pedido por voz")[0].strip()
+        self._orden, self._imagen_lista = orden, False
         try:
-            recuerdo = memoria.contexto(orden)
+            recuerdo = "" if self.solo_imagenes else memoria.contexto(orden)
         except Exception:
             recuerdo = ""
         if recuerdo:
@@ -707,6 +764,12 @@ class Agente:
                                                   "images": [imagen]})
                     else:
                         self.mensajes.append({"role": "tool", "content": resultado, "tool_name": nombre})
+                if self._imagen_lista and len(llamadas) == 1 and not PIDE_MAS.search(acciones.sin_acentos(orden)):
+                    # solo quería la imagen y ya la está viendo: no hace falta volver a cargar la IA en la
+                    # gráfica (varios segundos) para que diga «hecho»
+                    self._final = self._imagen_lista
+                    self.avisar({"tipo": "texto", "texto": self._final})
+                    break
             else:
                 self.avisar({"tipo": "texto", "texto": "He llegado al límite de pasos. Dime si sigo."})
         except (urllib.error.URLError, ConnectionError):
@@ -728,6 +791,71 @@ class Agente:
         except Exception:
             pass
         self.avisar({"tipo": "fin"})
+
+    def _crear_imagen(self, n, args, que_hace):
+        """Imágenes con el generador local (ComfyUI). La isla enseña el progreso y el chat, las imágenes."""
+        ruta_gen = str(Path(__file__).resolve().parent.parent / "imagenes")
+        if ruta_gen not in sys.path:
+            sys.path.insert(0, ruta_gen)
+        import filtro
+        import generador
+        try:
+            cantidad = max(1, min(4, int(args.get("cantidad") or 1)))
+        except (TypeError, ValueError):
+            cantidad = 1
+        formato, estilo = args.get("formato") or "cuadrada", args.get("estilo") or "foto"
+        texto = que_hace or ("Creando la imagen" if cantidad == 1 else f"Creando {cantidad} imágenes")
+        detalle = f"crear_imagen · {estilo} · {cantidad}"
+
+        def paso(t, estado="marcha"):
+            self.avisar({"tipo": "paso", "id": n, "texto": t, "detalle": detalle, "estado": estado})
+        paso(texto)
+        # se revisa lo que ha escrito el usuario, además de la descripción que ha preparado la IA
+        motivo = filtro.comprobar(self._orden, ia=lambda t: generador.preguntar_ia(t, tokens=6, timeout=120))
+        if motivo:
+            paso("No creo esa imagen", "no")
+            return f"BLOQUEADO: {motivo} Díselo al usuario con tacto."
+        en_isla = generador.contar_en_isla(self._orden or args.get("descripcion", ""), formato, grande=self.voz)
+        rutas, segundos = [], 0
+
+        def avisar(e):
+            en_isla(e)
+            if e["tipo"] == "progreso":
+                paso(f"{texto} · {e['porcentaje']} %")
+            elif e["tipo"] == "estado":
+                paso(e["texto"])
+            elif e["tipo"] == "vista":
+                self.avisar({"tipo": "imagen-vista", "id": n, "jpeg": e["jpeg"], "de": cantidad})
+            elif e["tipo"] == "lista":
+                self.avisar({"tipo": "imagen-lista", "id": n, "ruta": e["ruta"], "de": cantidad})
+        try:
+            r = generador.crear(self._orden or args.get("descripcion", ""), formato, estilo, cantidad, avisar=avisar,
+                                ingles=args.get("descripcion", ""), parecida_a=args.get("parecida_a") or "",
+                                soltar_al_acabar=True, parar=self.parar)
+            rutas, segundos = r["rutas"], r["segundos"]
+        except ValueError as e:                          # uno de los dos bloqueos fijos
+            paso("No creo esa imagen", "no")
+            return f"BLOQUEADO: {e} Díselo al usuario con tacto."
+        except Exception as e:
+            paso(f"No he podido crearla: {str(e)[:150]}", "error")
+            return f"Error: {e}"
+        finally:
+            if not self.voz or not rutas:
+                generador.isla({"tipo": "imagen", "estado": "fin"})
+            self.avisar({"tipo": "imagenes-fin", "id": n, "rutas": rutas, "segundos": segundos})
+        if not rutas:
+            paso("Imagen cancelada", "no")
+            return "El usuario ha cancelado la imagen. No la vuelvas a crear."
+        if self.voz:
+            generador.isla_lista(rutas, segundos)
+        una = len(rutas) == 1
+        paso(f"{'Imagen creada' if una else f'{len(rutas)} imágenes creadas'} en tu PC ({segundos:.0f} s)", "hecho")
+        acciones.anotar("imagen", f"Imágenes creadas: {', '.join(rutas)}")
+        self._imagen_lista = ("Aquí la tienes. Dime si cambio algo o si la pongo de fondo." if una else
+                              f"Aquí tienes {len(rutas)}. Dime el número de la que más te guste y la cambio, "
+                              "hago otra parecida o la pongo de fondo.")
+        return ("Hecho, el usuario ya las ve numeradas. " + "; ".join(f"{i + 1}: {x}" for i, x in enumerate(rutas))
+                + ". Responde breve, sin rutas.")
 
     def _apuntar_paso(self, nombre, args, resultado):
         """Para la memoria: «herramienta(lo importante)» y si falló."""
@@ -756,6 +884,16 @@ class Agente:
 
     def _herramienta(self, n, nombre, args):
         que_hace = (args.get("que_hace") or "").strip()
+        if nombre == "crear_imagen":
+            return self._crear_imagen(n, args, que_hace)
+        if nombre == "poner_de_fondo":
+            ruta = Path(args.get("ruta") or "").expanduser()
+            bien = ruta.is_file() and subprocess.run(["aurora-fondo", "imagen", str(ruta)], capture_output=True).returncode == 0
+            self.avisar({"tipo": "paso", "id": n, "texto": "Puesta de fondo de pantalla" if bien else "No he podido ponerla de fondo",
+                         "detalle": ruta.name[:40], "estado": "hecho" if bien else "error"})
+            return "Hecho." if bien else f"Error: no he podido poner {ruta} de fondo."
+        if self.solo_imagenes:
+            return "Esa herramienta no está disponible aquí."
         if nombre == "ejecutar":
             cmd = (args.get("comando") or "").strip()
             if not cmd:

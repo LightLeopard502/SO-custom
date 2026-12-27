@@ -5,6 +5,7 @@
                                entre dos momentos los mezcla poco a poco, sin saltos)
   aurora-fondo dinamico        activa el fondo dinámico (8 momentos del día, con fundido)
   aurora-fondo clasico         vuelve al fondo aurora de siempre (día / noche)
+  aurora-fondo imagen RUTA     pone una imagen tuya fija (la misma opción que «Propio» en Ajustes › Fondo)
   aurora-fondo estado          dice qué fondo hay y qué momento del día es
   aurora-fondo forzar          lo vuelve a poner aunque ya estuviera
   aurora-fondo probar MOMENTO  enseña un momento concreto (1-madrugada ... 8-noche) para verlo
@@ -125,7 +126,7 @@ def aplicar(ruta, forzar=False):
     enlace = ESTADO.parent / "fondo.jpg"
     try:
         enlace.unlink(missing_ok=True)
-        if str(ruta).endswith(".jpg"):
+        if str(ruta).lower().endswith((".jpg", ".jpeg", ".png")):
             enlace.symlink_to(ruta)
     except OSError:
         pass
@@ -178,6 +179,18 @@ def main():
         aplicar(CLASICO, forzar=True)
         print("Fondo aurora de siempre (día / noche).")
         return 0
+    if orden == "imagen":
+        ruta = Path(a[1].replace("file://", "")).expanduser().resolve() if len(a) > 1 else None
+        if not ruta or not ruta.is_file():
+            print("Dime la imagen: aurora-fondo imagen RUTA", file=sys.stderr)
+            return 1
+        conf = leer_conf()
+        conf["FONDO"], conf["PROPIO"] = "propio", str(ruta)
+        CONF.parent.mkdir(parents=True, exist_ok=True)
+        CONF.write_text("# Fondo de pantalla: dinamico, clasico o propio (lo cambia Ajustes > Fondo)\n"
+                        + "".join(f"{k}={v}\n" for k, v in conf.items()))
+        print(f"Fondo: {ruta.name} (para volver al que cambia con la hora: aurora-fondo dinamico)")
+        return 0 if aplicar(ruta, forzar=True) else 1
     if orden == "dinamico":
         guardar_conf("dinamico")
         orden = "forzar"

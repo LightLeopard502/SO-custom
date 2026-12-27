@@ -12,9 +12,21 @@
 #    en los 8 GB de la RTX 4060, entiende imágenes (la captura inteligente) y sabe usar
 #    herramientas (el control del PC). Gratis y sin internet. En una máquina virtual se
 #    baja el de 4B, que va bien sin gráfica.
+#  - Generador de imágenes (opcional, solo con gráfica NVIDIA): ComfyUI + Z-Image Turbo
+#    (fotos realistas, licencia Apache 2.0) en ~/ia/comfyui. Unos 12 GB de modelos.
+#    Lo usan la app «Imágenes», Auraxia y la orden  aurora-imagen crear "..."
+#    Solo se enciende al pedir una imagen y se apaga solo tras 10 minutos sin usarlo.
 # =============================================================================
 
 DIR_IA="${DIR_IA:-$HOME/ia}"
+DIR_COMFYUI="$DIR_IA/comfyui"
+# Archivos del modelo de imágenes (versión int8: cabe en 8 GB y casi no pierde calidad)
+URL_ZIMAGE="https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files"
+MODELOS_IMAGEN=(
+    "diffusion_models|z_image_turbo_int8_convrot.safetensors|diffusion_models/z_image_turbo_int8_convrot.safetensors|be517ebd47c912a5626a588e1aeea43e6be4a43c0cdcd2b48a2a780d9f358635"
+    "text_encoders|qwen_3_4b_fp8_mixed.safetensors|text_encoders/qwen_3_4b_fp8_mixed.safetensors|"
+    "vae|ae.safetensors|vae/ae.safetensors|"
+)
 VENV_PYTORCH="$DIR_IA/pytorch"
 # Modelo que se ofrece descargar. Se puede cambiar así:
 #   MODELO_OLLAMA=llama3.1:8b ./instalar.sh --solo ia
@@ -62,4 +74,96 @@ modulo_ia() {
     else
         saltado "PyTorch"
     fi
+
+    # --- Generador de imágenes ---
+    _ia_imagenes
+}
+
+# Descarga un archivo grande con reanudación (si se corta, sigue donde iba)
+_ia_bajar() {
+    local url="$1" destino="$2" sha="${3:-}"
+    if [[ -s "$destino" && ! -f "$destino.parcial" ]]; then
+        ok "Ya descargado: $(basename "$destino")"
+        return 0
+    fi
+    ejecutar mkdir -p "$(dirname "$destino")"
+    info "Descargando $(basename "$destino")..."
+    if [[ "$MODO_SIMULAR" == "1" ]]; then
+        ejecutar curl -fL -C - --retry 5 -o "$destino" "$url"
+        return 0
+    fi
+    touch "$destino.parcial"
+    if ! curl -fL -C - --retry 5 --retry-delay 3 --progress-bar -o "$destino" "$url"; then
+        error "No se pudo descargar $(basename "$destino"). Vuelve a ejecutar el instalador: seguirá donde iba."
+        return 1
+    fi
+    if [[ -n "$sha" ]] && ! echo "$sha  $destino" | sha256sum -c --quiet - 2>/dev/null; then
+        error "$(basename "$destino") ha llegado dañado. Se borra para bajarlo otra vez la próxima vez."
+        rm -f "$destino" "$destino.parcial"
+        return 1
+    fi
+    rm -f "$destino.parcial"
+    ok "$(basename "$destino") listo"
+}
+
+_ia_imagenes() {
+    titulo "Generador de imágenes en local (ComfyUI + Z-Image Turbo)"
+    if ! hay_gpu_nvidia && [[ "$MODO_SIMULAR" == "0" ]]; then
+        saltado "Generador de imágenes (necesita una gráfica NVIDIA; en una máquina virtual no va)"
+        return 0
+    fi
+    local py="$DIR_COMFYUI/venv/bin/python"
+    if [[ -f "$DIR_COMFYUI/main.py" && -x "$py" ]]; then
+        ok "ComfyUI ya instalado en $DIR_COMFYUI"
+        if [[ "$MODO_SIMULAR" == "0" ]] && [[ -d "$DIR_COMFYUI/.git" ]]; then
+            info "Actualizando ComfyUI..."
+            git -C "$DIR_COMFYUI" pull --ff-only -q 2>/dev/null \
+                && "$py" -m pip install --quiet -r "$DIR_COMFYUI/requirements.txt" \
+                || aviso "No se pudo actualizar ComfyUI (se sigue con la versión que tienes)."
+        fi
+    elif preguntar "¿Instalar el generador de imágenes realistas en tu PC? (ComfyUI + Z-Image Turbo, unos 15 GB en total)" s; then
+        instalar_apt git python3-venv python3-pip curl
+        ejecutar mkdir -p "$DIR_IA"
+        if [[ ! -d "$DIR_COMFYUI/.git" ]]; then
+            ejecutar git clone --depth 1 https://github.com/Comfy-Org/ComfyUI "$DIR_COMFYUI" || { error "No se pudo descargar ComfyUI"; return 0; }
+        fi
+        [[ -x "$py" ]] || ejecutar python3 -m venv "$DIR_COMFYUI/venv"
+        ejecutar "$DIR_COMFYUI/venv/bin/pip" install --quiet --upgrade pip
+        # ComfyUI pide PyTorch con CUDA 13 (cu130). Si el driver es antiguo y no llega a CUDA 13, se usa cu128.
+        local cuda indice="cu130"
+        cuda="$(nvidia-smi 2>/dev/null | grep -o 'CUDA Version: [0-9]*' | grep -o '[0-9]*$' || true)"
+        if [[ -n "$cuda" && "$cuda" -lt 13 ]]; then
+            indice="cu128"
+            aviso "Tu driver de NVIDIA solo llega a CUDA $cuda: se usa PyTorch $indice (actualiza el driver cuando puedas)."
+        fi
+        info "Instalando PyTorch ($indice) para el generador (unos 3 GB)..."
+        ejecutar "$DIR_COMFYUI/venv/bin/pip" install --quiet torch torchvision torchaudio \
+            --index-url "https://download.pytorch.org/whl/$indice" || { error "No se pudo instalar PyTorch"; return 0; }
+        ejecutar "$DIR_COMFYUI/venv/bin/pip" install --quiet -r "$DIR_COMFYUI/requirements.txt" \
+            || { error "No se pudieron instalar las piezas de ComfyUI"; return 0; }
+    else
+        saltado "Generador de imágenes (luego: ./instalar.sh --solo ia)"
+        return 0
+    fi
+
+    # Modelos (unos 12 GB). Se pueden reanudar si se corta internet.
+    local m carpeta nombre ruta sha fallo=0
+    for m in "${MODELOS_IMAGEN[@]}"; do
+        IFS='|' read -r carpeta nombre ruta sha <<<"$m"
+        _ia_bajar "$URL_ZIMAGE/$ruta" "$DIR_COMFYUI/models/$carpeta/$nombre" "$sha" || fallo=1
+    done
+    (( fallo )) && aviso "Faltan modelos por bajar: el generador no funcionará hasta que estén."
+
+    # Servicio (solo se enciende al pedir una imagen) y temporizador que lo apaga tras 10 min sin uso
+    local origen="$RAIZ/interfaz/systemd"
+    ejecutar install -d "$HOME/.config/systemd/user" "$HOME/.config/systemd/user/timers.target.wants" "$HOME/.cache/aurora/comfyui-salida"
+    ejecutar install -m 0644 "$origen/aurora-comfyui.service" "$origen/aurora-comfyui-reposo.service" \
+        "$origen/aurora-comfyui-reposo.timer" "$HOME/.config/systemd/user/"
+    ejecutar ln -sf "$HOME/.config/systemd/user/aurora-comfyui-reposo.timer" \
+        "$HOME/.config/systemd/user/timers.target.wants/aurora-comfyui-reposo.timer"
+    if [[ "$MODO_SIMULAR" == "0" ]]; then
+        systemctl --user daemon-reload 2>/dev/null || true
+        systemctl --user start aurora-comfyui-reposo.timer 2>/dev/null || true
+    fi
+    ok "Generador de imágenes listo. Pruébalo con:  aurora-imagen crear \"un gato naranja durmiendo al sol\""
 }

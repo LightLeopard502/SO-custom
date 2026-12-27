@@ -1,0 +1,5 @@
+#!/bin/sh
+# Crear imágenes en tu PC (sin internet). Ver: aurora-imagen --help
+PY=/usr/local/share/aurora/venv/bin/python3
+[ -x "$PY" ] || PY=/usr/bin/python3
+exec "$PY" /usr/local/share/aurora/imagenes/generador.py "$@"

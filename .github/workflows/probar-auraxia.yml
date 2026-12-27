@@ -32,11 +32,12 @@ jobs:
         run: pip install -q faster-whisper "piper-tts>=1.3" onnxruntime numpy scipy
       - name: Voces
         run: |
+          # versión fija: en «main» van retirando y rehaciendo voces
           mkdir -p voces && cd voces
           for v in es_ES/davefx/medium/es_ES-davefx-medium es_ES/sharvard/medium/es_ES-sharvard-medium \
                    es_ES/carlfm/x_low/es_ES-carlfm-x_low es_MX/ald/medium/es_MX-ald-medium; do
-            curl -fsSL -O "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/$v.onnx"
-            curl -fsSL -O "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/$v.onnx.json"
+            curl -fsSL -O "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/es/$v.onnx"
+            curl -fsSL -O "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/es/$v.onnx.json"
           done
           ls
       - name: Probar

@@ -280,6 +280,7 @@ def main_isla():
             self._descarga = {}
             self._ia = {}
             self._progreso = {}           # tareas largas: git, instalaciones, GPU...
+            self._imagen = {}             # imagen que se está creando (generador local, con vista previa)
             import barra_progreso
             self._barra = barra_progreso.ajustes(conf)   # estilo de las barras de progreso
             self.lanzador = {}            # % que anuncian las apps por D-Bus (barra_progreso.py)
@@ -352,6 +353,10 @@ def main_isla():
         @pyqtProperty("QVariantMap", notify=cambio)
         def progreso(self):
             return self._progreso
+
+        @pyqtProperty("QVariantMap", notify=cambio)
+        def imagen(self):
+            return self._imagen
 
         @pyqtProperty("QVariantMap", notify=cambio)
         def barra(self):
@@ -483,6 +488,8 @@ def main_isla():
                 op("micro", "Silenciar / activar el micro", "micro")
             elif vista in ("aviso", "avisoBotones", "hecho", "copiado", "volumen"):
                 op("cerrar", "Descartar", "cerrar")
+            elif vista in ("imagen", "imagenGrande"):
+                op("cancelar-imagen", "Cancelar la imagen", "cerrar")
             elif vista == "progreso":
                 op("quitar-progreso", "Ocultar esta tarea", "cerrar")
             elif vista == "subtitulos":
@@ -556,6 +563,8 @@ def main_isla():
                 nuevo = "movilLlamada"           # te están llamando al móvil
             elif self.temporal:
                 nuevo = self.temporal
+            elif self._imagen and time.time() - self._imagen["hora"] < 180:
+                nuevo = "imagen"                 # creando una imagen (también si se pidió por voz)
             elif self._orden.get("estado") in ("escuchando", "pensando", "trabajando"):
                 nuevo = "orden"
             elif self._dictado.get("estado") in ("escuchando", "escribiendo"):
@@ -723,7 +732,11 @@ def main_isla():
             if que == "mostrar-descarga" and self._descarga.get("ruta"):
                 subprocess.Popen(["dolphin", "--select", self._descarga["ruta"]], **nulo)
                 return
-            if que == "quitar-progreso":
+            if que == "cancelar-imagen":
+                self._imagen = {}
+                self.cambio.emit()
+                subprocess.Popen(["aurora-imagen", "cancelar"], **nulo)
+            elif que == "quitar-progreso":
                 self._progreso = {}
                 self.cambio.emit()
             elif que == "terminar-modo":
@@ -839,6 +852,8 @@ def main_isla():
                                       "desde": self._progreso.get("desde") or time.time(), "origen": "orden"}
                     self.cambio.emit()
                     self._decidir()
+            elif tipo == "imagen":
+                self._mensaje_imagen(m)
             elif tipo == "foco" and activo("FOCO"):
                 if m.get("estado") == "marcha":
                     # «nombre» y «color»: los modos examen y concentración (aurora-modo) usan esta misma cuenta atrás
@@ -963,6 +978,38 @@ def main_isla():
                 else:
                     self.ia_pensando = False
                     self._decidir()
+
+        def _mensaje_imagen(self, m):
+            """Generador de imágenes (imagenes/generador.py): progreso con vista previa y aviso final."""
+            if m.get("estado") == "marcha":
+                self._imagen = {k: m.get(k) for k in ("texto", "frase", "detalle", "porcentaje", "vista", "formato", "grande")}
+                self._imagen["hora"] = time.time()
+                self.cambio.emit()
+                self._decidir()
+                return
+            self._imagen = {}
+            rutas = [r for r in m.get("rutas") or [] if os.path.isfile(r)]
+            if m.get("estado") != "lista" or not rutas:
+                self.cambio.emit()
+                self._decidir()
+                return
+            nulo = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+            ultima = rutas[-1]
+
+            def ver():
+                subprocess.Popen(["aurora-imagenes", ultima], **nulo)
+
+            def fondo():
+                subprocess.Popen(["aurora-fondo", "imagen", ultima], **nulo)
+
+            def carpeta():
+                subprocess.Popen(["dolphin", "--select", ultima], **nulo)
+            seg = float(m.get("segundos") or 0)
+            tardo = f"{int(seg // 60)} min {int(seg % 60)} s" if seg >= 60 else f"{seg:.0f} s"
+            self.avisar("Imagen lista" if len(rutas) == 1 else f"{len(rutas)} imágenes listas",
+                        "Guardada en Imágenes › Creadas", "imagen", segundos=9, cuando=tardo,
+                        imagen=Path(ultima).as_uri(), al_tocar=ver,
+                        botones=[("Ver", ver), ("Poner de fondo", fondo), ("Carpeta", carpeta)])
 
         # --- música (MPRIS a través de playerctl)
         def linea_musica(self, linea):
@@ -1188,7 +1235,10 @@ def main_isla():
     def conexion():
         c = servidor.nextPendingConnection()
         c.waitForReadyRead(300)
-        for linea in bytes(c.readAll()).decode(errors="replace").splitlines():
+        datos = bytes(c.readAll())
+        while datos[:1] == b"{" and not datos.endswith(b"\n") and c.waitForReadyRead(100):
+            datos += bytes(c.readAll())           # mensajes largos (las vistas previas de imágenes) llegan a trozos
+        for linea in datos.decode(errors="replace").splitlines():
             if linea.strip() == "salir":
                 app.quit()
             if linea.startswith("captura-prueba ") and os.environ.get("AURORA_ISLA_PRUEBAS") == "1":

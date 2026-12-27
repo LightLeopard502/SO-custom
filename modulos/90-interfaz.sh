@@ -389,6 +389,8 @@ modulo_interfaz() {
     # «Oye Auraxia»: el detector de su nombre (modelos pequeños, sin internet) y el «tin»
     _aurora_copiar_dir "$AURORA_SRC/oyente" "$AURORA_DST/oyente"
     _aurora_copiar_dir "$AURORA_SRC/captura" "$AURORA_DST/captura"
+    # generador de imágenes en local (aurora-imagen; el motor ComfyUI lo instala el módulo «ia»)
+    _aurora_copiar_dir "$AURORA_SRC/imagenes" "$AURORA_DST/imagenes"
     # traductor (Super+T) y subtítulos en directo (Super+Mayús+T); los modelos los baja _aurora_traductor
     _aurora_copiar_dir "$AURORA_SRC/traductor" "$AURORA_DST/traductor"
     # modos examen, cine y concentración (aurora-modo): el telón del cine y el fondo de la concentración
@@ -750,6 +752,7 @@ FIN
         "files|org.kde.dolphin.desktop"
         "apps|aurora-apps.desktop"
         "auraxia|auraxia.desktop"
+        "imagenes|aurora-imagenes.desktop"
         "claude|claude-desktop.desktop claude.desktop *claude*.desktop *Claude*.desktop"
         "web|google-chrome.desktop firefox_firefox.desktop firefox.desktop org.mozilla.firefox.desktop"
         "whatsapp|aurora-whatsapp.desktop"
@@ -984,7 +987,7 @@ _aurora_voz_y_teclado() {
             ejecutar sudo "$AURORA_DST/venv/bin/pip" install --quiet "piper-tts>=1.3" \
                 || aviso "Sin voz para contestar en voz alta (lo demás funciona igual)."
         fi
-        local voz=/usr/local/share/aurora/voz base=https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/sharvard/medium
+        local voz=/usr/local/share/aurora/voz base=https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/es/es_ES/sharvard/medium
         if [[ ! -f "$voz/es_ES-sharvard-medium.onnx" ]]; then
             ejecutar sudo install -d -m 0755 "$voz"
             sudo curl -fsSL -o "$voz/es_ES-sharvard-medium.onnx" "$base/es_ES-sharvard-medium.onnx" \
