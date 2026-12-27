@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Motor de imágenes de Aurora: crea imágenes en tu PC con ComfyUI y el modelo Z-Image Turbo.
+"""Motor de imágenes y vídeos de Aurora: los crea en tu PC con ComfyUI (Z-Image Turbo y Wan 2.2).
 
 Lo usan la app «Imágenes», Auraxia (herramienta crear_imagen) y la orden aurora-imagen:
 
   aurora-imagen crear "una cafetería en Valencia al atardecer" [--formato cuadrada|horizontal|vertical|fondo]
                 [--estilo libre|foto|ilustracion|3d|anime|logo|acuarela] [--n 1-4] [--isla] [--json]
+  aurora-imagen video "el agua se mueve" [--desde IMAGEN] [--segundos 3|5] [--calidad rapida|alta] [--isla] [--json]
   aurora-imagen mejorar "texto"     Auraxia detalla tu descripción para que salga mejor
   aurora-imagen estado              ¿está instalado?, ¿encendido?, ¿dónde se guardan?
   aurora-imagen liberar             suelta la memoria de la gráfica (para jugar o para Auraxia)
@@ -54,6 +55,11 @@ REPOSO_MIN = 10
 MODELO = "z_image_turbo_int8_convrot.safetensors"
 CODIFICADOR = "qwen_3_4b_fp8_mixed.safetensors"
 VAE = "ae.safetensors"
+# vídeos: Wan 2.2 de 5B (licencia Apache 2.0, también vale para trabajos de la empresa). Hay versiones
+# «turbo» mucho más rápidas, pero su licencia prohíbe el uso comercial
+MODELO_VIDEO = "Wan2_2-TI2V-5B_fp8_e4m3fn_scaled_KJ.safetensors"
+CODIFICADOR_VIDEO = "umt5_xxl_fp8_e4m3fn_scaled.safetensors"
+VAE_VIDEO = "wan2.2_vae.safetensors"
 
 FORMATOS = {
     "cuadrada": (1024, 1024),
@@ -74,26 +80,75 @@ ESTILOS = {
 }
 NOMBRES_ESTILO = {"ilustración": "ilustracion", "dibujo": "ilustracion", "realista": "foto", "fotografia": "foto",
                   "fotografía": "foto", "acuarela": "acuarela", "3D": "3d"}
+# medidas de vídeo por calidad (múltiplos de 32, como pide el modelo)
+MEDIDAS_VIDEO = {
+    "rapida": {"cuadrada": (704, 704), "horizontal": (960, 544), "vertical": (544, 960)},
+    "alta": {"cuadrada": (960, 960), "horizontal": (1280, 704), "vertical": (704, 1280)},
+}
+FPS = 24
+PASOS_VIDEO = 20
+# lo que NO debe salir en el vídeo (la lista de la plantilla oficial, en inglés)
+NEGATIVO_VIDEO = ("static, still picture, overexposed, blurred details, subtitles, text, watermark, worst quality, low quality, "
+                  "jpeg artifacts, ugly, deformed, disfigured, extra fingers, poorly drawn hands, poorly drawn face, "
+                  "malformed limbs, fused fingers, messy background, three legs, walking backwards")
 PASOS = 8
-NODO_MUESTREO = "8"       # el KSampler de flujo(): el que cuenta los pasos
+NODO_MUESTREO = "8"       # el KSampler de flujo() y flujo_video(): el que cuenta los pasos
+NODO_DECODIFICAR = "9"    # lo que va después de los pasos (en vídeo tarda un rato)
 
 
 # ---------------------------------------------------------------- utilidades
-def carpeta_salida():
+def _carpeta(xdg, nombre, dentro):
     try:
-        base = subprocess.run(["xdg-user-dir", "PICTURES"], capture_output=True, text=True, timeout=3).stdout.strip()
+        base = subprocess.run(["xdg-user-dir", xdg], capture_output=True, text=True, timeout=3).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         base = ""
-    d = Path(base or Path.home() / "Imágenes") / "Creadas"
+    # sin configurar, xdg-user-dir contesta la carpeta personal a secas
+    if not base or Path(base) == Path.home():
+        base = Path.home() / nombre
+    d = Path(base) / dentro
     d.mkdir(parents=True, exist_ok=True)
     return d
 
 
-def instalado():
+def carpeta_salida():
+    return _carpeta("PICTURES", "Imágenes", "Creadas")
+
+
+def carpeta_videos():
+    return _carpeta("VIDEOS", "Vídeos", "Creados")
+
+
+def es_video(ruta):
+    return str(ruta).lower().endswith(".mp4")
+
+
+def miniatura(ruta):
+    """La imagen que representa a un archivo: ella misma o, si es un vídeo, su primer fotograma."""
+    if not es_video(ruta):
+        return str(ruta)
+    ruta = Path(ruta)
+    mini = ruta.parent / ".miniaturas" / (ruta.stem + ".png")
+    return str(mini) if mini.exists() else ""
+
+
+def _estan(difusion, codificador, vae):
     m = DIR_COMFY / "models"
-    archivos = (m / "diffusion_models" / MODELO, m / "text_encoders" / CODIFICADOR, m / "vae" / VAE)
+    archivos = (m / "diffusion_models" / difusion, m / "text_encoders" / codificador, m / "vae" / vae)
     # «.parcial» = la descarga se cortó a medias (la termina el instalador)
     return (DIR_COMFY / "main.py").exists() and all(a.exists() and not Path(f"{a}.parcial").exists() for a in archivos)
+
+
+def instalado():
+    return _estan(MODELO, CODIFICADOR, VAE)
+
+
+def instalado_video():
+    return _estan(MODELO_VIDEO, CODIFICADOR_VIDEO, VAE_VIDEO)
+
+
+def tiempo_corto(seg):
+    seg = round(seg)
+    return f"{seg} s" if seg < 60 else f"{seg // 60} min {seg % 60} s" if seg < 600 else f"{round(seg / 60)} min"
 
 
 def pantalla():
@@ -127,17 +182,17 @@ def isla(mensaje):
         return False
 
 
-def contar_en_isla(pedido, formato="cuadrada", grande=False):
+def contar_en_isla(pedido, formato="cuadrada", grande=False, que="imagen"):
     """Devuelve la función «avisar» que enseña en la isla el progreso con su vista previa."""
     e = {"tipo": "imagen", "estado": "marcha", "frase": " ".join(pedido.split())[:120], "formato": formato,
-         "grande": grande, "porcentaje": 0, "texto": "Creando imagen", "detalle": "", "vista": ""}
+         "grande": grande, "porcentaje": 0, "texto": f"Creando {que}", "detalle": "", "vista": "", "que": que}
     marca = {"t": 0.0, "paso": 0}
 
     def avisar(ev):
         if ev["tipo"] == "estado":
             e["detalle"] = ev["texto"]
         elif ev["tipo"] == "progreso":
-            e["texto"] = "Creando imagen" if ev["de"] == 1 else f"Creando imagen {ev['imagen']} de {ev['de']}"
+            e["texto"] = f"Creando {que}" if ev["de"] == 1 else f"Creando imagen {ev['imagen']} de {ev['de']}"
             e["porcentaje"] = ev["porcentaje"]
             hechos = (ev["imagen"] - 1) * ev["pasos"] + ev["paso"]
             e["detalle"] = f"Paso {ev['paso']} de {ev['pasos']}" if ev["paso"] else "Preparando…"
@@ -146,7 +201,7 @@ def contar_en_isla(pedido, formato="cuadrada", grande=False):
             if marca["t"] and hechos > marca["paso"] and ev["paso"] > 1:
                 por_paso = (time.time() - marca["t"]) / (hechos - marca["paso"])
                 quedan = round(por_paso * (ev["de"] * ev["pasos"] - hechos))
-                e["detalle"] += f" · quedan {quedan} s" if quedan > 0 else ""
+                e["detalle"] += f" · quedan {tiempo_corto(quedan)}" if quedan > 0 else ""
             marca["t"], marca["paso"] = time.time(), hechos
         elif ev["tipo"] == "vista":
             e["vista"] = "data:image/jpeg;base64," + base64.b64encode(ev["jpeg"]).decode()
@@ -157,7 +212,8 @@ def contar_en_isla(pedido, formato="cuadrada", grande=False):
 
 
 def isla_lista(rutas, segundos):
-    isla({"tipo": "imagen", "estado": "lista", "rutas": rutas, "segundos": segundos} if rutas
+    isla({"tipo": "imagen", "estado": "lista", "rutas": rutas, "segundos": segundos, "miniatura": miniatura(rutas[-1]),
+          "que": "vídeo" if es_video(rutas[-1]) else "imagen"} if rutas
          else {"tipo": "imagen", "estado": "fin"})
 
 
@@ -277,22 +333,42 @@ def preguntar_ia(texto, tokens=200, timeout=120):
     return re.sub(r"<think>.*?</think>", "", (r or {}).get("response", ""), flags=re.S).strip()
 
 
+def _ingles_video(texto):
+    """La descripción de lo que se mueve, en inglés (el modelo la entiende mejor). Si no se puede, tal cual."""
+    try:
+        r = preguntar_ia("Translate this video description to English. Keep every detail, add nothing. Answer only with "
+                         f"the translation.\n\n{texto}", tokens=200)
+        return r.split("\n")[0].strip() or texto
+    except (OSError, urllib.error.URLError, ValueError):
+        return texto
+
+
+def mejorar_video(texto, escena=""):
+    """Detalla el movimiento de un vídeo. Devuelve (español, inglés), como mejorar()."""
+    return _dos_idiomas(
+        "Improve this request for a short video clip of a few seconds: describe one simple, natural motion of the subject, "
+        "what moves in the background and one slow camera movement (max 50 words). Keep every detail the user gave. Do not "
+        "add people who were not requested.\n" + (f"The first frame shows: {escena}\n" if escena else ""), texto)
+
+
+def _dos_idiomas(orden, texto):
+    r = preguntar_ia(orden + "Answer with exactly two lines and nothing else:\nES: <the description in Spanish>\n"
+                     f"EN: <the same description in English>\nRequest: {texto}", tokens=320)
+    es, en = re.search(r"ES:\s*(.+)", r), re.search(r"EN:\s*(.+)", r)
+    if not es or not en:
+        raise RuntimeError("Auraxia no ha podido mejorar la descripción. Prueba otra vez.")
+    return es.group(1).strip(), en.group(1).strip()
+
+
 def mejorar(texto, estilo="libre"):
     """«un logo para mi panadería» → (descripción detallada en español, la misma en inglés).
     La española es la que ves; la inglesa, la que mejor entiende el generador."""
     pista = ESTILOS.get(estilo, "")
-    orden = ("Improve this image request with concrete visual detail: subject, setting, composition, lighting, colors "
-             "and mood (max 60 words). Keep every detail the user gave and any text that must appear in the image "
-             "exactly as written, in quotes. Do not add people who were not requested.\n"
-             "Answer with exactly two lines and nothing else:\nES: <the description in Spanish>\n"
-             "EN: <the same description in English>\n"
-             + (f"Style: {pista}\n" if pista else "") + f"Request: {texto}")
-    r = preguntar_ia(orden, tokens=320)
-    es = re.search(r"ES:\s*(.+)", r)
-    en = re.search(r"EN:\s*(.+)", r)
-    if not es or not en:
-        raise RuntimeError("Auraxia no ha podido mejorar la descripción. Prueba otra vez.")
-    return es.group(1).strip(), en.group(1).strip()
+    return _dos_idiomas(
+        "Improve this image request with concrete visual detail: subject, setting, composition, lighting, colors "
+        "and mood (max 60 words). Keep every detail the user gave and any text that must appear in the image "
+        "exactly as written, in quotes. Do not add people who were not requested.\n"
+        + (f"Style: {pista}\n" if pista else ""), texto)
 
 
 # ---------------------------------------------------------------- flujo de ComfyUI
@@ -312,6 +388,33 @@ def flujo(descripcion, ancho, alto, semilla, prefijo="aurora"):
             "scheduler": "simple", "denoise": 1.0}},
         "9": {"class_type": "VAEDecode", "inputs": {"samples": ["8", 0], "vae": ["3", 0]}},
         "10": {"class_type": "SaveImage", "inputs": {"images": ["9", 0], "filename_prefix": prefijo}},
+    }
+
+
+def flujo_video(descripcion, imagen, ancho, alto, cuadros, semilla):
+    """El mismo flujo que la plantilla oficial «Wan 2.2 5B» de ComfyUI, partiendo de una imagen.
+    imagen: nombre del archivo dentro de la carpeta input de ComfyUI."""
+    return {
+        "1": {"class_type": "UNETLoader", "inputs": {"unet_name": MODELO_VIDEO, "weight_dtype": "default"}},
+        "2": {"class_type": "CLIPLoader", "inputs": {"clip_name": CODIFICADOR_VIDEO, "type": "wan", "device": "default"}},
+        "3": {"class_type": "VAELoader", "inputs": {"vae_name": VAE_VIDEO}},
+        "4": {"class_type": "ModelSamplingSD3", "inputs": {"model": ["1", 0], "shift": 8.0}},
+        "5": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["2", 0], "text": descripcion}},
+        "6": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["2", 0], "text": NEGATIVO_VIDEO}},
+        "11": {"class_type": "LoadImage", "inputs": {"image": imagen}},
+        "7": {"class_type": "Wan22ImageToVideoLatent", "inputs": {
+            "vae": ["3", 0], "width": ancho, "height": alto, "length": cuadros, "batch_size": 1, "start_image": ["11", 0]}},
+        "8": {"class_type": "KSampler", "inputs": {
+            "model": ["4", 0], "positive": ["5", 0], "negative": ["6", 0], "latent_image": ["7", 0],
+            "seed": semilla, "steps": PASOS_VIDEO, "cfg": 5.0, "sampler_name": "uni_pc",
+            "scheduler": "simple", "denoise": 1.0}},
+        "9": {"class_type": "VAEDecode", "inputs": {"samples": ["8", 0], "vae": ["3", 0]}},
+        "10": {"class_type": "CreateVideo", "inputs": {"images": ["9", 0], "fps": float(FPS)}},
+        "12": {"class_type": "SaveVideo", "inputs": {"video": ["10", 0], "filename_prefix": "aurora-video",
+                                                     "format": "auto", "codec": "auto"}},
+        # el primer fotograma, para la miniatura
+        "13": {"class_type": "ImageFromBatch", "inputs": {"image": ["9", 0], "batch_index": 0, "length": 1}},
+        "14": {"class_type": "SaveImage", "inputs": {"images": ["13", 0], "filename_prefix": "aurora-mini"}},
     }
 
 
@@ -384,11 +487,11 @@ class _WS:
             pass
 
 
-def _nombre(descripcion, i):
+def _nombre(descripcion, i, extension="png"):
     limpio = unicodedata.normalize("NFKD", descripcion.lower())
     limpio = "".join(c for c in limpio if not unicodedata.combining(c))
     trozo = re.sub(r"[^a-z0-9]+", "-", limpio)[:40].strip("-") or "imagen"
-    return f"{time.strftime('%Y%m%d-%H%M%S')}-{trozo}{'-' + str(i + 1) if i else ''}.png"
+    return f"{time.strftime('%Y%m%d-%H%M%S')}-{trozo}{'-' + str(i + 1) if i else ''}.{extension}"
 
 
 def _recortar_fondo(ruta):
@@ -439,15 +542,9 @@ def crear(texto, formato="cuadrada", estilo="foto", n=1, avisar=None, ingles="",
     final = f"{descripcion.rstrip('.')}. {extra}" if extra else descripcion
     ancho, alto = medidas(formato)
     semilla_base = ficha(parecida_a).get("semilla") if parecida_a else None
-    empezado = time.time()
-
-    def parado():
-        try:
-            return (parar is not None and parar.is_set()) or PARAR.stat().st_mtime > empezado
-        except OSError:
-            return False
-
+    parado = _parado(parar)
     encender(avisar)
+    _cambiar_a("imagen")
     soltar_ollama()
     cliente = uuid.uuid4().hex
     ws = _WS(COMFY_HOST, COMFY_PUERTO, f"/ws?clientId={cliente}")
@@ -485,6 +582,130 @@ def crear(texto, formato="cuadrada", estilo="foto", n=1, avisar=None, ingles="",
     return {"rutas": rutas, "descripcion": final, "segundos": round(time.time() - t0, 1)}
 
 
+def _parado(parar):
+    """Función que dice si se ha pedido cancelar (con «parar» o con aurora-imagen cancelar) desde ahora."""
+    empezado = time.time()
+
+    def parado():
+        try:
+            return (parar is not None and parar.is_set()) or PARAR.stat().st_mtime > empezado
+        except OSError:
+            return False
+    return parado
+
+
+def _cambiar_a(que):
+    """Los modelos de imagen y de vídeo no caben juntos en 16 GB de RAM: al cambiar, se suelta el otro."""
+    marca = CACHE / "imagenes-modelo"
+    try:
+        antes = marca.read_text().strip()
+    except OSError:
+        antes = ""
+    if antes not in ("", que) and liberar():
+        time.sleep(1.5)            # lo hace en segundo plano: que le dé tiempo antes del siguiente trabajo
+    CACHE.mkdir(parents=True, exist_ok=True)
+    marca.write_text(que)
+
+
+def formato_de(ruta):
+    from PIL import Image, ImageOps
+    with Image.open(ruta) as im:
+        w, h = ImageOps.exif_transpose(im).size
+    return "horizontal" if w / h > 1.2 else "vertical" if w / h < 0.84 else "cuadrada"
+
+
+def crear_video(texto, desde="", segundos=3, calidad="rapida", formato="horizontal", avisar=None, ingles="",
+                soltar_al_acabar=False, parar=None):
+    """Crea un vídeo corto (sin sonido) que empieza en la imagen «desde». Sin ella, primero crea la imagen.
+       avisar(evento) recibe lo mismo que en crear(). Devuelve {"rutas": [mp4], "desde", "segundos"}."""
+    avisar = avisar or (lambda e: None)
+    calidad = calidad if calidad in MEDIDAS_VIDEO else "rapida"
+    try:
+        segundos = 5 if float(segundos) > 4 else 3
+    except (TypeError, ValueError):
+        segundos = 3
+    texto = (texto or "").strip()
+    if not texto:
+        raise ValueError("Escribe primero qué pasa en el vídeo.")
+    if desde and (es_video(desde) or not Path(desde).is_file()):
+        raise RuntimeError("No encuentro la imagen de la que parte el vídeo.")
+    if not instalado_video():
+        raise RuntimeError("Falta instalar los vídeos. En una terminal:\ncd ~/SO-custom && ./instalar.sh --solo ia")
+    # se revisa lo que se pide junto con lo que ya se ve en la imagen de partida
+    f = ficha(desde) if desde else {}
+    escena = f.get("ingles") or f.get("pedido") or ""
+    motivo = filtro.comprobar_video("\n".join(x for x in (texto, ingles, f.get("pedido"), f.get("ingles")) if x),
+                                    imagen_ajena=bool(desde) and not f,
+                                    ia=lambda t: preguntar_ia(t, tokens=6, timeout=120))
+    if motivo:
+        raise ValueError(motivo)
+    parado = _parado(parar)
+    t0 = time.time()
+    ingles = ingles or _ingles_video(texto)
+    if not desde:
+        avisar({"tipo": "estado", "texto": "Creando la primera imagen…"})
+        vista = lambda e: avisar(e) if e["tipo"] in ("vista", "estado") else None      # noqa: E731
+        r = crear(texto, formato if formato in ("cuadrada", "horizontal", "vertical") else "horizontal", "foto", 1,
+                  vista, ingles, parar=parar)
+        if not r["rutas"] or parado():
+            return {"rutas": [], "desde": "", "segundos": round(time.time() - t0, 1)}
+        desde = r["rutas"][0]
+        escena = ingles
+    formato = formato_de(desde)
+    ancho, alto = MEDIDAS_VIDEO[calidad][formato]
+    descripcion = ". ".join(x.rstrip(". ") for x in (ingles, escena if escena != ingles else "", filtro.refuerzo(f"{texto} {escena}")) if x)
+    semilla = random.randrange(2 ** 48)
+
+    encender(avisar)
+    _cambiar_a("video")
+    soltar_ollama()
+    entrada = DIR_COMFY / "input" / f"aurora-{uuid.uuid4().hex}.png"
+    entrada.parent.mkdir(parents=True, exist_ok=True)
+    cliente = uuid.uuid4().hex
+    rutas, ws = [], None
+    salida = carpeta_videos()
+    try:
+        _copiar_como_png(desde, entrada)
+        ws = _WS(COMFY_HOST, COMFY_PUERTO, f"/ws?clientId={cliente}")
+        avisar({"tipo": "progreso", "imagen": 1, "de": 1, "paso": 0, "pasos": PASOS_VIDEO, "porcentaje": 0})
+        try:
+            pid = _encolar(flujo_video(descripcion, entrada.name, ancho, alto, segundos * FPS + 1, semilla), cliente)
+            _esperar(ws, pid, 0, 1, avisar, parado, "Montando el vídeo…")
+        except Cancelada:
+            return {"rutas": [], "desde": desde, "segundos": round(time.time() - t0, 1)}
+        partes = {ext: datos for ext, datos in _resultado(pid, con_extension=True)}
+        if "mp4" not in partes:
+            raise RuntimeError("El generador ha terminado, pero no ha guardado el vídeo.")
+        ruta = salida / _nombre(texto, 0, "mp4")
+        if "png" in partes:                 # antes que el vídeo: la app lo enseña en cuanto aparece
+            mini = salida / ".miniaturas" / (ruta.stem + ".png")
+            mini.parent.mkdir(exist_ok=True)
+            mini.write_bytes(partes["png"])
+        a_medias = ruta.with_name("." + ruta.name)
+        a_medias.write_bytes(partes["mp4"])
+        tardo = round(time.time() - t0, 1)
+        _guardar_ficha(ruta, texto, descripcion, formato, "foto", semilla, tardo, ingles,
+                       desde=str(desde), duracion=segundos, calidad=calidad, medidas=f"{ancho} × {alto}")
+        a_medias.replace(ruta)
+        rutas.append(str(ruta))
+        avisar({"tipo": "lista", "ruta": str(ruta), "imagen": 1, "de": 1})
+    finally:
+        if ws:
+            ws.cerrar()
+        entrada.unlink(missing_ok=True)
+        marcar_uso()
+        if soltar_al_acabar:
+            liberar()
+    return {"rutas": rutas, "desde": desde, "segundos": round(time.time() - t0, 1)}
+
+
+def _copiar_como_png(origen, destino):
+    """La imagen de partida, derecha (las fotos del móvil llevan el giro aparte) y sin datos como el lugar."""
+    from PIL import Image, ImageOps
+    with Image.open(origen) as im:
+        ImageOps.exif_transpose(im).convert("RGB").save(destino)
+
+
 def _encolar(trabajo, cliente):
     try:
         r = _http("POST", COMFY + "/prompt", {"prompt": trabajo, "client_id": cliente}, timeout=60) or {}
@@ -495,7 +716,7 @@ def _encolar(trabajo, cliente):
     return r["prompt_id"]
 
 
-def _esperar(ws, pid, i, n, avisar, parado):
+def _esperar(ws, pid, i, n, avisar, parado, al_final=""):
     """Sigue un trabajo hasta que acaba, contando el progreso."""
     while True:
         if parado():
@@ -524,35 +745,38 @@ def _esperar(ws, pid, i, n, avisar, parado):
                     "porcentaje": round(100 * (i + paso / pasos) / n)})
             marcar_uso()
         elif t == "execution_error":
-            raise RuntimeError(_error_claro(str(d.get("exception_message", ""))))
+            raise RuntimeError(_error_claro(str(d.get("exception_message", "")), video=bool(al_final)))
         elif t == "execution_interrupted":
             raise Cancelada
+        elif t == "executing" and al_final and str(d.get("node")) == NODO_DECODIFICAR:
+            avisar({"tipo": "estado", "texto": al_final})
         elif t == "executing" and d.get("node") is None and d.get("prompt_id") == pid:
             return          # llega cuando el resultado ya está guardado en el historial
 
 
-def _error_claro(texto):
+def _error_claro(texto, video=False):
     if "out of memory" in texto.lower() or "allocat" in texto.lower():
         return ("La gráfica se ha quedado sin memoria. Cierra juegos o programas que la usen, "
-                "o prueba con el formato «Cuadrada».")
+                + ("o prueba con 3 segundos y calidad rápida." if video else "o prueba con el formato «Cuadrada»."))
     return "El generador ha fallado: " + texto[:200]
 
 
-def _resultado(pid):
+def _resultado(pid, con_extension=False):
     hist = (_http("GET", COMFY + f"/history/{pid}", timeout=10) or {}).get(pid, {})
     for nodo in hist.get("outputs", {}).values():
         for im in nodo.get("images", []):
             q = urllib.parse.urlencode({"filename": im["filename"], "subfolder": im.get("subfolder", ""),
                                         "type": im.get("type", "output")})
-            with urllib.request.urlopen(COMFY + "/view?" + q, timeout=30) as resp:
-                yield resp.read()
+            with urllib.request.urlopen(COMFY + "/view?" + q, timeout=60) as resp:
+                datos = resp.read()
+            yield (Path(im["filename"]).suffix.lstrip(".").lower(), datos) if con_extension else datos
             (SALIDA_COMFY / im.get("subfolder", "") / im["filename"]).unlink(missing_ok=True)   # ya está en Creadas
 
 
 _CERROJO = threading.Lock()
 
 
-def _guardar_ficha(ruta, pedido, descripcion, formato, estilo, semilla, segundos, ingles=""):
+def _guardar_ficha(ruta, pedido, descripcion, formato, estilo, semilla, segundos, ingles="", **mas):
     """Junto a cada imagen, lo que se pidió (para «otra versión» y para la app)."""
     fichas = ruta.parent / ".fichas.json"
     with _CERROJO:
@@ -563,7 +787,7 @@ def _guardar_ficha(ruta, pedido, descripcion, formato, estilo, semilla, segundos
         datos = {k: v for k, v in datos.items() if (ruta.parent / k).exists()}      # las borradas se olvidan
         datos[ruta.name] = {"pedido": pedido, "ingles": ingles, "descripcion": descripcion, "formato": formato,
                             "estilo": estilo, "semilla": semilla, "segundos": segundos,
-                            "fecha": time.strftime("%Y-%m-%d %H:%M")}
+                            "fecha": time.strftime("%Y-%m-%d %H:%M"), **mas}
         try:
             provisional = fichas.with_suffix(".tmp")
             provisional.write_text(json.dumps(datos, ensure_ascii=False, indent=1))
@@ -580,10 +804,16 @@ def ficha(ruta):
         return {}
 
 
-def recientes(maximo=30):
-    d = carpeta_salida()
-    fotos = sorted((p for p in d.glob("*.png") if not p.name.startswith(".")), key=lambda p: p.stat().st_mtime, reverse=True)
-    return [str(p) for p in fotos[:maximo]]
+def recientes(maximo=30, videos=False):
+    todas = list(carpeta_salida().glob("*.png")) + (list(carpeta_videos().glob("*.mp4")) if videos else [])
+    con_fecha = []
+    for p in todas:
+        try:
+            if not p.name.startswith("."):
+                con_fecha.append((p.stat().st_mtime, str(p)))
+        except OSError:                      # se ha borrado justo ahora
+            pass
+    return [p for _, p in sorted(con_fecha, reverse=True)[:maximo]]
 
 
 # ---------------------------------------------------------------- orden aurora-imagen
@@ -600,6 +830,14 @@ def principal(argv):
     c.add_argument("--isla", action="store_true", help="enseña el progreso en la isla")
     c.add_argument("--soltar", action="store_true", help="suelta la gráfica al acabar")
     c.add_argument("--json", action="store_true")
+    vi = sub.add_parser("video", help="crea un vídeo corto a partir de una imagen o de una idea")
+    vi.add_argument("texto")
+    vi.add_argument("--desde", default="", help="imagen en la que empieza (si no, la crea)")
+    vi.add_argument("--segundos", type=int, default=3, choices=[3, 5])
+    vi.add_argument("--calidad", default="rapida", choices=list(MEDIDAS_VIDEO))
+    vi.add_argument("--formato", default="horizontal", choices=["cuadrada", "horizontal", "vertical"])
+    for o in ("--isla", "--soltar", "--json"):
+        vi.add_argument(o, action="store_true")
     m = sub.add_parser("mejorar")
     m.add_argument("texto")
     m.add_argument("--estilo", default="foto", choices=list(ESTILOS))
@@ -607,8 +845,10 @@ def principal(argv):
         sub.add_parser(o)
     a = p.parse_args(argv)
 
-    if a.orden == "crear":
-        en_isla = contar_en_isla(a.texto, a.formato, grande=True) if a.isla else (lambda e: None)
+    if a.orden in ("crear", "video"):
+        video = a.orden == "video"
+        en_isla = (contar_en_isla(a.texto, a.formato, grande=True, que="vídeo" if video else "imagen") if a.isla
+                   else (lambda e: None))
 
         def avisar(e):
             en_isla(e)
@@ -620,8 +860,11 @@ def principal(argv):
                 print(e["texto"])
         rutas, seg, codigo = [], 0, 0
         try:
-            texto, ingles = mejorar(a.texto, a.estilo) if a.mejorar else (a.texto, "")
-            r = crear(texto, a.formato, a.estilo, a.n, avisar, ingles, soltar_al_acabar=a.soltar)
+            if video:
+                r = crear_video(a.texto, a.desde, a.segundos, a.calidad, a.formato, avisar, soltar_al_acabar=a.soltar)
+            else:
+                texto, ingles = mejorar(a.texto, a.estilo) if a.mejorar else (a.texto, "")
+                r = crear(texto, a.formato, a.estilo, a.n, avisar, ingles, soltar_al_acabar=a.soltar)
             rutas, seg = r["rutas"], r["segundos"]
         except Exception as e:
             bloqueada = isinstance(e, ValueError)
@@ -633,7 +876,7 @@ def principal(argv):
         elif codigo:
             print("\n" + r["error"])
         elif rutas:
-            print(f"\r  Lista en {seg} s:")
+            print(f"\r  Hecho en {tiempo_corto(seg)}:")
             print("\n".join("  " + x for x in rutas))
         else:
             print("\nCancelada")
@@ -642,8 +885,9 @@ def principal(argv):
         print(mejorar(a.texto, a.estilo)[0])
     elif a.orden == "estado":
         print(f"Instalado: {'sí' if instalado() else 'no'} ({DIR_COMFY})")
+        print(f"Vídeos: {'sí' if instalado_video() else 'no'}")
         print(f"Encendido: {'sí' if encendido() else 'no'}")
-        print(f"Se guardan en: {carpeta_salida()}")
+        print(f"Se guardan en: {carpeta_salida()} y {carpeta_videos()}")
     elif a.orden == "liberar":
         print("Gráfica liberada" if liberar() else "El generador está apagado")
     elif a.orden == "cancelar":

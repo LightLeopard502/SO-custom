@@ -369,7 +369,7 @@ modulo_interfaz() {
                  pipewire-bin upower wl-clipboard python3-icalendar python3-dateutil python3-jeepney \
                  python3-pil python3-numpy dbus-bin qml6-module-qtcore qml6-module-qtquick-effects \
                  ydotool tesseract-ocr tesseract-ocr-spa tesseract-ocr-eng \
-                 python3-pyqt6.qtsvg qml6-module-qtquick-controls qml6-module-qtquick-dialogs \
+                 python3-pyqt6.qtsvg qml6-module-qtquick-controls qml6-module-qtquick-dialogs qml6-module-qtmultimedia \
                  qml6-module-qtquick-layouts qt6-style-kvantum qt6-l10n-tools \
                  poppler-utils xclip python3-docx python3-openpyxl
 

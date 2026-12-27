@@ -344,23 +344,45 @@ class Chat(QTextBrowser):
         p.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform)
         return pm, p, d
 
+    @staticmethod
+    def medida_video(ruta):
+        """Ancho y alto con que se enseña un vídeo en el chat, según su forma."""
+        import generador
+        forma = generador.ficha(ruta).get("formato", "horizontal")
+        return {"horizontal": (400, 224), "vertical": (168, 300)}.get(forma, (240, 240))
+
     def _mini(self, que, resto):
         numero, _, dato = resto.partition(":")
-        pm, p, d = self._lienzo(self.LADO, self.LADO)
+        ruta = QUrl.fromPercentEncoding(dato.encode())
+        w, h = self.medida_video(ruta) if que == "video" else (self.LADO, self.LADO)
+        pm, p, d = self._lienzo(w, h)
         forma = QPainterPath()
-        forma.addRoundedRect(0.0, 0.0, self.LADO, self.LADO, 12, 12)
+        forma.addRoundedRect(0.0, 0.0, w, h, 12, 12)
         p.setClipPath(forma)
-        p.fillRect(0, 0, self.LADO, self.LADO, QColor(255, 255, 255, 18) if self.oscuro else QColor(0, 0, 0, 14))
+        p.fillRect(0, 0, w, h, QColor(255, 255, 255, 18) if self.oscuro else QColor(0, 0, 0, 14))
         im = QPixmap()
         if que == "vista":
             im.loadFromData(self.vistas.get(numero, b""))
         elif que == "foto":
-            im.load(QUrl.fromPercentEncoding(dato.encode()))
+            im.load(ruta)
+        elif que == "video":
+            import generador
+            im.load(generador.miniatura(ruta))
         if not im.isNull():
-            tam = round(self.LADO * d)
-            im = im.scaled(tam, tam, Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.SmoothTransformation)
+            im = im.scaled(round(w * d), round(h * d), Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.SmoothTransformation)
             im.setDevicePixelRatio(d)
-            p.drawPixmap(QPointF((self.LADO - im.width() / d) / 2, (self.LADO - im.height() / d) / 2), im)
+            p.drawPixmap(QPointF((w - im.width() / d) / 2, (h - im.height() / d) / 2), im)
+        if que == "video":                       # botón de reproducir en el centro
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(16, 14, 30, 150))
+            p.drawEllipse(QPointF(w / 2, h / 2), 23, 23)
+            flecha = QPainterPath(QPointF(w / 2 - 5.5, h / 2 - 8.5))
+            flecha.lineTo(w / 2 + 9, h / 2)
+            flecha.lineTo(w / 2 - 5.5, h / 2 + 8.5)
+            flecha.closeSubpath()
+            p.setBrush(QColor("white"))
+            p.setPen(QPen(QColor("white"), 2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+            p.drawPath(flecha)
         if que == "foto" and numero != "0":
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(QColor(0, 0, 0, 125))
@@ -670,7 +692,7 @@ class Auraxia(QWidget):
         self.chat.setMarkdown(
             "### Hola, soy Auraxia 🦋\n\n"
             "Pregúntame lo que quieras: un comando de Linux, un error que no entiendes, "
-            "un correo para un cliente o una idea de automatización. También creo imágenes: "
+            "un correo para un cliente o una idea de automatización. También creo imágenes y vídeos cortos: "
             "*«hazme una foto de…»*, *«4 ideas de logo para…»*.\n\n"
             "- **Local**: funciona en tu PC, gratis y sin internet (Ollama).\n"
             "- **Nube**: más potente (Claude), necesita internet y tu clave.\n\n"
@@ -885,7 +907,12 @@ class Auraxia(QWidget):
             nota = ""
             if imgs and not imgs.get("contada") and imgs["rutas"]:
                 imgs["contada"] = True
-                nota = "\n\n[Imágenes enseñadas: " + "; ".join(f"{i + 1} = {x}" for i, x in enumerate(imgs["rutas"])) + "]"
+                if imgs["rutas"][0].endswith(".mp4"):
+                    import generador
+                    desde = generador.ficha(imgs["rutas"][0]).get("desde", "")
+                    nota = f"\n\n[Vídeo enseñado: {imgs['rutas'][0]}; empieza en la imagen {desde}]"
+                else:
+                    nota = "\n\n[Imágenes enseñadas: " + "; ".join(f"{i + 1} = {x}" for i, x in enumerate(imgs["rutas"])) + "]"
             self.historial.append({"role": "assistant", "content": e.get("texto", "") + nota})
         elif t == "fin":
             self.ocupado = False
@@ -937,8 +964,11 @@ class Auraxia(QWidget):
             subprocess.Popen(["aurora-imagenes", rutas[-1]], start_new_session=True)
         elif que == "carpeta":
             subprocess.Popen(["dolphin", "--select", rutas[-1]], start_new_session=True)
+        elif que == "animar":
+            self.entrada.setText("Anima esta imagen: ")
+            self.entrada.setFocus()
         elif que == "otra" and not self.ocupado:
-            self.entrada.setText("Hazme otra versión" if len(rutas) == 1 else "Hazme otra tanda distinta")
+            self.entrada.setText("Hazme otra versión del vídeo" if rutas[-1].endswith(".mp4") else "Hazme otra versión" if len(rutas) == 1 else "Hazme otra tanda distinta")
             self.enviar()
 
     def _imagenes(self):
@@ -954,8 +984,10 @@ class Auraxia(QWidget):
         celdas = []
         for i, ruta in enumerate(b["rutas"]):
             numero = i + 1 if b["de"] > 1 else 0
-            src = f"aurora-img:foto:{numero}:" + bytes(QUrl.toPercentEncoding(ruta)).decode()
-            celdas.append(f"<a href='auraxia:imagen:ver:{todas.index(ruta)}'><img src='{src}' width='{lado}' height='{lado}'></a>")
+            video = ruta.endswith(".mp4")
+            w, h = Chat.medida_video(ruta) if video else (lado, lado)
+            src = f"aurora-img:{'video' if video else 'foto'}:{numero}:" + bytes(QUrl.toPercentEncoding(ruta)).decode()
+            celdas.append(f"<a href='auraxia:imagen:ver:{todas.index(ruta)}'><img src='{src}' width='{w}' height='{h}'></a>")
         if b.get("viva"):
             faltan = max(0, b["de"] - len(b["rutas"]))
             for k in range(faltan):
@@ -967,8 +999,11 @@ class Auraxia(QWidget):
         if not b.get("viva"):
             i = self._imagenes().index(b)
             botones = [("Otra versión" if len(b["rutas"]) == 1 else "Otra tanda", "otra"), ("Abrir en Imágenes", "abrir")]
-            if len(b["rutas"]) == 1:
+            if len(b["rutas"]) == 1 and not b["rutas"][0].endswith(".mp4"):
                 botones.insert(0, ("Poner de fondo", "fondo"))
+                import generador
+                if generador.instalado_video():
+                    botones.insert(1, ("Animar", "animar"))
             botones.append(("Abrir carpeta", "carpeta"))
             html += "<p style='margin-left:26px; margin-top:6px; margin-bottom:8px'>" + "&nbsp;&nbsp;".join(
                 f"<a href='auraxia:imagen:{que}:{i}'><img src='aurora-img:boton:{bytes(QUrl.toPercentEncoding(t)).decode()}'></a>"
