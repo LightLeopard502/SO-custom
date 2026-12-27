@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Imágenes
+GenericName=Crear imágenes con IA
+Comment=Crea fotos, logos y fondos de pantalla en tu PC, sin internet
+Exec=aurora-imagenes
+Icon=aurora-imagenes
+Terminal=false
+Categories=Graphics;Photography;
+Keywords=imagen;imagenes;crear imagen;dibujar;dibujo;foto;logo;fondo;ia;generar;auraxia;comfyui;
+StartupNotify=true
+StartupWMClass=aurora-imagenes

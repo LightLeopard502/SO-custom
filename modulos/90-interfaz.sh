@@ -736,6 +736,7 @@ FIN
         "files|org.kde.dolphin.desktop"
         "apps|aurora-apps.desktop"
         "auraxia|auraxia.desktop"
+        "imagenes|aurora-imagenes.desktop"
         "claude|claude-desktop.desktop claude.desktop *claude*.desktop *Claude*.desktop"
         "web|google-chrome.desktop firefox_firefox.desktop firefox.desktop org.mozilla.firefox.desktop"
         "whatsapp|aurora-whatsapp.desktop"

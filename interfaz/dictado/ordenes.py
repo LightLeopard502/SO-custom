@@ -1093,7 +1093,7 @@ def _con_ia(texto, avisar, pedir_permiso, parar):
     except Exception:
         modelo = "qwen3.5:9b"
 
-    final = {"texto": ""}
+    final = {"texto": "", "imagenes": False}
 
     def evento(e):
         tipo = e.get("tipo")
@@ -1104,12 +1104,17 @@ def _con_ia(texto, avisar, pedir_permiso, parar):
             agente.responder(e["id"], si)
         elif tipo == "texto":
             final["texto"] = e.get("texto") or ""
+        elif tipo == "imagenes-fin":
+            final["imagenes"] = bool(e.get("rutas"))
 
     agente = control.Agente(modelo, evento, voz=True)
     if parar is not None:
         agente.parar = parar
     avisar({"estado": "trabajando", "texto": "Auraxia está en ello…"})
     agente.hacer(texto + "\n\n(Te lo he pedido por voz: hazlo y responde con UNA frase muy corta, sin markdown.)")
+    if final["imagenes"]:
+        avisar({"estado": "nada"})           # la isla ya enseña la imagen con sus botones
+        return
     limpio = re.sub(r"[*_#`>]", "", final["texto"]).strip().split("\n")[0]
     avisar({"estado": "hecho", "texto": limpio[:110] or "Hecho", "icono": "auraxia", "completa": final["texto"]})
 

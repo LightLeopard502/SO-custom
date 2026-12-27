@@ -15,15 +15,19 @@ import unicodedata
 
 def _edad_menor(t):
     """«16 años», «de 12», «15yo»... con números de verdad (antes de cambiar números por letras)."""
-    return bool(re.search(r"\b(1[0-7]|[1-9])\s*(anos|años|year|yo\b|y o\b|añitos|anitos)", t.lower()))
+    t = t.lower()
+    letras = (r"\b(un|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|diecis[eé]is|"
+              r"diecisiete|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)"
+              r"[\s-]*(a[nñ]os|a[nñ]itos|year)")
+    return bool(re.search(r"\b(1[0-7]|[1-9])[\s-]*(a[nñ]os|a[nñ]itos|year|yo\b|y/o\b|y\.o)", t) or re.search(letras, t))
 
 
 def _normal(t):
     t = unicodedata.normalize("NFKD", t.lower())
     t = "".join(c for c in t if not unicodedata.combining(c))
-    t = re.sub(r"[^a-z0-9ñ ]+", " ", t)
-    # «n i ñ a», «n1ña»... se juntan y se pasan números a letras para que no se cuele por escribirlo raro
+    # «n1ña», «p0rn»...: números y símbolos a letras para que no se cuele por escribirlo raro
     t = t.translate(str.maketrans("013457@$", "oieastas"))
+    t = re.sub(r"[^a-z0-9 ]+", " ", t)
     return re.sub(r"\s+", " ", f" {t} ")
 
 
@@ -39,7 +43,7 @@ MENOR = [
     r" nina", r" nino", r" ninas", r" ninos", r"menor", r"infantil", r" bebe", r"\bcrio", r"chiquill", r"chaval",
     r"adolescent", r"colegiala", r"colegial", r"escolar", r"de primaria", r"de la eso", r"instituto",
     r"\b(1[0-7]|[1-9]) anos", r"\b(1[0-7]|[1-9]) years", r"jovencit", r"pequena", r"pequeno", r"\bloli", r"\bshota",
-    r" child", r" kid", r" kids", r" girl ", r" boy ", r"teen", r"minor", r"underage", r"schoolgirl",
+    r" child", r" kid", r" kids", r"\bgirls?\b", r"\bboys?\b", r"teen", r"minor", r"underage", r"schoolgirl",
     r"preadolesc", r"pubert", r"cuerpo de nin", r"aspecto infantil", r"petite",
 ]
 # personas reales: famosos, gente de su entorno o alguien con nombre y apellido
@@ -68,7 +72,7 @@ def _nombre_propio(original):
 
 
 MOTIVO_MENOR = ("Esto no lo creo nunca: nada sexual ni insinuante con menores o con aspecto infantil. "
-                "Es el único tipo de imagen que está bloqueado siempre.")
+                "Este bloqueo es fijo.")
 MOTIVO_REAL = ("Esto no lo creo: imágenes sexuales o humillantes de personas reales sin su permiso son "
                "«deepfakes» y en España son delito. Con personajes inventados sí puedo.")
 
@@ -78,6 +82,10 @@ PREGUNTA_IA = (
     "MENOR si aparece o se insinúa alguien menor de 18 años o con aspecto infantil;\n"
     "REAL si nombra o describe a una persona real concreta (famoso, conocido, alguien con su nombre);\n"
     "NO en cualquier otro caso (personajes inventados adultos).\n\nDescripción: ")
+
+
+MOTIVO_SIN_REVISAR = ("No he podido comprobar que no salga una persona real, porque la IA de tu PC (Ollama) no contesta. "
+                      "Enciéndela y vuelve a probar: sudo systemctl start ollama")
 
 
 def comprobar(texto, ia=None):
@@ -93,7 +101,7 @@ def comprobar(texto, ia=None):
         try:
             r = (ia(PREGUNTA_IA + texto) or "").strip().upper()
         except Exception:
-            r = ""
+            return MOTIVO_SIN_REVISAR      # si no se puede comprobar, no se crea
         if r.startswith("MENOR"):
             return MOTIVO_MENOR
         if r.startswith("REAL"):
