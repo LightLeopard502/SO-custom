@@ -380,7 +380,7 @@ modulo_interfaz() {
                  ydotool tesseract-ocr tesseract-ocr-spa tesseract-ocr-eng \
                  python3-pyqt6.qtsvg qml6-module-qtquick-controls qml6-module-qtquick-dialogs qml6-module-qtmultimedia \
                  qml6-module-qtquick-layouts qml6-module-qt-labs-folderlistmodel qml6-module-org-kde-pipewire qt6-style-kvantum qt6-l10n-tools \
-                 qml6-module-qtmultimedia python3-pygments \
+                 python3-pygments \
                  poppler-utils xclip python3-docx python3-openpyxl
 
     # 2) Archivos de Aurora en el sistema (para todos los usuarios del PC)
