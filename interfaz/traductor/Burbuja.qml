@@ -55,7 +55,7 @@ Item {
         scale: raiz.colocada ? 1 : 0.96
         transformOrigin: arriba ? Item.Bottom : Item.Top
         Behavior on opacity { NumberAnimation { duration: Estilo.normal; easing.type: Easing.OutCubic } }
-        Behavior on scale { NumberAnimation { duration: Estilo.lenta; easing.type: Easing.OutBack; easing.overshoot: 0.8 } }
+        Behavior on scale { SpringAnimation { spring: 5.4; damping: 0.48; epsilon: 0.002 } }
         Behavior on height { NumberAnimation { duration: Estilo.normal; easing.type: Easing.OutCubic } }
         Rectangle {    // línea de luz arriba
             x: 18; y: 1; width: parent.width - 36; height: 1

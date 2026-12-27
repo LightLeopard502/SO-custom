@@ -50,7 +50,7 @@ Item {
     // curvas de animación de Aurora (las mismas en todo el sistema)
     // misma familia de movimientos que el dock y la isla: rápidos, suaves y casi sin rebote
     component Suave: NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
-    component Muelle: NumberAnimation { duration: 320; easing.type: Easing.OutBack; easing.overshoot: 0.6 }
+    component Muelle: SpringAnimation { spring: 5.4; damping: 0.48; epsilon: 0.002 }
 
     function abrir(m, pestana) {
         modo = m
@@ -454,7 +454,7 @@ Item {
                                             sourceSize: Qt.size(vistaApps.lado * 2, vistaApps.lado * 2); mipmap: true
                                             smooth: true; asynchronous: true
                                             scale: zonaCelda.pressed ? 0.88 : (zonaCelda.containsMouse ? 1.07 : 1)
-                                            Behavior on scale { Muelle { duration: 260 } }
+                                            Behavior on scale { Muelle {} }
                                         }
                                         Text {
                                             anchors.top: iconoApp.bottom; anchors.topMargin: 8

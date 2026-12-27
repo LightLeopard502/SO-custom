@@ -320,7 +320,7 @@ Item {
                     opacity: elem.abierta && !elem.bloq && !elem.cogido ? 1 : 0
                     scale: elem.abierta ? 1 : 0.2
                     Behavior on opacity { NumberAnimation { duration: 200 } }
-                    Behavior on scale { NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
+                    Behavior on scale { SpringAnimation { spring: 5.4; damping: 0.48; epsilon: 0.002 } }
                 }
                 Etiqueta {
                     texto: model.AppName || model.display || ""
