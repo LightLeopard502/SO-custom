@@ -35,7 +35,7 @@ def tema_oscuro():
 
 
 def main():
-    from PyQt6.QtCore import QFileSystemWatcher, QMimeData, QObject, QTimer, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
+    from PyQt6.QtCore import QFile, QFileSystemWatcher, QMimeData, QObject, QTimer, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
     from PyQt6.QtGui import QGuiApplication, QIcon, QImage
     from PyQt6.QtNetwork import QLocalServer, QLocalSocket
     from PyQt6.QtQml import QQmlApplicationEngine
@@ -61,6 +61,7 @@ def main():
         aviso = pyqtSignal(str)
         mejorada = pyqtSignal(str)
         mostrar = pyqtSignal(str)
+        eliminada = pyqtSignal(str)
         _evento = pyqtSignal(object)
 
         def __init__(self):
@@ -72,6 +73,7 @@ def main():
             self._ingles = ("", "")          # (español que enseñamos, su versión en inglés)
             self._instalado, self._con_video = generador.instalado(), generador.instalado_video()
             self._que, self._formato = "imagen", "cuadrada"
+            self._borrada = ("", "")         # (dónde estaba, dónde ha quedado en la papelera)
             self.parar = threading.Event()
             self.hilo = None
             self._evento.connect(self._recibir)
@@ -115,6 +117,10 @@ def main():
         @pyqtSlot(str, result=str)
         def miniatura(self, ruta):
             return self.url(generador.miniatura(ruta))
+
+        @pyqtSlot(str, result=bool)
+        def existe(self, ruta):
+            return Path(ruta).is_file()
 
         @pyqtSlot(str, result=bool)
         def esVideo(self, ruta):
@@ -284,6 +290,33 @@ def main():
         @pyqtSlot(str)
         def carpeta(self, ruta):
             self._lanzar("dolphin", *(["--select", ruta] if ruta else [str(generador.carpeta_salida())]))
+
+        @pyqtSlot(str)
+        def eliminar(self, ruta):
+            """A la papelera del sistema (nunca se borra del todo). Su ficha se queda hasta que se cree otra."""
+            bien, papelera = QFile.moveToTrash(ruta)
+            if not bien:
+                self.aviso.emit("No se ha podido eliminar")
+                return
+            self._borrada = (ruta, papelera)
+            self.releer()
+            self.eliminada.emit(ruta)
+
+        @pyqtSlot()
+        def deshacerEliminar(self):
+            ruta, papelera = self._borrada
+            self._borrada = ("", "")
+            try:
+                if not papelera or Path(ruta).exists():
+                    raise OSError
+                shutil.move(papelera, ruta)
+            except OSError:
+                self.aviso.emit("No se ha podido recuperar: búscala en la papelera")
+                return
+            p = Path(papelera)
+            (p.parent.parent / "info" / (p.name + ".trashinfo")).unlink(missing_ok=True)
+            self.releer()
+            self.mostrar.emit(ruta)
 
         @pyqtSlot(str, QUrl)
         def guardar(self, ruta, destino):
