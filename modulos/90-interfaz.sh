@@ -227,15 +227,17 @@ _aurora_esquinas_redondas() {
             return 0
         fi
     fi
-    # Radio tipo Mac (forma «squircle», como Apple), borde muy suave
+    # Radio tipo Mac (forma «squircle», como Apple). Sin el borde que dibuja el efecto (grosor 0): pinta
+    # opaco cualquier píxel que toque el borde de la ventana y, en las que son transparentes por fuera
+    # (la isla, los avisos, los diálogos de cristal), salían rayas negras a los lados.
     _kw --file kwinrc --group Plugins --key kwin4_effect_shapecornersEnabled true
     _kw --file kwinrc --group Round-Corners --key Size 12
     _kw --file kwinrc --group Round-Corners --key InactiveCornerRadius 12
     _kw --file kwinrc --group Round-Corners --key UseSquircleShape true
     _kw --file kwinrc --group Round-Corners --key DisableRoundMaximize true
     _kw --file kwinrc --group Round-Corners --key DisableRoundFullScreen true
-    _kw --file kwinrc --group Round-Corners --key ActiveOutlineAlpha 40
-    _kw --file kwinrc --group Round-Corners --key InactiveOutlineAlpha 25
+    _kw --file kwinrc --group Round-Corners --key OutlineThickness 0
+    _kw --file kwinrc --group Round-Corners --key InactiveOutlineThickness 0
     _kw --file kwinrc --group Round-Corners --key SecondOutlineThickness 0
     _kw --file kwinrc --group Round-Corners --key InactiveSecondOutlineThickness 0
 }

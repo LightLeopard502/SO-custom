@@ -109,7 +109,7 @@ Window {
         HoverHandler { id: sobre }
 
         RectangularShadow {
-            anchors.fill: parent; radius: 20; blur: 28; offset.y: 8
+            anchors.fill: parent; radius: 20; blur: 20; offset.y: 6        // cabe en «aire»: no se corta
             color: Qt.rgba(0.03, 0.04, 0.13, p.oscuro ? 0.42 : 0.26)
         }
         Item {
