@@ -73,7 +73,7 @@ Window {
             const sitio = v.puesto(v.actual)
             v.ponerAlDia()
             if (v.desde && !g.existe(v.desde)) v.desde = ""
-            if (g.lista.indexOf(v.actual) < 0 && !v.creando)
+            if (g.lista.indexOf(v.actual) < 0 && (v.actual || !v.creando))
                 v.actual = g.lista.length ? g.lista[Math.max(0, Math.min(sitio, g.lista.length - 1))] : ""
         }
     }
