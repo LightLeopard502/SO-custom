@@ -175,11 +175,26 @@ PlasmoidItem {
     }
 
     fullRepresentation: Item {
-        // Al arrancar, Plasma a veces se queda con la zona del ratón de cuando la barra medía 176 px, y el
-        // dock no hace caso. Un cambio de tamaño con todo ya quieto (2 px, no se nota) se la hace rehacer.
-        property int asentado: 0
-        Timer { interval: 1500; running: true; onTriggered: parent.asentado = 2 }
-        readonly property real ancho: dock.implicitWidth + asentado
+        id: marco
+        // Plasma calcula la zona de la barra que hace caso al ratón ANTES de que cambie de tamaño y no la
+        // rehace después (PanelView::resizeEvent). Al encender, la barra nace con 176 px y luego se
+        // ensancha: el dock se veía pero no se podía pulsar. Se le pide rehacerla en cada cambio de tamaño.
+        readonly property var barra: Window.window
+        function rehacerZona() {
+            var raiz = marco
+            while (raiz && raiz.panelMask === undefined) raiz = raiz.parent
+            if (!raiz || !barra) return
+            raiz.panelMaskChanged()          // PanelView la escucha y vuelve a medir la barra
+            barra.update()                   // la zona nueva no vale hasta el siguiente fotograma
+        }
+        onBarraChanged: Qt.callLater(rehacerZona)
+        Connections {
+            target: marco.barra
+            function onWidthChanged() { Qt.callLater(marco.rehacerZona) }
+            function onHeightChanged() { Qt.callLater(marco.rehacerZona) }
+            function onVisibleChanged() { Qt.callLater(marco.rehacerZona) }
+        }
+        readonly property real ancho: dock.implicitWidth
         Layout.minimumWidth: ancho
         Layout.preferredWidth: ancho
         Layout.maximumWidth: ancho
