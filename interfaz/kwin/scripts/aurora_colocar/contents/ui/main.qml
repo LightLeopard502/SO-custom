@@ -57,7 +57,7 @@ Item {
     // --- qué hay en pantalla
     // (las superficies como la isla no dicen su nombre a KWin: se la reconoce por su programa y su tamaño,
     //  el de IslaWayland.qml)
-    function esIsla(w) { return !w.moveable && w.width === 800 && w.height === 420 && /^python/.test(w.resourceName) }
+    function esIsla(w) { return !w.moveable && w.width === 860 && w.height === 420 && /^python/.test(w.resourceName) }
     function vigilar(w) {
         if (!w) return
         if (esIsla(w)) { isla = w; return }

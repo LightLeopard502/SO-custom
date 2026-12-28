@@ -288,7 +288,7 @@ class VentanasAurora {
         w.windowFullScreenChanged.connect(() => { this.revisarLuz(w); });
         w.windowKeepAboveChanged.connect(() => { this.revisarLuz(w); });
         // la isla: la misma prueba que en el script «aurora_colocar»
-        if (!w.moveable && w.width === 800 && w.height === 420 && /^python/.test(w.windowClass)) {
+        if (!w.moveable && w.width === 860 && w.height === 420 && /^python/.test(w.windowClass)) {
             this.isla = w;
             return;
         }

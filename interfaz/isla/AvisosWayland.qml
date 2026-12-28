@@ -7,7 +7,7 @@ import org.kde.layershell 1.0 as LayerShell
 // vídeo a pantalla completa (ahí no molestan; esperan en la campana). Solo las tarjetas reciben
 // el ratón (máscara en avisos.py). Teclado solo si pulsas «Responder…».
 Window {
-    width: 392; height: 760
+    width: 414; height: 760
     color: "transparent"
     title: "Avisos de Aurora"
     visible: false
