@@ -43,6 +43,8 @@ class VentanasAurora {
         }
         this.leer();
         effects.windowActivated.connect(this.enUso.bind(this));
+        effects.desktopChanged.connect(this.revisarTodas.bind(this));
+        effects.showingDesktopChanged.connect(this.revisarTodas.bind(this));
         this.enUso(effects.activeWindow);
     }
 
@@ -225,9 +227,31 @@ class VentanasAurora {
             return;
         }
         this.usando = w;
-        for (const v of effects.stackingOrder) {
-            this.revisarLuz(v);
+        this.revisarTodas();
+    }
+
+    revisarTodas() {
+        for (const w of effects.stackingOrder) {
+            this.revisarLuz(w);
         }
+    }
+
+    // Minimizada, en otro escritorio o apartada al mostrar el escritorio. KWin sigue dibujando una ventana
+    // mientras tenga algún movimiento puesto, aunque ya no esté (se ve, pero no se puede pulsar): al
+    // ocultarse hay que quitárselos todos, y no ponerle ninguno hasta que vuelva.
+    static oculta(w) {
+        return w.minimized || !w.onCurrentDesktop || w.hiddenByShowDesktop;
+    }
+
+    dejarQuieta(w) {
+        for (const cual of ["auroraLuz", "auroraAbrir", "auroraFrente", "auroraViaje", "auroraFundido", "auroraChica"]) {
+            this.quitar(w, cual);
+        }
+        delete w.auroraMov;
+        delete w.auroraAntes;
+        delete w.auroraEncogida;
+        w.auroraApagada = false;
+        this.soltarCristal(w);
     }
 
     seUsa(w) {
@@ -241,6 +265,10 @@ class VentanasAurora {
 
     revisarLuz(w) {
         if (w.deleted || !(w.normalWindow || w.dialog) || !VentanasAurora.sirve(w)) {
+            return;
+        }
+        if (VentanasAurora.oculta(w)) {
+            this.dejarQuieta(w);
             return;
         }
         // un vídeo flotante o a pantalla completa no se apaga aunque se escriba en otra ventana
@@ -258,7 +286,7 @@ class VentanasAurora {
             w.auroraLuz = set(orden);
         } else {
             orden.animations = [{ type: Effect.Brightness, from: a.luz, to: 1 }, { type: Effect.Saturation, from: a.color, to: 1 }];
-            animate(orden);
+            w.auroraLuz = animate(orden);
         }
         if (antes) {
             cancel(antes);
@@ -284,7 +312,8 @@ class VentanasAurora {
             return;
         }
         w.auroraVigilada = true;
-        w.minimizedChanged.connect(() => { if (!w.minimized) { this.revisarLuz(w); } });
+        w.minimizedChanged.connect(() => { this.revisarLuz(w); });
+        w.windowDesktopsChanged.connect(() => { this.revisarLuz(w); });
         w.windowFullScreenChanged.connect(() => { this.revisarLuz(w); });
         w.windowKeepAboveChanged.connect(() => { this.revisarLuz(w); });
         // la isla: la misma prueba que en el script «aurora_colocar»
