@@ -99,7 +99,7 @@ def aplicar(ruta, forzar=False):
     ESTADO.parent.mkdir(parents=True, exist_ok=True)
     try:
         if not forzar and ESTADO.read_text().strip() == str(ruta):
-            if not (ESTADO.parent / "fondo-cristal.png").exists():
+            if not all((ESTADO.parent / f).exists() for f in ("fondo-cristal.png", "fondo-vidrio.jpg")):
                 cristal(ruta)
             return True
     except OSError:
@@ -138,15 +138,22 @@ def cristal(ruta):
     """El fondo ya desenfocado, pequeño, para el cristal de todo el sistema (dock, widgets, ventanitas,
     Aplicaciones...): se hace aquí una vez en lugar de desenfocar la pantalla entera en cada pieza."""
     destino = ESTADO.parent / "fondo-cristal.png"
+    canto = ESTADO.parent / "fondo-vidrio.jpg"  # casi nítido: lo que se ve doblado en el canto del vidrio
     if not str(ruta).endswith(".jpg"):          # fondo clásico (día / noche): cristal liso del tema
         destino.unlink(missing_ok=True)
+        canto.unlink(missing_ok=True)
         return
     try:
         from PIL import Image, ImageEnhance, ImageFilter
         with Image.open(ruta) as im:
             im.draft("RGB", (1280, 1280))       # lee el JPEG ya reducido: mucho más rápido
             im = im.convert("RGB")
+            claro = im.resize((1280, round(1280 * im.height / im.width)), Image.LANCZOS)
             im = im.resize((640, round(640 * im.height / im.width)), Image.LANCZOS)
+        claro = ImageEnhance.Color(claro.filter(ImageFilter.GaussianBlur(1))).enhance(1.35)
+        tmp = canto.with_name(".fondo-vidrio.jpg")
+        claro.save(tmp, quality=92)
+        tmp.replace(canto)
         im = im.filter(ImageFilter.GaussianBlur(10))
         im = ImageEnhance.Color(im).enhance(1.5)
         tmp = destino.with_name(".fondo-cristal.png")

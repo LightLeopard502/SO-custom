@@ -262,6 +262,26 @@ Código en `interfaz/ajustes/` (`sistema.py` lee y cambia el sistema; cada pági
 Lo técnico sigue en «Más opciones del sistema» (los ajustes de KDE, ocultos del lanzador).
 Capturas de prueba sin tocar el sistema: `AURORA_AJUSTES_DEMO=1 AURORA_AJUSTES_CAPTURA=f.png`.
 
+## Vidrio (29-dic)
+
+El dock, sus vistas previas, los widgets, los paneles de la barra, los avisos y los bocadillos son piezas de
+vidrio: el centro sigue esmerilado y el canto dobla lo que hay detrás y recoge la luz. La isla no cambia.
+Son dos piezas con el mismo cálculo:
+
+- **Dock y widgets** (`interfaz/vidrio/VidrioLiquido.qml` + `vidrio.frag`): un shader de Qt sobre el fondo de
+  pantalla que prepara `aurora-fondo` (`fondo-cristal.png` desenfocado y `fondo-vidrio.jpg` casi nítido).
+  Cada widget lleva su copia; tras cambiar el original: `interfaz/herramientas/generar-vidrio.sh`.
+- **Paneles, avisos y bocadillos** (`interfaz/vidrio/kwin`): el desenfoque de KWin 6.6 con un paso final propio.
+  Solo pone el canto a las zonas con forma de rectángulo redondeado; la barra, las terminales y lo demás
+  quedan como con el desenfoque normal. En el tema de Plasma el velo es más fino en el canto
+  (`herramientas/generar-cristal.py`).
+
+KWin solo carga efectos compilados para su misma versión: `aurora-vidrio` lo compila en el equipo y lo rehace
+cuando Kubuntu actualiza KWin. Si no puede, al entrar en la sesión se pone el desenfoque normal.
+`aurora-vidrio estado` dice cuál está en uso y `aurora-vidrio normal` / `activar` cambian de uno a otro.
+En una máquina virtual no se instala. Las ventanitas de la barra ahora flotan un poco separadas de ella
+(`floatingApplets`).
+
 ## Vista rápida, escribir con Auraxia, cristal y ventana en uso (27-dic)
 
 - **Vista rápida (espacio en el explorador):** `interfaz/vista` enseña el archivo elegido sin abrir su

@@ -14,11 +14,13 @@ import sys
 from pathlib import Path
 
 
-# archivo -> (radio, opacidad translúcida, opacidad sólida, margen interior)
+# archivo -> (radio, opacidad translúcida, opacidad sólida, margen interior, opacidad translúcida en el canto)
+# En los paneles y bocadillos el velo se aclara hacia el canto: ahí es donde el efecto «Vidrio de Aurora»
+# de KWin dobla lo que hay detrás, como el borde de una lente.
 PIEZAS = {
-    "dialogs/background": (18, 0.78, 1.0, 12),
-    "widgets/background": (22, 0.62, 0.97, 14),
-    "widgets/tooltip": (10, 0.88, 1.0, 7),
+    "dialogs/background": (18, 0.64, 1.0, 12, 0.30),
+    "widgets/background": (22, 0.62, 0.97, 14, None),
+    "widgets/tooltip": (10, 0.82, 1.0, 7, 0.52),
 }
 NOMBRES = ["topleft", "top", "topright", "left", "center", "right", "bottomleft", "bottom", "bottomright"]
 
@@ -74,7 +76,7 @@ def sombras_de(svg):
     return defs, "\n".join(trozos)
 
 
-def marco(r, opacidad, margen, ox=0, oy=0, prefijo="", relleno=True):
+def marco(r, opacidad, margen, ox=0, oy=0, prefijo="", relleno=True, canto=None):
     """Marco de 9 trozos de un rectángulo redondeado de radio r (centro de 4x4).
     Todo son rellenos (sin trazos), para que cada trozo mida exactamente lo que debe
     y no se cuelen rayas ni cuadros al estirarlos."""
@@ -83,8 +85,30 @@ def marco(r, opacidad, margen, ox=0, oy=0, prefijo="", relleno=True):
     y0, y1, y2 = oy, oy + r, oy + r + c
     fondo = (f'class="ColorScheme-Background" fill="currentColor" fill-opacity="{opacidad}"'
              if relleno else 'fill="#000"')
-    borde = 'class="ColorScheme-Text" fill="currentColor" fill-opacity="0.14"'
+    # con canto de vidrio la línea de luz la pone el efecto de KWin: la del tema solo la insinúa
+    borde = f'class="ColorScheme-Text" fill="currentColor" fill-opacity="{0.14 if canto is None else 0.05}"'
     p = []
+    grad = ""
+    if canto is not None and relleno:
+        # del canto (0) al interior (1) en r píxeles, con entrada y salida suaves
+        def paradas(alreves):
+            q = []
+            for i in range(9):
+                u = i / 8
+                o = canto + (opacidad - canto) * u * u * (3 - 2 * u)
+                q.append((1 - u if alreves else u, o))
+            return "".join(f'<stop class="ColorScheme-Background" offset="{a:.3f}" stop-color="currentColor" '
+                           f'stop-opacity="{o:.3f}"/>' for a, o in sorted(q))
+        us = 'gradientUnits="userSpaceOnUse"'
+        for n, (a, b, cc, d) in {"top": (0, y0, 0, y1), "bottom": (0, y2 + r, 0, y2),
+                                 "left": (x0, 0, x1, 0), "right": (x2 + r, 0, x2, 0)}.items():
+            grad += f'<linearGradient id="v-{n}" {us} x1="{a}" y1="{b}" x2="{cc}" y2="{d}">{paradas(False)}</linearGradient>'
+        for n, (cx, cy) in {"topleft": (x1, y1), "topright": (x2, y1), "bottomleft": (x1, y2), "bottomright": (x2, y2)}.items():
+            grad += f'<radialGradient id="v-{n}" {us} cx="{cx}" cy="{cy}" r="{r}">{paradas(True)}</radialGradient>'
+        p.append(f"<defs>{grad}</defs>")
+
+    def tinta(nombre):
+        return f'fill="url(#v-{nombre})"' if grad else fondo
 
     def cuarto(cx, cy, rad, sx, sy):
         """Cuarto de círculo con centro (cx,cy), hacia la esquina (sx,sy = ±1)."""
@@ -105,12 +129,12 @@ def marco(r, opacidad, margen, ox=0, oy=0, prefijo="", relleno=True):
     esquinas = {"topleft": (x1, y1, -1, -1), "topright": (x2, y1, 1, -1),
                 "bottomleft": (x1, y2, -1, 1), "bottomright": (x2, y2, 1, 1)}
     for nombre, (cx, cy, sx, sy) in esquinas.items():
-        g(nombre, f'<path {fondo} d="{cuarto(cx, cy, r, sx, sy)}"/>'
+        g(nombre, f'<path {tinta(nombre)} d="{cuarto(cx, cy, r, sx, sy)}"/>'
           + (f'<path {borde} d="{anillo(cx, cy, sx, sy)}"/>' if relleno else ""))
     lados = {"top": (x1, y0, c, r, (x1, y0, c, 1)), "bottom": (x1, y2, c, r, (x1, y2 + r - 1, c, 1)),
              "left": (x0, y1, r, c, (x0, y1, 1, c)), "right": (x2, y1, r, c, (x2 + r - 1, y1, 1, c))}
     for nombre, (x, y, w, h, (bx, by, bw, bh)) in lados.items():
-        g(nombre, f'<rect {fondo} x="{x}" y="{y}" width="{w}" height="{h}"/>'
+        g(nombre, f'<rect {tinta(nombre)} x="{x}" y="{y}" width="{w}" height="{h}"/>'
           + (f'<rect {borde} x="{bx}" y="{by}" width="{bw}" height="{bh}"/>' if relleno else ""))
     g("center", f'<rect {fondo} x="{x1}" y="{y1}" width="{c}" height="{c}"/>')
     # los lados se estiran (no se repiten en mosaico): así el borde queda limpio
@@ -127,11 +151,11 @@ ESTILO = ('<style id="current-color-scheme" type="text/css">'
 
 def main():
   BRISA, OUT = Path(sys.argv[1]), Path(sys.argv[2])
-  for archivo, (r, op_trans, op_solido, margen) in PIEZAS.items():
+  for archivo, (r, op_trans, op_solido, margen, canto) in PIEZAS.items():
       # Sin sombras prestadas: las de Brisa están hechas para esquinas pequeñas y aquí se notaban
       defs, sombras = "", ""
       for variante, op in (("translucent", op_trans), ("", op_solido), ("opaque", op_solido)):
-          cuerpo = marco(r, op, margen)
+          cuerpo = marco(r, op, margen, canto=canto if variante == "translucent" else None)
           if variante == "translucent":
               # máscara para el desenfoque (misma forma, sin borde)
               cuerpo += "\n" + marco(r, 1, margen, ox=0, oy=2 * r + 10, prefijo="mask-", relleno=False)

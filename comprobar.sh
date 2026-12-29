@@ -86,6 +86,7 @@ revisar "Dock con lupa"   test -d /usr/local/share/plasma/plasmoids/org.aurora.d
 revisar "Clic derecho en el escritorio" sh -c 'grep -q "^RightButton;NoModifier=org.kde.contextmenu" ~/.config/plasma-org.kde.plasma.desktop-appletsrc'
 revisar "Centro de control"   test -x /usr/local/bin/aurora-control -a -d /usr/local/share/plasma/plasmoids/org.aurora.control
 revisar "Cursor del ratón de Aurora" test -e /usr/share/icons/AuroraCursor/cursors/left_ptr
+revisar "Vidrio de paneles y menús (aurora-vidrio)" sh -c "aurora-vidrio estado | grep -q 'En uso$' || systemd-detect-virt --vm --quiet"
 revisar "WhatsApp (app de Aurora)" test -x /usr/local/bin/aurora-whatsapp
 revisar "Mi móvil (scrcpy)" sh -c "command -v scrcpy && command -v adb && test -x /usr/local/bin/aurora-movil"
 revisar "KDE Connect" sh -c "command -v kdeconnect-cli"

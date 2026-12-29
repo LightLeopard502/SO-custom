@@ -125,7 +125,7 @@ Item {
     Nivel { id: nivel }
     readonly property bool esmerilado: vidrio.visible
     readonly property color cCristal: esmerilado
-        ? (oscuro ? Qt.rgba(0.08, 0.07, 0.16, nivel.opacidad(0.08, 0.01, 0.90)) : Qt.rgba(1, 1, 1, nivel.opacidad(0.05, 0, 0.90)))
+        ? (oscuro ? Qt.rgba(0.09, 0.08, 0.16, nivel.opacidad(0.30, 0.06, 0.92)) : Qt.rgba(1, 1, 1, nivel.opacidad(0.16, 0.02, 0.92)))
         : (oscuro ? Qt.rgba(0.22, 0.22, 0.30, nivel.opacidad(0.50, 0.22, 0.96)) : Qt.rgba(1, 1, 1, nivel.opacidad(0.34, 0.14, 0.94)))
     readonly property color cBorde: oscuro ? Qt.rgba(1, 1, 1, 0.30) : Qt.rgba(1, 1, 1, 0.80)
     readonly property color cPunto: oscuro ? Qt.rgba(1, 1, 1, 0.85) : Qt.rgba(0, 0, 0, 0.62)
@@ -136,33 +136,18 @@ Item {
         radius: cristal.radius; color: Qt.rgba(0, 0, 0, dock.oscuro ? 0.30 : 0.10)
     }
 
-    // --- cristal esmerilado: el fondo de pantalla, desenfocado, recortado con la forma del dock ---
+    // --- vidrio líquido: el fondo de pantalla visto a través del dock ---
     // (KWin no puede desenfocar detrás del dock porque su barra es transparente para dejar crecer
-    //  los iconos; como el dock está sobre el escritorio, se pinta aquí el mismo fondo desenfocado)
-    Item {
+    //  los iconos; como el dock está sobre el escritorio, se pinta aquí el mismo fondo)
+    VidrioLiquido {
         id: vidrio
-        visible: dock.fondo != "" && dock.conEfectos && imgFondo.lista
         x: cristal.x; y: cristal.y; width: cristal.width; height: cristal.height
-        clip: true
-        layer.enabled: visible
-        layer.effect: MultiEffect {
-            maskEnabled: true; maskSource: mascaraVidrio
-            maskThresholdMin: 0.5; maskSpreadAtMin: 1.0
-        }
-        FondoCristal {
-            id: imgFondo
-            source: dock.fondo
-            width: Screen.width; height: Screen.height
-            // se coloca donde está en la pantalla, para que coincida con el fondo de verdad
-            x: { cristal.x; cristal.width; dock.width; return Screen.virtualX - vidrio.mapToGlobal(0, 0).x }
-            y: { cristal.y; cristal.height; dock.height; return Screen.virtualY - vidrio.mapToGlobal(0, 0).y }
-        }
-    }
-    Item {
-        id: mascaraVidrio
-        visible: false; layer.enabled: true
-        width: cristal.width; height: cristal.height
-        Rectangle { anchors.fill: parent; radius: cristal.radius; color: "black" }
+        fondo: dock.fondo; radio: cristal.radius; oscuro: dock.oscuro; velo: dock.cCristal
+        // se coloca donde está en la pantalla, para que coincida con el fondo de verdad
+        origen: { cristal.x; cristal.width; cristal.y; cristal.height; dock.width; dock.height
+                  const g = vidrio.mapToGlobal(0, 0); return Qt.point(g.x - Screen.virtualX, g.y - Screen.virtualY) }
+        // la luz del borde acompaña al ratón mientras la lupa está puesta
+        raton: Qt.point(dock.ratonX - x, height * 0.7); luz: dock.h
     }
 
     // --- cristal ---
@@ -177,10 +162,12 @@ Item {
         Behavior on width { enabled: !dock.sinAnimacion; NumberAnimation { duration: 170; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.8, 0.6, 1, 1, 1] } }
         Behavior on height { enabled: !dock.sinAnimacion; NumberAnimation { duration: 170; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.8, 0.6, 1, 1, 1] } }
         Behavior on radius { enabled: !dock.sinAnimacion; NumberAnimation { duration: 170 } }
-        color: dock.cCristal
-        border.color: dock.cBorde; border.width: 1
-        // brillo de arriba (como el cristal líquido)
+        // con el vidrio detrás, esto solo da la forma; sin gráfica 3D se pinta el cristal liso
+        color: dock.esmerilado ? "transparent" : dock.cCristal
+        border.color: dock.cBorde; border.width: dock.esmerilado ? 0 : 1
+        // brillo de arriba
         Forma {
+            visible: !dock.esmerilado
             anchors.fill: parent; anchors.margins: 1; radio: parent.radius - 1
             // brillo arriba, transparente en medio y un reflejo suave abajo (como un vidrio)
             colores: [Qt.rgba(1, 1, 1, dock.oscuro ? 0.20 : 0.32), Qt.rgba(1, 1, 1, dock.oscuro ? 0.02 : 0.04), Qt.rgba(1, 1, 1, dock.oscuro ? 0.06 : 0.10)]
@@ -188,6 +175,7 @@ Item {
         }
         // filo de luz arriba (el canto del cristal)
         Rectangle {
+            visible: !dock.esmerilado
             x: parent.radius * 0.5; y: 1; width: parent.width - parent.radius; height: 1
             gradient: Gradient {
                 orientation: Gradient.Horizontal

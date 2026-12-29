@@ -117,18 +117,16 @@ Window {
             anchors.fill: parent
             layer.enabled: true
             layer.effect: MultiEffect { maskEnabled: true; maskSource: forma; maskThresholdMin: 0.5; maskSpreadAtMin: 1.0 }
-            FondoCristal {
-                id: imgFondo
-                source: p.fondo
-                visible: lista
-                width: Screen.width; height: Screen.height
-                x: -p.margenIzq - tarjeta.x
-                y: p.height + p.margenAbajo - Screen.height - tarjeta.y
+            VidrioLiquido {
+                id: vidrio
+                anchors.fill: parent
+                fondo: p.fondo; oscuro: p.oscuro; radio: 20
+                velo: p.oscuro ? Qt.rgba(0.10, 0.09, 0.17, 0.46) : Qt.rgba(0.96, 0.955, 0.99, 0.46)
+                origen: Qt.point(p.margenIzq + tarjeta.x, Screen.height - p.height - p.margenAbajo + tarjeta.y)
             }
             Rectangle {
-                anchors.fill: parent
-                color: imgFondo.visible ? (p.oscuro ? Qt.rgba(0.09, 0.08, 0.16, 0.42) : Qt.rgba(1, 1, 1, 0.36))
-                                        : (p.oscuro ? Qt.rgba(0.13, 0.12, 0.21, 0.96) : Qt.rgba(0.96, 0.96, 0.99, 0.97))
+                anchors.fill: parent; visible: !vidrio.visible
+                color: p.oscuro ? Qt.rgba(0.13, 0.12, 0.21, 0.96) : Qt.rgba(0.96, 0.96, 0.99, 0.97)
             }
             Hoja { id: pagA }
             Hoja { id: pagB }
@@ -139,7 +137,7 @@ Window {
             Rectangle { anchors.fill: parent; radius: 20; antialiasing: true }
         }
         Rectangle {
-            anchors.fill: parent; radius: 20; color: "transparent"; antialiasing: true
+            anchors.fill: parent; radius: 20; color: "transparent"; antialiasing: true; visible: !vidrio.visible
             border.width: 1; border.color: p.oscuro ? Qt.rgba(1, 1, 1, 0.24) : Qt.rgba(1, 1, 1, 0.80)
         }
     }

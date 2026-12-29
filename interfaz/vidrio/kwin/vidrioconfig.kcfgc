@@ -1,0 +1,5 @@
+File=vidrio.kcfg
+ClassName=VidrioConfig
+NameSpace=KWin
+Singleton=true
+Mutators=true

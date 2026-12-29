@@ -19,6 +19,12 @@ barra.location = "top";
 barra.height = 2 * Math.ceil(gridUnit * 1.75 / 2);   // fina, como la del Mac (28 px)
 barra.floating = false;
 barra.hiding = "none";
+// las ventanitas (Centro de control, calendario...) no van pegadas a la barra: flotan con sus cuatro
+// esquinas y así llevan el canto de vidrio. Plasma lo lee al arrancar, y después de esto se reinicia.
+var vistas = ConfigFile("plasmashellrc");
+vistas.group = "PlasmaViews";
+var vistaBarra = ConfigFile(vistas, "Panel " + barra.id);
+vistaBarra.writeEntry("floatingApplets", 1);
 try { barra.opacity = "translucent"; } catch (e) {}   // franja esmerilada (se ve el fondo detrás)
 try { barra.lengthMode = "fill"; } catch (e) {}
 

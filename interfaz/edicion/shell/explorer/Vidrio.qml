@@ -39,37 +39,24 @@ Item {
         layer.enabled: v.conEfectos && v.sombra
         layer.effect: MultiEffect { blurEnabled: true; blur: 1.0; blurMax: 24 }
     }
-    Item {
-        id: mascara
-        visible: false; layer.enabled: true
-        width: v.width; height: v.height
-        Rectangle { anchors.fill: parent; radius: v.radio; color: "black"; antialiasing: true }
-    }
-    Item {
+    VidrioLiquido {
         id: vidrio
         anchors.fill: parent
-        visible: v.conEfectos && imgFondo.lista
-        clip: true
-        layer.enabled: visible
-        layer.effect: MultiEffect { maskEnabled: true; maskSource: mascara; maskThresholdMin: 0.5; maskSpreadAtMin: 1.0 }
-        FondoCristal {
-            id: imgFondo
-            source: v.fondo
-            width: Screen.width; height: Screen.height
-            x: v.origen.x; y: v.origen.y
-        }
+        fondo: v.fondo; oscuro: v.oscuro; radio: v.radio
+        origen: Qt.point(-v.origen.x, -v.origen.y)
+        velo: v.oscuro ? Qt.rgba(0.10, 0.09, 0.17, v.denso ? 0.60 : 0.44) : Qt.rgba(0.96, 0.955, 0.99, v.denso ? 0.58 : 0.34)
     }
-    // velo y borde de luz
+    // sin gráfica 3D: velo casi opaco, borde y filo de luz
     Rectangle {
+        visible: !vidrio.visible
         anchors.fill: parent
         radius: v.radio; antialiasing: true
-        color: vidrio.visible
-               ? (v.oscuro ? Qt.rgba(0.09, 0.08, 0.17, v.denso ? 0.64 : 0.48) : Qt.rgba(1, 1, 1, v.denso ? 0.56 : 0.30))
-               : (v.oscuro ? Qt.rgba(0.12, 0.11, 0.20, 0.96) : Qt.rgba(0.96, 0.96, 0.99, 0.97))
+        color: v.oscuro ? Qt.rgba(0.12, 0.11, 0.20, 0.96) : Qt.rgba(0.96, 0.96, 0.99, 0.97)
         border.width: 1
         border.color: v.oscuro ? Qt.rgba(1, 1, 1, 0.13) : Qt.rgba(1, 1, 1, 0.75)
     }
     Rectangle {
+        visible: !vidrio.visible
         x: v.radio * 0.6; y: 1; width: v.width - v.radio * 1.2; height: 1
         gradient: Gradient { orientation: Gradient.Horizontal
             GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0) }
