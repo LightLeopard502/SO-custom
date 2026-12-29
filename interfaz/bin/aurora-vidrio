@@ -1,0 +1,100 @@
+#!/bin/bash
+# Vidrio de Aurora: el desenfoque de KWin con el canto doblado como una lente (interfaz/vidrio/kwin).
+#
+# KWin solo carga un efecto compilado para su misma versión, así que se compila en el propio equipo y se
+# rehace cuando Kubuntu actualiza KWin (/etc/apt/apt.conf.d/99-aurora-vidrio). Si algo falla, se queda el
+# desenfoque normal de KWin y todo lo demás sigue igual.
+#
+#   sudo aurora-vidrio instalar    compila e instala el efecto si hace falta (sale con 0 si queda listo)
+#   sudo aurora-vidrio quitar      lo borra
+#   aurora-vidrio activar          usa el vidrio en tu sesión (o el desenfoque normal si no está)
+#   aurora-vidrio normal           vuelve al desenfoque normal de KWin
+#   aurora-vidrio comprobar        al entrar en la sesión: si KWin no pudo cargar el vidrio, pone el normal
+#   aurora-vidrio estado
+
+FUENTE=/usr/local/share/aurora/vidrio-kwin
+SELLO=/usr/local/share/aurora/vidrio-kwin.version
+ARQ=$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null || echo "$(uname -m)-linux-gnu")
+DEST="/usr/lib/$ARQ/qt6/plugins/kwin/effects/plugins/aurora_vidrio.so"
+
+version() { dpkg-query -W -f='${Version}' "$1" 2>/dev/null; }
+# versión de KWin + huella del código del efecto
+sello() { echo "$(version libkwin6) $(cd "$FUENTE" 2>/dev/null && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 cat | sha256sum | cut -c1-16)"; }
+listo() { [[ -f "$DEST" && "$(cat "$SELLO" 2>/dev/null)" == "$(sello)" ]]; }
+
+borrar() { rm -f "$DEST" "$SELLO"; }
+
+instalar() {
+    [[ $EUID -eq 0 ]] || { echo "Hace falta sudo" >&2; return 1; }
+    listo && return 0
+    # lo de una versión anterior no se puede cargar: fuera antes de intentar la nueva
+    borrar
+    [[ -d "$FUENTE" ]] || { echo "Falta $FUENTE" >&2; return 1; }
+    if [[ "$(version kwin-dev)" != "$(version libkwin6)" ]]; then
+        echo "kwin-dev y KWin no son de la misma versión: se queda el desenfoque normal" >&2; return 1
+    fi
+    local b r=1; b=$(mktemp -d)
+    if cmake -S "$FUENTE" -B "$b" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr >"$b/registro" 2>&1 && \
+       cmake --build "$b" -j"$(nproc)" >>"$b/registro" 2>&1 && [[ -f "$b/aurora_vidrio.so" ]]; then
+        install -D -m 0644 "$b/aurora_vidrio.so" "$DEST" && sello >"$SELLO" && r=0
+    else
+        grep -m5 -i "error" "$b/registro" >&2
+    fi
+    rm -rf "$b"
+    return $r
+}
+
+poner() {   # poner VIDRIO NORMAL  (true/false)
+    kwriteconfig6 --file kwinrc --group Plugins --key aurora_vidrioEnabled --type bool "$1"
+    kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled --type bool "$2"
+}
+leer() { kreadconfig6 --file kwinrc --group Plugins --key "$1" --default "$2"; }
+# Cambia uno por otro. KWin retira el efecto viejo un segundo después de quitarlo: si el nuevo ya estuviera,
+# las ventanas abiertas creerían que no hay desenfoque y los paneles saldrían opacos.
+cambiar() {   # cambiar VIEJO NUEVO
+    [[ "$(kwin isEffectLoaded "$1")" == true ]] && { kwin unloadEffect "$1" >/dev/null; sleep 1.5; }
+    [[ "$(kwin isEffectLoaded "$2")" == true ]] || kwin loadEffect "$2" >/dev/null
+}
+kwin() { qdbus6 org.kde.KWin /Effects "org.kde.kwin.Effects.$1" "$2" 2>/dev/null; }
+
+activar() {
+    if ! listo; then normal; return 1; fi
+    poner true false
+    cambiar blur aurora_vidrio
+    comprobar
+}
+
+normal() {
+    poner false true
+    cambiar aurora_vidrio blur
+    return 0
+}
+
+comprobar() {
+    [[ "$(leer aurora_vidrioEnabled false)" == true ]] || {
+        # se quedó el normal por una actualización y el vidrio ya vuelve a estar listo
+        [[ "$(kreadconfig6 --file aurora/vidrio.conf --group Vidrio --key Reserva)" == true ]] && listo || return 0
+        kwriteconfig6 --file aurora/vidrio.conf --group Vidrio --key Reserva --delete
+        activar; return
+    }
+    [[ -n "$(kwin isEffectLoaded blur)" ]] || return 0      # KWin no está en marcha: nada que mirar
+    [[ "$(kwin isEffectLoaded aurora_vidrio)" == true ]] && return 0
+    kwin loadEffect aurora_vidrio >/dev/null
+    [[ "$(kwin isEffectLoaded aurora_vidrio)" == true ]] && return 0
+    echo "KWin no puede usar el vidrio de Aurora: se queda el desenfoque normal" >&2
+    normal
+    kwriteconfig6 --file aurora/vidrio.conf --group Vidrio --key Reserva --type bool true
+    return 1
+}
+
+case "$1" in
+    instalar) instalar ;;
+    quitar) [[ $EUID -eq 0 ]] || { echo "Hace falta sudo" >&2; exit 1; }; borrar ;;
+    activar) activar ;;
+    normal) normal ;;
+    comprobar) comprobar ;;
+    estado)
+        listo && echo "Compilado para KWin $(version libkwin6)" || echo "Sin compilar para KWin $(version libkwin6)"
+        [[ "$(kwin isEffectLoaded aurora_vidrio)" == true ]] && echo "En uso" || echo "En uso: desenfoque normal" ;;
+    *) sed -n '2,/^$/s/^# \{0,1\}//p' "$0"; exit 1 ;;
+esac

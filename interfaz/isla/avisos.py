@@ -606,8 +606,11 @@ def _preparar_desenfoque():
         from PyQt6 import sip
         from PyQt6.QtDBus import QDBusConnection, QDBusInterface
         kwin = QDBusInterface("org.kde.KWin", "/Effects", "org.kde.kwin.Effects", QDBusConnection.sessionBus())
-        r = kwin.call("isEffectLoaded", "blur")
-        if not r.arguments() or not r.arguments()[0]:
+        def cargado(efecto):
+            r = kwin.call("isEffectLoaded", efecto)
+            return bool(r.arguments() and r.arguments()[0] is True)
+        # el normal de KWin o el de Aurora (aurora-vidrio), que hace lo mismo y además dobla el canto
+        if not (cargado("blur") or cargado("aurora_vidrio")):
             return None
         nombre = ctypes.util.find_library("KF6WindowSystem") or "libKF6WindowSystem.so.6"
         lib = ctypes.CDLL(nombre)

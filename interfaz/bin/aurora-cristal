@@ -60,6 +60,9 @@ def guardar(nivel):
 def limite_plasma(ahora):
     # la barra y el dock (0,12-0,30) no llevan texto largo: pueden quedar casi sin velo.
     # Paneles, menús y avisos se leen: nunca bajan de un mínimo.
+    # (entre 0,28 y 0,64 están los paneles: su canto es más fino y baja en proporción)
+    if 0.28 <= ahora < 0.65:
+        return (ahora * 0.55, 0.97)
     return (0.02 if ahora < 0.2 else 0.06, 0.94) if ahora < 0.5 else (0.34, 0.97)
 
 
@@ -95,7 +98,8 @@ def tema_plasma(nivel):
     PLASMA_MIO.parent.mkdir(parents=True, exist_ok=True)
     if not copiar(PLASMA, PLASMA_MIO):
         return
-    patron = r'(class="ColorScheme-Background" fill="currentColor" fill-opacity=")([0-9.]+)(")'
+    # el relleno liso y las paradas del degradado del canto
+    patron = r'(class="ColorScheme-Background" (?:offset="[0-9.]+" stop-color|fill)="currentColor" (?:fill|stop)-opacity=")([0-9.]+)(")'
     for f in (PLASMA_MIO / "translucent").rglob("*.svg"):
         f.write_text(cambiar_svg(f.read_text(), nivel, patron, limite_plasma))
     # con otra versión, Plasma no reutiliza los dibujos que tenía guardados

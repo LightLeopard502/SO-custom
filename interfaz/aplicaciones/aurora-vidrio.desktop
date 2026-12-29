@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Vidrio de Aurora
+Comment=Comprueba al entrar que el vidrio de los paneles funciona y, si no, deja el desenfoque normal
+Exec=aurora-vidrio comprobar
+Icon=aurora-logo
+NoDisplay=true
+X-KDE-autostart-phase=2
+OnlyShowIn=KDE;

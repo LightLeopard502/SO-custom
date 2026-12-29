@@ -1,0 +1,9 @@
+{
+    "KPlugin": {
+        "Category": "Appearance",
+        "Description": "Desenfoque de KWin con el canto de vidrio de Aurora en paneles y avisos",
+        "EnabledByDefault": false,
+        "License": "GPL",
+        "Name": "Vidrio de Aurora"
+    }
+}

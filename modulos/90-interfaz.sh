@@ -116,6 +116,34 @@ _aurora_grabar_pantalla() {
     rm -rf "$b"
 }
 
+# Vidrio de Aurora: el desenfoque de KWin con el canto doblado como una lente, para paneles, avisos y
+# bocadillos. Se compila contra el KWin del equipo y se rehace cuando se actualiza. Si no se puede, se
+# queda el desenfoque normal. El dock y los widgets llevan el suyo (VidrioLiquido.qml), sin compilar nada.
+_aurora_vidrio() {
+    info "Vidrio de paneles, avisos y menús..."
+    instalar_apt kwin-dev extra-cmake-modules libkdecorations3-dev libkf6config-dev libkf6coreaddons-dev \
+                 qt6-base-dev libepoxy-dev libxcb-composite0-dev libxcb-randr0-dev libxcb-shm0-dev libxcb-res0-dev \
+                 libxcb-sync-dev libxcb-damage0-dev libxcb-xfixes0-dev cmake g++ make
+    ejecutar sudo rm -rf /usr/local/share/aurora/vidrio-kwin
+    ejecutar sudo install -d -m 0755 /usr/local/share/aurora/vidrio-kwin
+    ejecutar sudo cp -r "$AURORA_SRC/vidrio/kwin/." /usr/local/share/aurora/vidrio-kwin/
+    ejecutar sudo chmod -R a+rX /usr/local/share/aurora/vidrio-kwin
+    if [[ "${MODO_SIMULAR:-0}" == "1" ]]; then
+        ejecutar "compilar el vidrio con aurora-vidrio y crear /etc/apt/apt.conf.d/99-aurora-vidrio"; return 0
+    fi
+    printf '%s\n' '// Aurora: tras actualizar KWin, rehace el vidrio de los paneles para la versión nueva' \
+        'DPkg::Post-Invoke { "if [ -x /usr/local/bin/aurora-vidrio ]; then /usr/local/bin/aurora-vidrio instalar >/dev/null 2>&1 || true; fi"; };' \
+        | sudo tee /etc/apt/apt.conf.d/99-aurora-vidrio >/dev/null
+    mkdir -p "$HOME/.config/autostart"
+    cp "$AURORA_SRC/aplicaciones/aurora-vidrio.desktop" "$HOME/.config/autostart/aurora-vidrio.desktop"
+    if sudo /usr/local/bin/aurora-vidrio instalar 2>>"${REGISTRO:-/dev/null}" && /usr/local/bin/aurora-vidrio activar; then
+        ok "Vidrio listo"
+    else
+        /usr/local/bin/aurora-vidrio normal
+        aviso "No se pudo preparar el vidrio de los paneles; se queda el desenfoque normal."
+    fi
+}
+
 # ¿Está el estilo «aurora»? (si no, se usa kvantum directamente)
 _aurora_hay_estilo() {
     compgen -G "/usr/lib/*/qt6/plugins/styles/libaurora.so" >/dev/null || [[ "${MODO_SIMULAR:-0}" == "1" ]]
@@ -349,6 +377,8 @@ aurora-cristal 50 2>/dev/null
 aurora-captura parar 2>/dev/null
 aurora-barra normal 2>/dev/null
 kwriteconfig6 --file kwinrc --group Plugins --key aurora_todasEnabled false
+rm -f "$HOME/.config/autostart/aurora-vidrio.desktop"; aurora-vidrio normal 2>/dev/null
+sudo rm -f /etc/apt/apt.conf.d/99-aurora-vidrio; sudo /usr/local/bin/aurora-vidrio quitar 2>/dev/null
 aurora-modo fin 2>/dev/null; rm -f "$HOME/.config/autostart/aurora-modo-restaurar.desktop"; sudo rm -f /etc/sudoers.d/aurora-modo
 rm -f "$HOME/.config/autostart/aurora-lugares.desktop"
 sudo rm -f /etc/apt/apt.conf.d/99-aurora-textos; sudo /usr/local/bin/aurora-textos quitar 2>/dev/null
@@ -573,7 +603,11 @@ FIN
     _kw --file kwinrc --group org.kde.kdecoration2 --key ButtonsOnLeft "XIA"
     _kw --file kwinrc --group org.kde.kdecoration2 --key ButtonsOnRight ""
     _kw --file kwinrc --group org.kde.kdecoration2 --key BorderSize "Normal"
-    _kw --file kwinrc --group Plugins --key blurEnabled true
+    if systemd-detect-virt --vm --quiet 2>/dev/null; then
+        _kw --file kwinrc --group Plugins --key aurora_vidrioEnabled false      # ver 6a
+    else
+        _aurora_vidrio
+    fi
     _kw --file kwinrc --group Plugins --key magiclampEnabled true
     _kw --file kwinrc --group Plugins --key squashEnabled false
     # Alt+Tab: tira de cristal con las ventanas (tabbox/aurora)

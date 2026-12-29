@@ -1,20 +1,17 @@
 import QtQuick
-import QtQuick.Effects
 import QtQuick.Window
 import QtCore
 import org.kde.kirigami as Kirigami
 
-// Cristal esmerilado de los widgets del escritorio (mismo archivo en todos los widgets de Aurora).
-// KWin no desenfoca lo que hay detrás de un widget del escritorio, así que el «cristal» se hace aquí:
-// el fondo de pantalla de ahora ya desenfocado (~/.cache/aurora/fondo-cristal.png: lo prepara aurora-fondo
-// una vez para todo el sistema),
-// recortado con la forma del widget y con un velo claro u oscuro encima.
+// Vidrio líquido de los widgets del escritorio (mismo archivo en todos los widgets de Aurora).
+// KWin no desenfoca lo que hay detrás de un widget del escritorio, así que el vidrio se hace aquí con
+// el fondo de pantalla de ahora (~/.cache/aurora: lo prepara aurora-fondo una vez para todo el sistema).
 // Sin gráfica (máquina virtual sin 3D) no se dibuja y el widget usa el fondo normal del tema.
 Item {
     id: c
     default property alias contenido: interior.data
     readonly property url fondo: StandardPaths.writableLocation(StandardPaths.GenericCacheLocation) + "/aurora/fondo-cristal.png"
-    readonly property bool activo: GraphicsInfo.api !== GraphicsInfo.Software && imgFondo.lista
+    readonly property bool activo: GraphicsInfo.api !== GraphicsInfo.Software && vidrio.lista
     readonly property real relleno: 14       // igual que el margen del fondo del tema: el widget no cambia de tamaño
     readonly property real radio: 22
     readonly property bool oscuro: Kirigami.Theme.textColor.hslLightness > 0.5
@@ -38,38 +35,17 @@ Item {
         x: 3; y: 5; width: c.width - 6; height: c.height
         radius: c.radio; color: Qt.rgba(0, 0, 0, c.oscuro ? 0.28 : 0.10)
     }
-    Item {
-        id: vidrio
-        visible: c.activo
-        anchors.fill: parent
-        clip: true
-        layer.enabled: visible
-        layer.effect: MultiEffect {
-            maskEnabled: true; maskSource: mascara
-            maskThresholdMin: 0.5; maskSpreadAtMin: 1.0
-        }
-        FondoCristal {
-            id: imgFondo
-            source: c.fondo
-            width: Screen.width; height: Screen.height
-            x: c.origen.x; y: c.origen.y
-        }
-    }
-    Item {
-        id: mascara
-        visible: false; layer.enabled: true
-        width: c.width; height: c.height
-        Rectangle { anchors.fill: parent; radius: c.radio; color: "black" }
-    }
     Nivel { id: nivel }
-    // velo y borde fino de luz
-    Rectangle {
-        visible: c.activo
+    HoverHandler { id: encima }
+    VidrioLiquido {
+        id: vidrio
         anchors.fill: parent
-        radius: c.radio
-        color: c.oscuro ? Qt.rgba(0.11, 0.10, 0.19, nivel.opacidad(0.46, 0.24, 0.95)) : Qt.rgba(1, 1, 1, nivel.opacidad(0.50, 0.28, 0.95))
-        border.width: 1
-        border.color: c.oscuro ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.75)
+        fondo: c.fondo; oscuro: c.oscuro; radio: c.radio
+        origen: Qt.point(-c.origen.x, -c.origen.y)
+        velo: c.oscuro ? Qt.rgba(0.11, 0.10, 0.19, nivel.opacidad(0.44, 0.22, 0.95)) : Qt.rgba(1, 1, 1, nivel.opacidad(0.46, 0.26, 0.95))
+        raton: encima.point.position
+        luz: encima.hovered ? 0.7 : 0
+        Behavior on luz { NumberAnimation { duration: 180; easing.type: Easing.InOutQuad } }
     }
     Item {
         id: interior

@@ -59,50 +59,29 @@ Item {
         Rectangle { x: 3; y: 6; width: parent.width - 6; height: v.altoContenido - 4; radius: v.radio
             color: Qt.rgba(0, 0, 0, v.oscuro ? 0.30 : 0.12) }
 
-        // forma = rectángulo redondeado + piquito (máscara del cristal)
-        Item {
-            id: forma
-            visible: false; layer.enabled: true
-            width: cuerpo.width; height: cuerpo.height
-            Rectangle { width: parent.width; height: v.altoContenido; radius: v.radio; color: "black" }
-            Rectangle { visible: v.conPico; width: 15; height: 15; rotation: 45; color: "black"
-                x: Math.max(v.radio, Math.min(parent.width - v.radio, v.picoX - 6)) - 7.5; y: v.altoContenido - 9 }
-        }
-        Item {
+        Nivel { id: nivel }
+        readonly property real pico: Math.max(v.radio, Math.min(width - v.radio, v.picoX - 6))
+        HoverHandler { id: encima }
+        VidrioLiquido {
             id: vidrio
             anchors.fill: parent
-            visible: v.conEfectos && imgFondo.lista
-            layer.enabled: visible
-            layer.effect: MultiEffect { maskEnabled: true; maskSource: forma; maskThresholdMin: 0.5; maskSpreadAtMin: 1.0 }
-            clip: true
-            FondoCristal {
-                id: imgFondo
-                source: v.fondo
-                width: Screen.width; height: Screen.height
-                x: v.origen.x; y: v.origen.y
-            }
+            fondo: v.fondo; oscuro: v.oscuro; radio: v.radio; altoCaja: v.altoContenido
+            pico: v.conPico ? cuerpo.pico : -1
+            origen: Qt.point(-v.origen.x, -v.origen.y)
+            // algo más tapado que el dock: aquí se lee texto
+            velo: v.oscuro ? Qt.rgba(0.10, 0.09, 0.17, nivel.opacidad(0.58, 0.30, 0.96)) : Qt.rgba(0.96, 0.955, 0.99, nivel.opacidad(0.58, 0.30, 0.96))
+                raton: encima.point.position
+            luz: encima.hovered ? 0.7 : 0
+            Behavior on luz { NumberAnimation { duration: 180; easing.type: Easing.InOutQuad } }
         }
-        Nivel { id: nivel }
-        // velo (algo más tapado que el dock: aquí se lee texto) y borde de luz
+        // sin gráfica 3D: tarjeta lisa con su piquito
         Item {
-            anchors.fill: parent
-            layer.enabled: true
-            layer.effect: MultiEffect { maskEnabled: true; maskSource: forma; maskThresholdMin: 0.5; maskSpreadAtMin: 1.0 }
-            Rectangle { anchors.fill: parent
-                color: vidrio.visible ? (v.oscuro ? Qt.rgba(0.09, 0.08, 0.16, nivel.opacidad(0.62, 0.32, 0.96)) : Qt.rgba(1, 1, 1, nivel.opacidad(0.55, 0.30, 0.96)))
-                                      : (v.oscuro ? Qt.rgba(0.13, 0.12, 0.21, 0.96) : Qt.rgba(0.96, 0.96, 0.99, 0.97)) }
+            anchors.fill: parent; visible: !vidrio.visible
+            readonly property color tono: v.oscuro ? Qt.rgba(0.13, 0.12, 0.21, 1) : Qt.rgba(0.96, 0.96, 0.99, 1)
+            Rectangle { visible: v.conPico; width: 15; height: 15; rotation: 45; color: parent.tono; x: cuerpo.pico - 7.5; y: v.altoContenido - 9 }
+            Rectangle { width: parent.width; height: v.altoContenido; radius: v.radio; color: parent.tono
+                border.width: 1; border.color: v.oscuro ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(1, 1, 1, 0.75) }
         }
-        Rectangle {
-            width: parent.width; height: v.altoContenido; radius: v.radio; color: "transparent"
-            border.width: 1; border.color: v.oscuro ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(1, 1, 1, 0.75)
-        }
-        // filo de luz arriba
-        Rectangle { x: v.radio * 0.6; y: 1; width: parent.width - v.radio * 1.2; height: 1
-            gradient: Gradient { orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0) }
-                GradientStop { position: 0.2; color: Qt.rgba(1, 1, 1, v.oscuro ? 0.35 : 0.85) }
-                GradientStop { position: 0.8; color: Qt.rgba(1, 1, 1, v.oscuro ? 0.35 : 0.85) }
-                GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0) } } }
         Item {
             id: interior
             width: parent.width; height: v.altoContenido
