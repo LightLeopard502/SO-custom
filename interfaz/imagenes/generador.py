@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Motor de imágenes y vídeos de Aurora: los crea en tu PC con ComfyUI (Z-Image Turbo y Wan 2.2).
+"""Motor de imágenes y vídeos de Aurora: los crea en tu PC con ComfyUI (Flux.1 Dev y Wan 2.2 de 14B).
 
 Lo usan la app «Imágenes», Auraxia (herramienta crear_imagen) y la orden aurora-imagen:
 
@@ -50,16 +50,30 @@ CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "aurora
 USO = CACHE / "imagenes-uso"            # su fecha = última vez que se usó (para apagarlo en reposo)
 PARAR = CACHE / "imagenes-parar"        # su fecha = última vez que se pidió cancelar
 SALIDA_COMFY = CACHE / "comfyui-salida"
+CARGADO = CACHE / "imagenes-modelo"     # qué modelos tiene cargados el generador: «imagen», «video» o nada
 REPOSO_MIN = 10
 
-MODELO = "z_image_turbo_int8_convrot.safetensors"
-CODIFICADOR = "qwen_3_4b_fp8_mixed.safetensors"
+# imágenes: Flux.1 Dev comprimido (GGUF), para que quepa en 8 GB de gráfica. Ojo con su licencia: las imágenes
+# que salen se pueden usar en trabajos de la empresa, pero el modelo no se puede ofrecer como servicio de pago
+MODELO = "flux1-dev-Q4_K_S.gguf"
+CODIFICADOR = "t5-v1_1-xxl-encoder-Q4_K_S.gguf"
+CODIFICADOR_2 = "clip_l.safetensors"
 VAE = "ae.safetensors"
-# vídeos: Wan 2.2 de 5B (licencia Apache 2.0, también vale para trabajos de la empresa). Hay versiones
-# «turbo» mucho más rápidas, pero su licencia prohíbe el uso comercial
-MODELO_VIDEO = "Wan2_2-TI2V-5B_fp8_e4m3fn_scaled_KJ.safetensors"
+# vídeos: Wan 2.2 de 14B (licencia Apache 2.0). Son dos modelos que trabajan uno detrás de otro: el primero
+# decide el movimiento (high noise) y el segundo, el detalle fino (low noise)
+MODELO_VIDEO = "Wan2.2-I2V-A14B-HighNoise-Q3_K_M.gguf"
+MODELO_VIDEO_2 = "Wan2.2-I2V-A14B-LowNoise-Q3_K_M.gguf"
 CODIFICADOR_VIDEO = "umt5_xxl_fp8_e4m3fn_scaled.safetensors"
-VAE_VIDEO = "wan2.2_vae.safetensors"
+VAE_VIDEO = "wan_2.1_vae.safetensors"
+# aceleradores (LightX2V): 4 pasos en vez de 20. Los usa la calidad «rápida»
+LORA_VIDEO = "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors"
+LORA_VIDEO_2 = "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors"
+# dónde va cada uno dentro de ComfyUI (las mismas carpetas que usa modulos/40-ia.sh)
+ARCHIVOS_IMAGEN = (f"models/unet/{MODELO}", f"models/clip/{CODIFICADOR}", f"models/clip/{CODIFICADOR_2}",
+                   f"models/vae/{VAE}", "custom_nodes/ComfyUI-GGUF/nodes.py")
+ARCHIVOS_VIDEO = (f"models/unet/{MODELO_VIDEO}", f"models/unet/{MODELO_VIDEO_2}", f"models/clip/{CODIFICADOR_VIDEO}",
+                  f"models/vae/{VAE_VIDEO}", f"models/loras/{LORA_VIDEO}", f"models/loras/{LORA_VIDEO_2}",
+                  "custom_nodes/ComfyUI-GGUF/nodes.py", "custom_nodes/aurora/__init__.py")
 
 FORMATOS = {
     "cuadrada": (1024, 1024),
@@ -80,19 +94,22 @@ ESTILOS = {
 }
 NOMBRES_ESTILO = {"ilustración": "ilustracion", "dibujo": "ilustracion", "realista": "foto", "fotografia": "foto",
                   "fotografía": "foto", "acuarela": "acuarela", "3D": "3d"}
-# medidas de vídeo por calidad (múltiplos de 32, como pide el modelo)
+# medidas de vídeo por calidad (múltiplos de 16, como pide el modelo)
 MEDIDAS_VIDEO = {
-    "rapida": {"cuadrada": (704, 704), "horizontal": (960, 544), "vertical": (544, 960)},
-    "alta": {"cuadrada": (960, 960), "horizontal": (1280, 704), "vertical": (704, 1280)},
+    "rapida": {"cuadrada": (640, 640), "horizontal": (832, 480), "vertical": (480, 832)},
+    "alta": {"cuadrada": (720, 720), "horizontal": (960, 544), "vertical": (544, 960)},
 }
-FPS = 24
-PASOS_VIDEO = 20
+# los ajustes de la plantilla oficial de ComfyUI: «rápida» con los aceleradores, «alta» sin ellos
+AJUSTES_VIDEO = {"rapida": {"pasos": 4, "cfg": 1.0, "lora": True}, "alta": {"pasos": 20, "cfg": 3.5, "lora": False}}
+FPS = 16
 # lo que NO debe salir en el vídeo (la lista de la plantilla oficial, en inglés)
 NEGATIVO_VIDEO = ("static, still picture, overexposed, blurred details, subtitles, text, watermark, worst quality, low quality, "
                   "jpeg artifacts, ugly, deformed, disfigured, extra fingers, poorly drawn hands, poorly drawn face, "
                   "malformed limbs, fused fingers, messy background, three legs, walking backwards")
-PASOS = 8
-NODO_MUESTREO = "8"       # el KSampler de flujo() y flujo_video(): el que cuenta los pasos
+PASOS = 28
+GUIA = 3.5                # cuánto caso le hace Flux a la descripción
+NODO_MUESTREO = "8"       # el que cuenta los pasos en flujo(), y la primera fase en flujo_video()
+NODO_MUESTREO_2 = "15"    # la segunda fase del vídeo
 NODO_DECODIFICAR = "9"    # lo que va después de los pasos (en vídeo tarda un rato)
 
 
@@ -131,19 +148,18 @@ def miniatura(ruta):
     return str(mini) if mini.exists() else ""
 
 
-def _estan(difusion, codificador, vae):
-    m = DIR_COMFY / "models"
-    archivos = (m / "diffusion_models" / difusion, m / "text_encoders" / codificador, m / "vae" / vae)
+def _estan(archivos):
     # «.parcial» = la descarga se cortó a medias (la termina el instalador)
-    return (DIR_COMFY / "main.py").exists() and all(a.exists() and not Path(f"{a}.parcial").exists() for a in archivos)
+    rutas = [DIR_COMFY / a for a in ("main.py", *archivos)]
+    return all(a.exists() and not Path(f"{a}.parcial").exists() for a in rutas)
 
 
 def instalado():
-    return _estan(MODELO, CODIFICADOR, VAE)
+    return _estan(ARCHIVOS_IMAGEN)
 
 
 def instalado_video():
-    return _estan(MODELO_VIDEO, CODIFICADOR_VIDEO, VAE_VIDEO)
+    return _estan(ARCHIVOS_VIDEO)
 
 
 def tiempo_corto(seg):
@@ -287,6 +303,7 @@ def liberar():
         return False
     try:
         _http("POST", COMFY + "/free", {"unload_models": True, "free_memory": True}, timeout=10)
+        CARGADO.unlink(missing_ok=True)
         return True
     except (OSError, urllib.error.URLError):
         return False
@@ -327,17 +344,21 @@ def _ollama_modelo():
 
 
 def preguntar_ia(texto, tokens=200, timeout=120):
+    # la IA y los modelos de imagen no caben juntos en 16 GB de RAM: si están cargados, se sueltan antes
+    if CARGADO.exists() and liberar():
+        time.sleep(1.5)
     cuerpo = {"model": _ollama_modelo(), "prompt": texto, "stream": False, "think": False, "keep_alive": "5m",
               "options": {"temperature": 0.2, "num_predict": tokens}}
     r = _http("POST", OLLAMA + "/api/generate", cuerpo, timeout=timeout)
     return re.sub(r"<think>.*?</think>", "", (r or {}).get("response", ""), flags=re.S).strip()
 
 
-def _ingles_video(texto):
-    """La descripción de lo que se mueve, en inglés (el modelo la entiende mejor). Si no se puede, tal cual."""
+def _al_ingles(texto, que="image"):
+    """La descripción en inglés: Flux y Wan casi no entienden español. Si Ollama no contesta, tal cual."""
     try:
-        r = preguntar_ia("Translate this video description to English. Keep every detail, add nothing. Answer only with "
-                         f"the translation.\n\n{texto}", tokens=200)
+        r = preguntar_ia(f"Translate this {que} description to English. Keep every detail, add nothing, and leave any text in "
+                         "quotes exactly as written. If it is already in English, repeat it. Answer only with the "
+                         f"translation, in one line.\n\n{texto}", tokens=400)
         return r.split("\n")[0].strip() or texto
     except (OSError, urllib.error.URLError, ValueError):
         return texto
@@ -373,42 +394,48 @@ def mejorar(texto, estilo="libre"):
 
 # ---------------------------------------------------------------- flujo de ComfyUI
 def flujo(descripcion, ancho, alto, semilla, prefijo="aurora"):
-    """El mismo flujo que la plantilla oficial «Z-Image-Turbo Int8: Text to Image» de ComfyUI."""
+    """El mismo flujo que la plantilla oficial «Flux.1 Dev» de ComfyUI, con los modelos en GGUF."""
     return {
-        "1": {"class_type": "UNETLoader", "inputs": {"unet_name": MODELO, "weight_dtype": "default"}},
-        "2": {"class_type": "CLIPLoader", "inputs": {"clip_name": CODIFICADOR, "type": "lumina2", "device": "default"}},
+        "1": {"class_type": "UnetLoaderGGUF", "inputs": {"unet_name": MODELO}},
+        "2": {"class_type": "DualCLIPLoaderGGUF", "inputs": {"clip_name1": CODIFICADOR, "clip_name2": CODIFICADOR_2,
+                                                             "type": "flux"}},
         "3": {"class_type": "VAELoader", "inputs": {"vae_name": VAE}},
-        "4": {"class_type": "ModelSamplingAuraFlow", "inputs": {"model": ["1", 0], "shift": 3}},
         "5": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["2", 0], "text": descripcion}},
+        "4": {"class_type": "FluxGuidance", "inputs": {"conditioning": ["5", 0], "guidance": GUIA}},
         "6": {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["5", 0]}},
         "7": {"class_type": "EmptySD3LatentImage", "inputs": {"width": ancho, "height": alto, "batch_size": 1}},
         "8": {"class_type": "KSampler", "inputs": {
-            "model": ["4", 0], "positive": ["5", 0], "negative": ["6", 0], "latent_image": ["7", 0],
-            "seed": semilla, "steps": PASOS, "cfg": 1.0, "sampler_name": "res_multistep",
+            "model": ["1", 0], "positive": ["4", 0], "negative": ["6", 0], "latent_image": ["7", 0],
+            "seed": semilla, "steps": PASOS, "cfg": 1.0, "sampler_name": "euler",
             "scheduler": "simple", "denoise": 1.0}},
         "9": {"class_type": "VAEDecode", "inputs": {"samples": ["8", 0], "vae": ["3", 0]}},
         "10": {"class_type": "SaveImage", "inputs": {"images": ["9", 0], "filename_prefix": prefijo}},
     }
 
 
-def flujo_video(descripcion, imagen, ancho, alto, cuadros, semilla):
-    """El mismo flujo que la plantilla oficial «Wan 2.2 5B» de ComfyUI, partiendo de una imagen.
+def flujo_video(descripcion, imagen, ancho, alto, cuadros, semilla, calidad="rapida"):
+    """El mismo flujo que la plantilla oficial «Wan 2.2 14B I2V» de ComfyUI, pero con las piezas de Aurora
+    (nodo-comfyui/), que sueltan cada modelo antes de cargar el siguiente: los tres juntos no caben en 16 GB.
     imagen: nombre del archivo dentro de la carpeta input de ComfyUI."""
+    a = AJUSTES_VIDEO[calidad]
+    mitad = a["pasos"] // 2
+
+    def fase(modelo, lora, latente, desde, hasta):
+        return {"class_type": "AuroraFaseWan", "inputs": {
+            "positivo": ["7", 0], "negativo": ["7", 1], "latente": latente, "modelo": modelo,
+            "lora": lora if a["lora"] else "", "shift": 5.0, "semilla": semilla, "pasos": a["pasos"],
+            "cfg": a["cfg"], "desde": desde, "hasta": hasta}}
     return {
-        "1": {"class_type": "UNETLoader", "inputs": {"unet_name": MODELO_VIDEO, "weight_dtype": "default"}},
-        "2": {"class_type": "CLIPLoader", "inputs": {"clip_name": CODIFICADOR_VIDEO, "type": "wan", "device": "default"}},
         "3": {"class_type": "VAELoader", "inputs": {"vae_name": VAE_VIDEO}},
-        "4": {"class_type": "ModelSamplingSD3", "inputs": {"model": ["1", 0], "shift": 8.0}},
-        "5": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["2", 0], "text": descripcion}},
-        "6": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["2", 0], "text": NEGATIVO_VIDEO}},
+        "5": {"class_type": "AuroraTextoWan", "inputs": {"codificador": CODIFICADOR_VIDEO, "texto": descripcion,
+                                                         "evitar": NEGATIVO_VIDEO}},
         "11": {"class_type": "LoadImage", "inputs": {"image": imagen}},
-        "7": {"class_type": "Wan22ImageToVideoLatent", "inputs": {
-            "vae": ["3", 0], "width": ancho, "height": alto, "length": cuadros, "batch_size": 1, "start_image": ["11", 0]}},
-        "8": {"class_type": "KSampler", "inputs": {
-            "model": ["4", 0], "positive": ["5", 0], "negative": ["6", 0], "latent_image": ["7", 0],
-            "seed": semilla, "steps": PASOS_VIDEO, "cfg": 5.0, "sampler_name": "uni_pc",
-            "scheduler": "simple", "denoise": 1.0}},
-        "9": {"class_type": "VAEDecode", "inputs": {"samples": ["8", 0], "vae": ["3", 0]}},
+        "7": {"class_type": "WanImageToVideo", "inputs": {
+            "positive": ["5", 0], "negative": ["5", 1], "vae": ["3", 0], "width": ancho, "height": alto,
+            "length": cuadros, "batch_size": 1, "start_image": ["11", 0]}},
+        NODO_MUESTREO: fase(MODELO_VIDEO, LORA_VIDEO, ["7", 2], 0, mitad),
+        NODO_MUESTREO_2: fase(MODELO_VIDEO_2, LORA_VIDEO_2, [NODO_MUESTREO, 0], mitad, a["pasos"]),
+        "9": {"class_type": "VAEDecode", "inputs": {"samples": [NODO_MUESTREO_2, 0], "vae": ["3", 0]}},
         "10": {"class_type": "CreateVideo", "inputs": {"images": ["9", 0], "fps": float(FPS)}},
         "12": {"class_type": "SaveVideo", "inputs": {"video": ["10", 0], "filename_prefix": "aurora-video",
                                                      "format": "auto", "codec": "auto"}},
@@ -533,12 +560,14 @@ def crear(texto, formato="cuadrada", estilo="foto", n=1, avisar=None, ingles="",
     texto = (texto or "").strip()
     if not texto:
         raise ValueError("Escribe primero qué quieres ver en la imagen.")
-    descripcion = (ingles or texto).strip()
     motivo = filtro.comprobar(f"{texto}\n{ingles}" if ingles else texto,
                               ia=lambda t: preguntar_ia(t, tokens=6, timeout=120))
     if motivo:
         raise ValueError(motivo)
-    extra = ", ".join(x for x in (ESTILOS[estilo], filtro.refuerzo(descripcion)) if x)
+    descripcion = ingles.strip() or _al_ingles(texto)
+    if descripcion != texto:
+        ingles = descripcion          # se guarda con la imagen: «otra versión» no tiene que volver a traducir
+    extra = ", ".join(x for x in (ESTILOS[estilo], filtro.refuerzo(f"{texto}\n{descripcion}")) if x)
     final = f"{descripcion.rstrip('.')}. {extra}" if extra else descripcion
     ancho, alto = medidas(formato)
     semilla_base = ficha(parecida_a).get("semilla") if parecida_a else None
@@ -596,15 +625,14 @@ def _parado(parar):
 
 def _cambiar_a(que):
     """Los modelos de imagen y de vídeo no caben juntos en 16 GB de RAM: al cambiar, se suelta el otro."""
-    marca = CACHE / "imagenes-modelo"
     try:
-        antes = marca.read_text().strip()
+        antes = CARGADO.read_text().strip()
     except OSError:
         antes = ""
     if antes not in ("", que) and liberar():
         time.sleep(1.5)            # lo hace en segundo plano: que le dé tiempo antes del siguiente trabajo
     CACHE.mkdir(parents=True, exist_ok=True)
-    marca.write_text(que)
+    CARGADO.write_text(que)
 
 
 def formato_de(ruta):
@@ -641,7 +669,7 @@ def crear_video(texto, desde="", segundos=3, calidad="rapida", formato="horizont
         raise ValueError(motivo)
     parado = _parado(parar)
     t0 = time.time()
-    ingles = ingles or _ingles_video(texto)
+    ingles = ingles or _al_ingles(texto, "video")
     if not desde:
         avisar({"tipo": "estado", "texto": "Creando la primera imagen…"})
         vista = lambda e: avisar(e) if e["tipo"] in ("vista", "estado") else None      # noqa: E731
@@ -667,10 +695,10 @@ def crear_video(texto, desde="", segundos=3, calidad="rapida", formato="horizont
     try:
         _copiar_como_png(desde, entrada)
         ws = _WS(COMFY_HOST, COMFY_PUERTO, f"/ws?clientId={cliente}")
-        avisar({"tipo": "progreso", "imagen": 1, "de": 1, "paso": 0, "pasos": PASOS_VIDEO, "porcentaje": 0})
+        avisar({"tipo": "progreso", "imagen": 1, "de": 1, "paso": 0, "pasos": AJUSTES_VIDEO[calidad]["pasos"], "porcentaje": 0})
         try:
-            pid = _encolar(flujo_video(descripcion, entrada.name, ancho, alto, segundos * FPS + 1, semilla), cliente)
-            _esperar(ws, pid, 0, 1, avisar, parado, "Montando el vídeo…")
+            pid = _encolar(flujo_video(descripcion, entrada.name, ancho, alto, segundos * FPS + 1, semilla, calidad), cliente)
+            _esperar(ws, pid, 0, 1, avisar, parado, AJUSTES_VIDEO[calidad]["pasos"])
         except Cancelada:
             return {"rutas": [], "desde": desde, "segundos": round(time.time() - t0, 1)}
         partes = {ext: datos for ext, datos in _resultado(pid, con_extension=True)}
@@ -716,8 +744,13 @@ def _encolar(trabajo, cliente):
     return r["prompt_id"]
 
 
-def _esperar(ws, pid, i, n, avisar, parado, al_final=""):
-    """Sigue un trabajo hasta que acaba, contando el progreso."""
+# lo que se cuenta en cada parte de un vídeo que tarda y no tiene pasos
+PARTES_VIDEO = {"5": "Entendiendo la descripción…", NODO_MUESTREO: "Creando el movimiento…",
+                NODO_MUESTREO_2: "Afinando el detalle…", NODO_DECODIFICAR: "Montando el vídeo…"}
+
+
+def _esperar(ws, pid, i, n, avisar, parado, pasos_video=0):
+    """Sigue un trabajo hasta que acaba, contando el progreso. pasos_video: los de las dos fases juntas."""
     while True:
         if parado():
             # quitarlo de la cola por si aún no había empezado, y pararlo si ya estaba en marcha
@@ -739,17 +772,20 @@ def _esperar(ws, pid, i, n, avisar, parado, al_final=""):
         t, d = m.get("type"), m.get("data") or {}
         if d.get("prompt_id") not in (None, pid):
             continue
-        if t == "progress" and str(d.get("node") or NODO_MUESTREO) == NODO_MUESTREO:
-            paso, pasos = d.get("value", 0), d.get("max", PASOS) or PASOS
+        nodo = str(d.get("node") or NODO_MUESTREO)
+        if t == "progress" and (nodo == NODO_MUESTREO or (pasos_video and nodo == NODO_MUESTREO_2)):
+            paso, pasos = d.get("value", 0), pasos_video or d.get("max", PASOS) or PASOS
+            if nodo == NODO_MUESTREO_2:          # cada fase cuenta desde 1
+                paso += pasos_video // 2
             avisar({"tipo": "progreso", "imagen": i + 1, "de": n, "paso": paso, "pasos": pasos,
                     "porcentaje": round(100 * (i + paso / pasos) / n)})
             marcar_uso()
         elif t == "execution_error":
-            raise RuntimeError(_error_claro(str(d.get("exception_message", "")), video=bool(al_final)))
+            raise RuntimeError(_error_claro(str(d.get("exception_message", "")), video=bool(pasos_video)))
         elif t == "execution_interrupted":
             raise Cancelada
-        elif t == "executing" and al_final and str(d.get("node")) == NODO_DECODIFICAR:
-            avisar({"tipo": "estado", "texto": al_final})
+        elif t == "executing" and pasos_video and str(d.get("node")) in PARTES_VIDEO:
+            avisar({"tipo": "estado", "texto": PARTES_VIDEO[str(d["node"])]})
         elif t == "executing" and d.get("node") is None and d.get("prompt_id") == pid:
             return          # llega cuando el resultado ya está guardado en el historial
 

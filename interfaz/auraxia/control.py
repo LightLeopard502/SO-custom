@@ -266,7 +266,7 @@ HERRAMIENTAS = [
             "descripcion": {"type": "string"},
             "desde": {"type": "string", "description": "Ruta de la imagen con la que empieza («anima la 2» = la ruta de la 2). Vacío si no parte de ninguna"},
             "segundos": {"type": "integer", "enum": [3, 5], "description": "3 si no dice otra cosa"},
-            "calidad": {"type": "string", "enum": ["rapida", "alta"], "description": "rapida si no pide más calidad (alta tarda mucho más)"},
+            "calidad": {"type": "string", "enum": ["rapida", "alta"], "description": "rapida si no pide la mejor calidad (alta puede tardar media hora o más)"},
             "formato": {"type": "string", "enum": ["horizontal", "vertical", "cuadrada"]},
             "que_hace": {"type": "string"}},
             "required": ["descripcion", "que_hace"]}}},
