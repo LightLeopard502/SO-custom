@@ -12,28 +12,41 @@
 #    en los 8 GB de la RTX 4060, entiende imágenes (la captura inteligente) y sabe usar
 #    herramientas (el control del PC). Gratis y sin internet. En una máquina virtual se
 #    baja el de 4B, que va bien sin gráfica.
-#  - Generador de imágenes (opcional, solo con gráfica NVIDIA): ComfyUI + Z-Image Turbo
-#    (fotos realistas, licencia Apache 2.0) en ~/ia/comfyui. Unos 12 GB de modelos.
+#  - Generador de imágenes (opcional, solo con gráfica NVIDIA): ComfyUI + Flux.1 Dev
+#    comprimido (GGUF) en ~/ia/comfyui. Unos 10 GB de modelos.
 #    Lo usan la app «Imágenes», Auraxia y la orden  aurora-imagen crear "..."
 #    Solo se enciende al pedir una imagen y se apaga solo tras 10 minutos sin usarlo.
-#  - Vídeos cortos (opcional, con lo anterior): Wan 2.2 de 5B. Unos 13 GB más de modelos.
+#  - Vídeos cortos (opcional, con lo anterior): Wan 2.2 de 14B en dos fases, con los
+#    aceleradores LightX2V de 4 pasos. Unos 24 GB más de modelos.
+#  - Los modelos de antes (Z-Image Turbo y Wan 2.2 de 5B) se borran solos al actualizar.
 # =============================================================================
 
 DIR_IA="${DIR_IA:-$HOME/ia}"
 DIR_COMFYUI="$DIR_IA/comfyui"
-# Archivos del modelo de imágenes (versión int8: cabe en 8 GB y casi no pierde calidad)
-URL_ZIMAGE="https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files"
-MODELOS_IMAGEN=(
-    "diffusion_models|z_image_turbo_int8_convrot.safetensors|diffusion_models/z_image_turbo_int8_convrot.safetensors|be517ebd47c912a5626a588e1aeea43e6be4a43c0cdcd2b48a2a780d9f358635"
-    "text_encoders|qwen_3_4b_fp8_mixed.safetensors|text_encoders/qwen_3_4b_fp8_mixed.safetensors|"
-    "vae|ae.safetensors|vae/ae.safetensors|"
-)
-# Vídeos cortos (opcional): Wan 2.2 de 5B, licencia Apache 2.0. La versión fp8 cabe en 8 GB de gráfica
 URL_HF="https://huggingface.co"
+# Cada modelo: carpeta dentro de ComfyUI/models | archivo | de dónde se baja | sha256 (si se conoce)
+# Los nombres tienen que coincidir con los de interfaz/imagenes/generador.py
+MODELOS_IMAGEN=(
+    "unet|flux1-dev-Q4_K_S.gguf|city96/FLUX.1-dev-gguf/resolve/main|"
+    "clip|t5-v1_1-xxl-encoder-Q4_K_S.gguf|city96/t5-v1_1-xxl-encoder-gguf/resolve/main|"
+    "clip|clip_l.safetensors|comfyanonymous/flux_text_encoders/resolve/main|"
+    # el VAE de Flux. En black-forest-labs hay que iniciar sesión para bajarlo; este es el mismo archivo, sin cuenta
+    "vae|ae.safetensors|Comfy-Org/z_image_turbo/resolve/main/split_files/vae|afc8e28272cd15db3919bacdb6918ce9c1ed22e96cb12c4d5ed0fba823529e38"
+)
 MODELOS_VIDEO=(
-    "diffusion_models|Wan2_2-TI2V-5B_fp8_e4m3fn_scaled_KJ.safetensors|Kijai/WanVideo_comfy_fp8_scaled/resolve/main/TI2V|"
-    "text_encoders|umt5_xxl_fp8_e4m3fn_scaled.safetensors|Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files/text_encoders|"
-    "vae|wan2.2_vae.safetensors|Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/vae|"
+    "unet|Wan2.2-I2V-A14B-HighNoise-Q3_K_M.gguf|QuantStack/Wan2.2-I2V-A14B-GGUF/resolve/main/HighNoise|"
+    "unet|Wan2.2-I2V-A14B-LowNoise-Q3_K_M.gguf|QuantStack/Wan2.2-I2V-A14B-GGUF/resolve/main/LowNoise|"
+    "clip|umt5_xxl_fp8_e4m3fn_scaled.safetensors|Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files/text_encoders|"
+    "vae|wan_2.1_vae.safetensors|Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files/vae|"
+    "loras|wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors|Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/loras|"
+    "loras|wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors|Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/loras|"
+)
+# Los de antes (Z-Image Turbo y Wan 2.2 de 5B): ya no se usan y se borran para no ocupar sitio
+MODELOS_VIEJOS=(
+    "diffusion_models/z_image_turbo_int8_convrot.safetensors"
+    "text_encoders/qwen_3_4b_fp8_mixed.safetensors"
+    "diffusion_models/Wan2_2-TI2V-5B_fp8_e4m3fn_scaled_KJ.safetensors"
+    "vae/wan2.2_vae.safetensors"
 )
 VENV_PYTORCH="$DIR_IA/pytorch"
 # Modelo que se ofrece descargar. Se puede cambiar así:
@@ -114,13 +127,70 @@ _ia_bajar() {
     ok "$(basename "$destino") listo"
 }
 
+# Baja una lista de modelos. Falla si falta alguno, pero intenta todos.
+_ia_bajar_modelos() {
+    local m carpeta nombre ruta sha fallo=0
+    for m in "$@"; do
+        IFS='|' read -r carpeta nombre ruta sha <<<"$m"
+        _ia_bajar "$URL_HF/$ruta/$nombre" "$DIR_COMFYUI/models/$carpeta/$nombre" "$sha" || fallo=1
+    done
+    return "$fallo"
+}
+
+# Borra los modelos que ya no se usan y aprovecha los que sí (para no volver a bajarlos)
+_ia_quitar_modelos_viejos() {
+    local modelos="$DIR_COMFYUI/models" v gb
+    # el que entiende el texto de los vídeos es el mismo que antes: solo cambia de carpeta
+    local umt5="umt5_xxl_fp8_e4m3fn_scaled.safetensors"
+    if [[ -f "$modelos/text_encoders/$umt5" && ! -e "$modelos/clip/$umt5" ]]; then
+        ejecutar mkdir -p "$modelos/clip"
+        [[ -f "$modelos/text_encoders/$umt5.parcial" ]] && ejecutar mv "$modelos/text_encoders/$umt5.parcial" "$modelos/clip/"
+        ejecutar mv "$modelos/text_encoders/$umt5" "$modelos/clip/"
+    fi
+    for v in "${MODELOS_VIEJOS[@]}"; do
+        [[ -f "$modelos/$v" || -f "$modelos/$v.parcial" ]] || continue
+        gb="$(du -h "$modelos/$v" 2>/dev/null | cut -f1 || true)"
+        ejecutar rm -f "$modelos/$v" "$modelos/$v.parcial"
+        ok "Borrado el modelo antiguo $(basename "$v") (${gb:-0} liberados)"
+    done
+}
+
+# ¿Cabe lo que falta por bajar? Uso: _ia_cabe GB_QUE_OCUPAN_TODOS "${MODELOS[@]}"
+_ia_cabe() {
+    local gb="$1" m carpeta nombre resto tengo=0 libre; shift
+    for m in "$@"; do
+        IFS='|' read -r carpeta nombre resto <<<"$m"
+        tengo=$(( tengo + $(stat -c %s "$DIR_COMFYUI/models/$carpeta/$nombre" 2>/dev/null || echo 0) / 1000000000 ))
+    done
+    libre=$(( $(df -B1 --output=avail "$DIR_COMFYUI" 2>/dev/null | tail -1 || echo 0) / 1000000000 ))
+    [[ "$MODO_SIMULAR" == "1" ]] && return 0
+    (( libre >= gb - tengo + 5 )) && return 0          # 5 GB de margen para que el sistema respire
+    error "No hay sitio en el disco: hacen falta $(( gb - tengo + 5 )) GB libres y quedan $libre."
+    return 1
+}
+
+# Piezas añadidas a ComfyUI: la que lee modelos GGUF y la de Aurora (vídeos en dos fases sin llenar la RAM)
+_ia_piezas_comfyui() {
+    local py="$DIR_COMFYUI/venv/bin/python" gguf="$DIR_COMFYUI/custom_nodes/ComfyUI-GGUF" aurora="$DIR_COMFYUI/custom_nodes/aurora"
+    if [[ -d "$gguf/.git" ]]; then
+        [[ "$MODO_SIMULAR" == "1" ]] || git -C "$gguf" pull --ff-only -q 2>/dev/null || aviso "No se pudo actualizar ComfyUI-GGUF (se sigue con la versión que tienes)."
+    else
+        ejecutar git clone --depth 1 https://github.com/city96/ComfyUI-GGUF "$gguf" || { error "No se pudo descargar ComfyUI-GGUF"; return 1; }
+    fi
+    ejecutar "$py" -m pip install --quiet -r "$gguf/requirements.txt" || { error "No se pudo instalar ComfyUI-GGUF"; return 1; }
+    ejecutar install -d "$aurora"
+    ejecutar install -m 0644 "$RAIZ/interfaz/imagenes/nodo-comfyui/__init__.py" "$aurora/__init__.py"
+}
+
 _ia_imagenes() {
-    titulo "Generador de imágenes en local (ComfyUI + Z-Image Turbo)"
+    titulo "Generador de imágenes en local (ComfyUI + Flux.1 Dev)"
     if ! hay_gpu_nvidia && [[ "$MODO_SIMULAR" == "0" ]]; then
         saltado "Generador de imágenes (necesita una gráfica NVIDIA; en una máquina virtual no va)"
         return 0
     fi
     local py="$DIR_COMFYUI/venv/bin/python"
+    # apagado mientras se cambia por dentro (se enciende solo al pedir una imagen)
+    [[ "$MODO_SIMULAR" == "1" ]] || systemctl --user stop aurora-comfyui.service 2>/dev/null || true
     if [[ -f "$DIR_COMFYUI/main.py" && -x "$py" ]]; then
         ok "ComfyUI ya instalado en $DIR_COMFYUI"
         if [[ "$MODO_SIMULAR" == "0" ]] && [[ -d "$DIR_COMFYUI/.git" ]]; then
@@ -129,7 +199,7 @@ _ia_imagenes() {
                 && "$py" -m pip install --quiet -r "$DIR_COMFYUI/requirements.txt" \
                 || aviso "No se pudo actualizar ComfyUI (se sigue con la versión que tienes)."
         fi
-    elif preguntar "¿Instalar el generador de imágenes realistas en tu PC? (ComfyUI + Z-Image Turbo, unos 15 GB en total)" s; then
+    elif preguntar "¿Instalar el generador de imágenes realistas en tu PC? (ComfyUI + Flux.1 Dev, unos 15 GB en total)" s; then
         instalar_apt git python3-venv python3-pip curl
         ejecutar mkdir -p "$DIR_IA"
         if [[ ! -d "$DIR_COMFYUI/.git" ]]; then
@@ -154,23 +224,27 @@ _ia_imagenes() {
         return 0
     fi
 
-    # Modelos (unos 12 GB). Se pueden reanudar si se corta internet.
-    local m carpeta nombre ruta sha fallo=0
-    for m in "${MODELOS_IMAGEN[@]}"; do
-        IFS='|' read -r carpeta nombre ruta sha <<<"$m"
-        _ia_bajar "$URL_ZIMAGE/$ruta" "$DIR_COMFYUI/models/$carpeta/$nombre" "$sha" || fallo=1
-    done
-    (( fallo )) && aviso "Faltan modelos por bajar: el generador no funcionará hasta que estén."
+    _ia_piezas_comfyui || { aviso "El generador no funcionará hasta que se instale. Vuelve a ejecutar: ./instalar.sh --solo ia"; return 0; }
 
-    # Vídeos: si ya se empezaron a bajar, se terminan sin volver a preguntar
-    local dif="$DIR_COMFYUI/models/diffusion_models/${MODELOS_VIDEO[0]#*|}"; dif="${dif%%|*}"
-    if [[ -f "$dif" ]] || preguntar "¿Añadir también vídeos cortos (Wan 2.2)? (unos 13 GB más; cada vídeo tarda varios minutos)" s; then
-        fallo=0
-        for m in "${MODELOS_VIDEO[@]}"; do
-            IFS='|' read -r carpeta nombre ruta sha <<<"$m"
-            _ia_bajar "$URL_HF/$ruta/$nombre" "$DIR_COMFYUI/models/$carpeta/$nombre" "$sha" || fallo=1
-        done
-        (( fallo )) && aviso "Faltan modelos de vídeo por bajar: las imágenes funcionan, los vídeos todavía no."
+    # ¿Ya tenías vídeos? (los de antes o los de ahora, aunque sea a medias): se ponen los nuevos sin volver a preguntar
+    local videos=0 v
+    for v in "${MODELOS_VIEJOS[2]}" "unet/Wan2.2-I2V-A14B-HighNoise-Q3_K_M.gguf"; do
+        [[ -f "$DIR_COMFYUI/models/$v" ]] && videos=1
+    done
+    _ia_quitar_modelos_viejos
+
+    # Modelos de imagen (unos 10 GB). Se pueden reanudar si se corta internet.
+    if _ia_cabe 10 "${MODELOS_IMAGEN[@]}"; then
+        _ia_bajar_modelos "${MODELOS_IMAGEN[@]}" \
+            || aviso "Faltan modelos por bajar: el generador no funcionará hasta que estén."
+    fi
+
+    # Vídeos
+    if (( videos )) || preguntar "¿Añadir también vídeos cortos (Wan 2.2 de 14B)? (unos 24 GB más; cada vídeo tarda varios minutos)" s; then
+        if _ia_cabe 24 "${MODELOS_VIDEO[@]}"; then
+            _ia_bajar_modelos "${MODELOS_VIDEO[@]}" \
+                || aviso "Faltan modelos de vídeo por bajar: las imágenes funcionan, los vídeos todavía no."
+        fi
     else
         saltado "Vídeos cortos (luego: ./instalar.sh --solo ia)"
     fi
